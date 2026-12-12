@@ -87,7 +87,7 @@ jobs:
           merge-multiple: true
 
       - name: Publish build release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: build-${{ github.run_id }}
           name: Build ${{ github.run_id }}
