@@ -201,7 +201,7 @@ jobs:
       # 之前由 Build Web 工作流用 GITHUB_TOKEN 回写产物，被 main 的「必须走 PR」规则集挡住，
       # 导致产物长期停在旧版本；这里直接构建，产物永远和 modules/web 源码同源。
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
