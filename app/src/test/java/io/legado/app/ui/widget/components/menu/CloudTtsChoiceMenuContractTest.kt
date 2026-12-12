@@ -58,6 +58,14 @@ class CloudTtsChoiceMenuContractTest {
     }
 
     @Test
+    fun presetModelSuggestionsDoNotRestrictCustomModelIds() {
+        val source = sourceOf(SCREEN)
+        assertTrue("未知/已有模型应并入选择器，避免编辑时丢失", source.contains("profile.modelOptions + editor.model.takeIf"))
+        assertTrue("固定建议列表下方必须保留可编辑的模型 ID", source.contains("Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)"))
+        assertTrue("界面应说明可以填写供应商支持的其他模型", source.contains("cloud_tts_model_custom_hint"))
+    }
+
+    @Test
     fun editorNoLongerOwnsPerMenuExpandedState() {
         val source = sourceOf(SCREEN)
         listOf("providerMenu", "modelMenu", "styleMenu", "roleMenu", "formatMenu").forEach {
