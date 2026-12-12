@@ -664,7 +664,39 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
         val pageShellPlayerState by pageShellPlayerViewModel.uiState.collectAsStateWithLifecycle()
         val pageShellAloudSettings by pageShellPlayerViewModel.readAloudSettings
             .collectAsStateWithLifecycle()
-        val pageShellShowCapsule = pageShellAloudSettings.showReadAloudCapsule
+        val isSettingsRoute = when (activeRoute) {
+            MainRouteSettings,
+            MainRouteSettingsSearch,
+            MainRouteSettingsOther,
+            MainRouteSettingsRead,
+            MainRouteSettingsCover,
+            MainRouteSettingsCoverAlbums,
+            MainRouteSettingsTheme,
+            MainRouteSettingsBackup,
+            MainRouteSettingsAi,
+            MainRouteSettingsAiSummary,
+            MainRouteSettingsAiPrompt,
+            MainRouteSettingsCustomTheme,
+            MainRouteSettingsThemeManage,
+            MainRouteSettingsBubble,
+            MainRouteSettingsPrivate,
+            MainRouteSettingsLabConfig,
+            MainRouteSettingsDownloadCache,
+            MainRouteSettingsTranslation,
+            is MainRouteSettingsTarget,
+            is MainRouteSettingsReadTarget,
+            is MainRouteSettingsManga,
+            is MainRouteSettingsAiProviderEdit,
+            is MainRouteSettingsAiModelEdit,
+            is MainRouteSceneMedia,
+            is MainRouteCloudTtsEngines,
+            is MainRouteTtsCache,
+            is MainRouteBookVoiceCasting,
+            MainRouteVoicePool,
+            MainRouteVoiceEffect -> true
+            else -> false
+        }
+        val pageShellShowCapsule = pageShellAloudSettings.showReadAloudCapsule && !isSettingsRoute
         val pageShellCapsuleScope = rememberCoroutineScope()
 
         // 两种播放页共享同窗口形变容器，导航栈保留原页面作为动画背景。

@@ -1028,11 +1028,12 @@ private fun CloudTtsEngineEditorContent(
                 if (provider == CloudTtsProviderType.Volcengine) {
                     Field(editor.appId, { update(editor.copy(appId = it)) }, "App ID")
                 }
+                val modelTitle = stringResource(
+                    R.string.cloud_tts_model_value,
+                    editor.model.ifBlank { profile.defaultModel.ifBlank { "neural" } })
                 if (profile.modelOptions.isNotEmpty()) {
-                    val modelTitle = stringResource(
-                        R.string.cloud_tts_model_value,
-                        editor.model.ifBlank { profile.defaultModel.ifBlank { "neural" } })
-                    val modelChoices = profile.modelOptions
+                    val modelChoices = (profile.modelOptions + editor.model.takeIf { it.isNotBlank() && it !in profile.modelOptions }.orEmpty())
+                        .distinct()
                         .map { model ->
                             AppChoiceOption(
                                 model,
@@ -1050,13 +1051,18 @@ private fun CloudTtsEngineEditorContent(
                         modifier = Modifier.fillMaxWidth(),
                         compact = true,
                         triggerShape = IconButtonDefaults.extraSmallRoundShape,
-                        ) {
+                    ) {
                         MediumTonalButton(
                             onClick = null,
                             text = modelTitle,
                             modifier = this.modifier.fillMaxWidth(),
                         )
                     }
+                    Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)
+                    AppText(
+                        text = stringResource(R.string.cloud_tts_model_custom_hint),
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                     if (provider == CloudTtsProviderType.FishAudio && editor.model == "s2.1-pro-free") {
                         AppText(
                             text = stringResource(R.string.cloud_tts_fish_retired_model_warning),

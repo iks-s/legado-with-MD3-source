@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 @Stable
@@ -130,7 +131,8 @@ sealed interface SceneMediaIntent {
     data object ClearFinishedTasks : SceneMediaIntent
     data class RetryTask(val key: String) : SceneMediaIntent
     data object TestImage : SceneMediaIntent
-    data class ImageSeed(val value: Long) : SceneMediaIntent
+    data class ImageSeed(val value: Long?) : SceneMediaIntent
+    data class ImageAspectRatio(val value: String) : SceneMediaIntent
     data class ImageSize(val value: String) : SceneMediaIntent
     data class SceneSelectionPrompt(val value: String) : SceneMediaIntent
     data class EditSavedPrompt(val taskKey: String, val prompt: String, val assetId: String? = null, val promptIndex: Int? = null) : SceneMediaIntent
@@ -164,6 +166,22 @@ class SceneMediaViewModel(
         viewModelScope.launch {
             sceneMediaSettingsGateway.settings.collect { settings -> _uiState.update { it.copy(settings = settings) } }
         }
+        viewModelScope.launch {
+            combine(aiProfileGateway.observeModels(), aiProfileGateway.observeProviders()) { models, providers ->
+                val providerMap = providers.filter { it.enabled }.associateBy { it.id }
+                models.filter { it.enabled }.mapNotNull { model ->
+                    val provider = providerMap[model.providerId] ?: return@mapNotNull null
+                    val capabilities = AiImageModels.capabilities(model.modelId, model.capabilities)
+                    SceneMediaModelOption(
+                        id = model.id,
+                        name = "${provider.name} / ${model.displayName} · ${model.modelId}",
+                        text = AiImageModels.isTextModel(provider.protocol, model.modelId, model.capabilities),
+                        image = AiImageModels.supportsOutput(provider.protocol, capabilities),
+                        video = provider.protocol in AiProtocol.videoProtocols && AiCapability.VIDEO_GENERATION in capabilities,
+                    )
+                }.toImmutableList()
+            }.collect { models -> _uiState.update { it.copy(models = models) } }
+        }
     }
 
     fun onIntent(intent: SceneMediaIntent) {
@@ -186,7 +204,12 @@ class SceneMediaViewModel(
             is SceneMediaIntent.ContentGuard -> updateSettings { copy(contentGuard = intent.value) }
             is SceneMediaIntent.BookStyle -> updateBookSettings { copy(style = intent.value) }
             SceneMediaIntent.ResetBookStyle -> updateBookSettings { copy(style = null) }
-            is SceneMediaIntent.ImageSeed -> updateSettings { copy(imageSeed = intent.value.coerceAtLeast(0L)) }
+            is SceneMediaIntent.ImageSeed -> updateSettings { copy(imageSeed = intent.value?.coerceAtLeast(0L)) }
+            is SceneMediaIntent.ImageAspectRatio -> {
+                if (intent.value in setOf("1:1", "3:4", "4:3", "9:16", "16:9")) {
+                    updateSettings { copy(imageAspectRatio = intent.value) }
+                }
+            }
             is SceneMediaIntent.ImageSize -> {
                 val normalized = normalizeImageSize(intent.value)
                 if (normalized != null || intent.value.isBlank()) updateSettings { copy(imageSize = normalized.orEmpty()) }

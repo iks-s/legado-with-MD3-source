@@ -113,12 +113,134 @@ private fun SceneMediaBasicSettingsContent(
     onRetry: () -> Unit,
 ) {
     val settings = state.settings
+    val availableMediaModels = state.models.filter { if (settings.kind == SceneMediaKind.IMAGE) it.image else it.video }
+    val mediaModelOptions = availableMediaModels.toMutableList().apply {
+        if (settings.modelId.isNotBlank() && none { it.id == settings.modelId }) {
+            add(SceneMediaModelOption(settings.modelId, settings.modelId, text = false, image = settings.kind == SceneMediaKind.IMAGE, video = settings.kind == SceneMediaKind.VIDEO))
+        }
+    }
+    val textModels = state.models.filter { it.text }
+    val textModelOptions = textModels.toMutableList().apply {
+        if (settings.textModelId.isNotBlank() && none { it.id == settings.textModelId }) {
+            add(SceneMediaModelOption(settings.textModelId, settings.textModelId, text = true, image = false, video = false))
+        }
+    }
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_models_group)) {
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_kind),
+            selectedValue = settings.kind.name,
+            displayEntries = arrayOf(stringResource(R.string.scene_media_image), stringResource(R.string.scene_media_video)),
+            entryValues = arrayOf(SceneMediaKind.IMAGE.name, SceneMediaKind.VIDEO.name),
+            onValueChange = { value -> SceneMediaKind.entries.firstOrNull { it.name == value }?.let { onIntent(SceneMediaIntent.Kind(it)) } },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_model),
+            selectedValue = settings.modelId,
+            displayEntries = (listOf(stringResource(R.string.scene_media_choose_model)) + mediaModelOptions.map { it.name }).toTypedArray(),
+            entryValues = (listOf("") + mediaModelOptions.map { it.id }).toTypedArray(),
+            description = if (availableMediaModels.isEmpty()) stringResource(R.string.scene_media_empty_models) else stringResource(R.string.scene_media_model_desc),
+            onValueChange = { onIntent(SceneMediaIntent.Model(it)) },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_text_model),
+            selectedValue = settings.textModelId,
+            displayEntries = (listOf(stringResource(R.string.scene_media_default_model)) + textModelOptions.map { it.name }).toTypedArray(),
+            entryValues = (listOf("") + textModelOptions.map { it.id }).toTypedArray(),
+            onValueChange = { onIntent(SceneMediaIntent.TextModel(it)) },
+        )
+        if (settings.kind == SceneMediaKind.IMAGE) {
+            val selectedImageModelAvailable = availableMediaModels.any { it.id == settings.modelId }
+            SettingItem(
+                title = stringResource(if (state.imageTestRunning) R.string.scene_media_testing_image else R.string.scene_media_test_image),
+                description = stringResource(
+                    if (selectedImageModelAvailable) R.string.scene_media_test_image_desc
+                    else R.string.scene_media_test_image_unavailable,
+                ),
+                enabled = selectedImageModelAvailable && !state.imageTestRunning,
+                onClick = { if (selectedImageModelAvailable && !state.imageTestRunning) onIntent(SceneMediaIntent.TestImage) },
+            )
+            state.imageTestError?.let { AppText(it, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+            state.imageTestResult?.let { result ->
+                AppText(stringResource(R.string.scene_media_test_image_success), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                AppText(
+                    stringResource(
+                        R.string.scene_media_test_image_metadata,
+                        result.generationHttpStatus?.toString() ?: "—",
+                        result.downloadHttpStatus?.toString() ?: "—",
+                        result.width,
+                        result.height,
+                        result.byteCount,
+                        result.mimeType,
+                    ),
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            }
+        }
+    }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_generation_group)) {
         SwitchSettingItem(
             title = stringResource(R.string.scene_media_enable),
             checked = settings.enabled,
             onCheckedChange = { onIntent(SceneMediaIntent.Enable(it)) },
         )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_lookahead),
+            selectedValue = settings.lookahead.toString(),
+            displayEntries = (1..20).map(Int::toString).toTypedArray(),
+            entryValues = (1..20).map(Int::toString).toTypedArray(),
+            description = stringResource(R.string.scene_media_lookahead_desc),
+            onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.Lookahead(value)) } },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_limit),
+            selectedValue = settings.sceneLimit.toString(),
+            displayEntries = (1..3).map(Int::toString).toTypedArray(),
+            entryValues = (1..3).map(Int::toString).toTypedArray(),
+            description = stringResource(R.string.scene_media_limit_desc),
+            onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.Limit(value)) } },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_preset),
+            selectedValue = settings.preset.name,
+            displayEntries = arrayOf(stringResource(R.string.scene_media_director), stringResource(R.string.scene_media_illustration)),
+            entryValues = arrayOf(SceneMediaPreset.DIRECTOR.name, SceneMediaPreset.ILLUSTRATION.name),
+            onValueChange = { value -> SceneMediaPreset.entries.firstOrNull { it.name == value }?.let { onIntent(SceneMediaIntent.Preset(it)) } },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_placement),
+            selectedValue = settings.placement.name,
+            displayEntries = arrayOf(stringResource(R.string.scene_media_scene), stringResource(R.string.scene_media_start), stringResource(R.string.scene_media_end)),
+            entryValues = arrayOf(SceneMediaPlacement.SCENE.name, SceneMediaPlacement.START.name, SceneMediaPlacement.END.name),
+            description = stringResource(R.string.scene_media_placement_desc),
+            onValueChange = { value -> SceneMediaPlacement.entries.firstOrNull { it.name == value }?.let { onIntent(SceneMediaIntent.Placement(it)) } },
+        )
+        if (settings.kind == SceneMediaKind.IMAGE) {
+            DropdownListSettingItem(
+                title = stringResource(R.string.scene_media_aspect_ratio),
+                selectedValue = settings.imageAspectRatio,
+                displayEntries = arrayOf("1:1", "3:4", "4:3", "9:16", "16:9"),
+                entryValues = arrayOf("1:1", "3:4", "4:3", "9:16", "16:9"),
+                description = stringResource(R.string.scene_media_aspect_ratio_desc),
+                onValueChange = { onIntent(SceneMediaIntent.ImageAspectRatio(it)) },
+            )
+            InputSettingItem(
+                title = stringResource(R.string.scene_media_image_size),
+                value = settings.imageSize,
+                defaultValue = "",
+                description = stringResource(R.string.scene_media_image_size_desc),
+                onConfirm = { onIntent(SceneMediaIntent.ImageSize(it)) },
+            )
+            InputSettingItem(
+                title = stringResource(R.string.scene_media_seed),
+                value = settings.imageSeed?.toString().orEmpty(),
+                defaultValue = "",
+                description = stringResource(R.string.scene_media_seed_desc),
+                onConfirm = { value ->
+                    val seed = if (value.isBlank()) null else value.trim().toLongOrNull()?.takeIf { it >= 0L }
+                    if (value.isBlank() || seed != null) onIntent(SceneMediaIntent.ImageSeed(seed))
+                },
+            )
+        }
         if (state.currentChapterIndex != null) ClickableSettingItem(
             title = stringResource(R.string.scene_media_retry_chapter),
             description = stringResource(R.string.scene_media_retry_desc),

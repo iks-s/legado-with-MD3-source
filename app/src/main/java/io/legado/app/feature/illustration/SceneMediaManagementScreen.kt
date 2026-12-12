@@ -94,7 +94,7 @@ fun SceneMediaManagementScreen(
                 } else {
                     LazyColumn(
                         state = settingsList,
-                        contentPadding = PaddingValues(vertical = 8.dp),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = 120.dp),
                     ) {
                         item(key = "prompt-chat") {
                             io.legado.app.ui.widget.components.button.series.MediumTonalButton(
@@ -181,7 +181,7 @@ private fun SceneMediaHistory(
 
     LazyColumn(
         state = listState,
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(top = 12.dp, bottom = 120.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "prompt-actions") {

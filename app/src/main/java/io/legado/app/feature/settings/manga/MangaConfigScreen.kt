@@ -83,7 +83,7 @@ fun MangaConfigScreen(
             navigationIcon = { TopBarNavigationButton(onClick = onBackClick) })
     }) { padding ->
         SearchableSettingsList(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = adaptiveContentPadding(
-            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 32.dp)) {
+            top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 120.dp)) {
             item("general") {
                 SplicedColumnGroup {
                     SearchableSetting("manga.show_manga_ui") {

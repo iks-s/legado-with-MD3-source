@@ -142,7 +142,7 @@ fun SettingsSearchScreen(
             overscrollEffect = rememberAppVerticalOverscrollEffect(),
             modifier = Modifier.fillMaxSize().consumeWindowInsets(padding).imePadding(),
             contentPadding = adaptiveContentPadding(
-                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp,
+                top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 120.dp,
             ),
         ) {
             item("status") {

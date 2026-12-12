@@ -3493,6 +3493,7 @@
     <string name="cloud_tts_custom_region_action">自定义区域…</string>
     <string name="cloud_tts_custom_region">自定义区域</string>
     <string name="cloud_tts_model_value">合成引擎：%1$s</string>
+    <string name="cloud_tts_model_custom_hint">可选上方建议项，也可填写此服务商支持的任意模型 ID。</string>
     <string name="cloud_tts_fish_paid_model">%1$s（付费）</string>
     <string name="cloud_tts_fish_retired_model_warning">已保存的模型已停用。使用 Fish Audio 前请选择并保存 s2.1-pro；不会自动切换到付费模型。</string>
     <string name="cloud_tts_options_json">扩展参数 JSON（cluster、uid）</string>
