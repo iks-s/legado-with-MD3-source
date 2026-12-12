@@ -87,6 +87,50 @@ internal fun parseReadStyleConfigObject(
     return parsed.normalized()
 }
 
+private fun ReadBookConfig.Config.normalized(): ReadBookConfig.Config {
+    val defaults = ReadBookConfig.Config()
+    val safeName = runCatching { name }.getOrNull().orEmpty()
+    val safeBgStr = runCatching { bgStr }.getOrNull()
+        ?.takeIf { it.isNotBlank() || bgType != 0 } ?: defaults.bgStr
+    val safeBgStrNight = runCatching { bgStrNight }.getOrNull()
+        ?.takeIf { it.isNotBlank() || bgTypeNight != 0 } ?: defaults.bgStrNight
+    val safeBgStrEInk = runCatching { bgStrEInk }.getOrNull()
+        ?.takeIf { it.isNotBlank() || bgTypeEInk != 0 } ?: defaults.bgStrEInk
+    val rules = runCatching { highlightRules }.getOrNull().orEmpty()
+    return copy(
+        name = safeName,
+        bgStr = safeBgStr,
+        bgStrNight = safeBgStrNight,
+        bgStrEInk = safeBgStrEInk,
+        bgType = bgType.coerceIn(0, 2),
+        bgTypeNight = bgTypeNight.coerceIn(0, 2),
+        bgTypeEInk = bgTypeEInk.coerceIn(0, 2),
+        bgAlpha = bgAlpha.takeIf { it in 0..100 } ?: defaults.bgAlpha,
+        textSize = textSize.takeIf { it in 1..200 } ?: defaults.textSize,
+        headerFontSize = headerFontSize.takeIf { it in 1..200 } ?: defaults.headerFontSize,
+        footerFontSize = footerFontSize.takeIf { it in 1..200 } ?: defaults.footerFontSize,
+        lineSpacingExtra = lineSpacingExtra.takeIf { it in 1..200 } ?: defaults.lineSpacingExtra,
+        titleLineSpacingExtra = titleLineSpacingExtra.takeIf { it in 1..200 } ?: defaults.titleLineSpacingExtra,
+        titleLineSpacingSub = titleLineSpacingSub.takeIf { it in 1..200 } ?: defaults.titleLineSpacingSub,
+        titleSegScaling = titleSegScaling.takeIf { it.isFinite() && it in 0f..2f } ?: defaults.titleSegScaling,
+        letterSpacing = letterSpacing.takeIf { it.isFinite() && it in -1f..2f } ?: defaults.letterSpacing,
+        shadowRadius = shadowRadius.takeIf { it.isFinite() && it >= 0f } ?: defaults.shadowRadius,
+        shadowDx = shadowDx.takeIf(Float::isFinite) ?: defaults.shadowDx,
+        shadowDy = shadowDy.takeIf(Float::isFinite) ?: defaults.shadowDy,
+        dottedBase = dottedBase.takeIf { it.isFinite() && it >= 0f } ?: defaults.dottedBase,
+        dottedRatio = dottedRatio.takeIf { it.isFinite() && it >= 0f } ?: defaults.dottedRatio,
+        underlineHeight = underlineHeight.takeIf { it >= 0 } ?: defaults.underlineHeight,
+        paragraphIndent = runCatching { paragraphIndent }.getOrNull() ?: defaults.paragraphIndent,
+        textFont = runCatching { textFont }.getOrNull() ?: defaults.textFont,
+        titleFont = runCatching { titleFont }.getOrNull() ?: defaults.titleFont,
+        headerFont = runCatching { headerFont }.getOrNull() ?: defaults.headerFont,
+        footerFont = runCatching { footerFont }.getOrNull() ?: defaults.footerFont,
+        titleSegFlag = runCatching { titleSegFlag }.getOrNull() ?: defaults.titleSegFlag,
+        highlightRules = ArrayList(rules),
+        id = runCatching { id }.getOrNull()?.takeIf(String::isNotBlank) ?: java.util.UUID.randomUUID().toString(),
+    )
+}
+
 private enum class JsonFieldKind {
     BOOLEAN,
     INT,

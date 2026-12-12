@@ -552,10 +552,8 @@ fun AiChatScreen(
                                      .clip(RoundedCornerShape(50))
                                      .clickable { modelMenuExpanded = true }
                                      .semantics {
-                                                                               .semantics {
-                                          role = Role.Button
-                                          contentDescription = "$selectModelLabel: $modelName"
-                                      },
+                                         role = Role.Button
+                                         contentDescription = "$selectModelLabel: $modelName"
                                      },
                                 shape = RoundedCornerShape(50),
                                 color = LegadoTheme.colorScheme.surfaceContainerLow
