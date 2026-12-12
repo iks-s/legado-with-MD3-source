@@ -66,7 +66,8 @@ enum class ReadSetting(
     PageKeys("reading.page_keys", R.string.custom_page_key, ReadSettingSection.Other,
         keywordsRes = R.string.settings_search_key_keywords),
     TitleAddition("reading.title_addition", R.string.show_read_title_addition, ReadSettingSection.Other),
-    MenuIcons("reading.menu_icons", R.string.show_menu_icon, ReadSettingSection.Other);
+    MenuIcons("reading.menu_icons", R.string.show_menu_icon, ReadSettingSection.Other),
+    CacheRetainBeforeChapter("reading.cache_retain_before_chapter", R.string.cache_retain_before_chapter, ReadSettingSection.Other);
 
     /** Searching must never enable a prerequisite on the user's behalf. */
     fun navigationTarget(brightnessMode: String): ReadSetting =

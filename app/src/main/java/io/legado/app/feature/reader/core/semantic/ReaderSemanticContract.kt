@@ -18,6 +18,14 @@ internal object ReaderSemanticContract {
         source.blocks.forEach { block ->
             if (block is ReaderChapterSourceBlock.Text && block.isTitle) return@forEach
             val pos = block.chapterPosition
+            // Visual media may anchor to a line inside the preceding source paragraph.
+            // It owns no text extent and must not reset the ordering check for body blocks.
+            if (block is ReaderChapterSourceBlock.DecorationImage) {
+                if (!ReaderSemanticLocation.isValidOffset(text, pos)) {
+                    add(Violation(pos, "Invalid decoration offset"))
+                }
+                return@forEach
+            }
             if (!ReaderSemanticLocation.isValidOffset(text, pos) || pos < previousEnd) {
                 add(Violation(pos, "Invalid or unordered block offset"))
             }
@@ -39,7 +47,7 @@ internal object ReaderSemanticContract {
                     !ReaderSemanticLocation.isValidOffset(text, pos + block.semanticLength)) {
                     add(Violation(pos, "Invalid HTML extent"))
                 }
-                is ReaderChapterSourceBlock.PageBreak -> Unit
+                is ReaderChapterSourceBlock.DecorationImage, is ReaderChapterSourceBlock.PageBreak -> Unit
             }
             previousEnd = when (block) {
                 is ReaderChapterSourceBlock.Text -> pos.toLong() + block.value.length
@@ -48,7 +56,7 @@ internal object ReaderSemanticContract {
                 is ReaderChapterSourceBlock.Paragraph -> block.items.maxOfOrNull {
                     it.chapterPosition.toLong() + inlineLength(it)
                 } ?: pos.toLong()
-                is ReaderChapterSourceBlock.PageBreak -> pos.toLong()
+                is ReaderChapterSourceBlock.DecorationImage, is ReaderChapterSourceBlock.PageBreak -> pos.toLong()
             }
         }
     }

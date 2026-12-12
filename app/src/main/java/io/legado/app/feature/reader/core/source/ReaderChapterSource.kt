@@ -20,6 +20,17 @@ sealed interface ReaderChapterSourceBlock {
         override val chapterPosition: Int,
     ) : ReaderChapterSourceBlock
 
+    /** Visual attachment anchored between UTF-16 positions, without an image placeholder. */
+    data class DecorationImage(
+        val source: String,
+        override val chapterPosition: Int,
+        val action: String? = null,
+        val fitWidth: Boolean = true,
+        val displayWidthFraction: Float = 1f,
+        val cornerRadiusPx: Float = 0f,
+        val fullPage: Boolean = false,
+    ) : ReaderChapterSourceBlock
+
     data class Paragraph(
         val items: List<ReaderChapterInlineSource>,
         override val chapterPosition: Int,
@@ -99,6 +110,8 @@ data class ReaderChapterSource(
     /** Stored BGM ordinals identify input paragraphs, including a whole rich-text block. */
     val paragraphs: List<ReaderSourceParagraph> = emptyList(),
     val anchorPositions: Map<String, Int> = emptyMap(),
+    /** AI comment bubbles keyed by the exclusive UTF-16 end of the last visible text. */
+    val aiCommentBubbles: Map<Int, ReaderAiCommentBubble> = emptyMap(),
 ) {
     /** Rebuild presentation-only titles without changing body anchors or reloading content. */
     fun withTitleVisibility(

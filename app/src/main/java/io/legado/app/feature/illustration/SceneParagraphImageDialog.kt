@@ -50,7 +50,6 @@ fun SceneParagraphImageDialog(
         dismissText = stringResource(R.string.cancel),
         onDismiss = onDismiss,
         confirmText = stringResource(R.string.scene_media_manual_generate),
-        confirmEnabled = presets.isNotEmpty() && selectedIds.any { id -> presets.any { it.id == id && it.enabled } },
         onConfirm = { onGenerate(presets.filter { it.id in selectedIds }.toImmutableList(), note.text.toString()) },
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

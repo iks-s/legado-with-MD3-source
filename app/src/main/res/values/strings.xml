@@ -2438,8 +2438,7 @@
     <string name="ai_current_model">Current Model</string>
     <string name="ai_current">Current</string>
     <string name="ai_model_not_configured">No model configured</string>
-    <string name="ai_model_menu_open">Model menu expanded</string>
-    <string name="ai_model_menu_closed">Model menu collapsed</string>
+    <string name="ai_model_menu_open">Model selector</string>
     <string name="ai_tool_show_details">Show full tool details</string>
     <string name="ai_tool_hide_details">Hide tool details</string>
     <string name="ai_tool_execute">Execute tool</string>

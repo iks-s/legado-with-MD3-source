@@ -28,6 +28,11 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import io.legado.app.model.cache.CacheDownloadRepository
 
 /** AI 分配执行过程中可实时展示的流式片段（供悬浮窗显示，不参与解析）。 */
 sealed interface AiCastStream {
@@ -57,6 +62,11 @@ class AiCastAssignUseCase(
     private val aiTextGateway: AiTextGateway,
 ) {
 
+    companion object {
+        // Manual and service-owned runs must not race character/memory writes.
+        private val assignmentMutex = Mutex()
+    }
+
     /**
      * 每章进度回调：(chapterIndex, chapterTitle, doneChapters, totalChapters, error?)。
      *
@@ -75,13 +85,16 @@ class AiCastAssignUseCase(
         endChapter: Int = -1,
         /** 只重跑这些章（失败重试）；非空时忽略 [startChapter] / [chapterCount] / [endChapter]。 */
         onlyChapters: List<Int> = emptyList(),
+        automatic: Boolean = false,
         onProgress: suspend (Int, String, Int, Int, String?) -> Unit,
         onStream: suspend (AiCastStream) -> Unit = { },
-    ): Result<Int> {
+    ): Result<Int> = assignmentMutex.withLock {
+        currentCoroutineContext().ensureActive()
+        if (!automatic) AiCastAutoStore.update { it.copy(presetId = presetId) }
         val toc = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) }
-        if (toc.isEmpty()) return Result.failure(IllegalStateException("目录为空"))
+        if (toc.isEmpty()) return@withLock Result.failure(IllegalStateException("目录为空"))
         val plan = castChapterPlan(toc.size, startChapter, chapterCount, endChapter, onlyChapters)
-        if (plan.isEmpty()) return Result.success(0)
+        if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { VoicePoolStore.enabledPoolNames() }
         val preset = withContext(Dispatchers.IO) { AiCastPresetStore.resolvePreset(presetId) }
@@ -92,17 +105,31 @@ class AiCastAssignUseCase(
         val failed = ArrayList<Int>()
         var assignedChapters = 0
         for ((offset, index) in plan.withIndex()) {
+            currentCoroutineContext().ensureActive()
+            val chapter = toc[index]
+            if (automatic) {
+                val complete = AiCastAutoStore.isComplete(book.bookUrl, index, chapter.url)
+                val legacyAssigned = !AiCastAutoStore.wasStarted(book.bookUrl, index, chapter.url) &&
+                    appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, index).isNotEmpty()
+                if (complete || legacyAssigned) continue
+            }
+            currentCoroutineContext().ensureActive()
+            AiCastAutoStore.markStarted(book.bookUrl, index, chapter.url)
             // 开跑前一章先记下「跑到这儿了」：用户中途取消时这一章就是续分配的起点，
             // 悬浮窗关掉再打开也还在（见 AiCastPresetStore.AiCastRunState）
-            persistRunState(book.bookUrl, plan, index, failed)
+            if (!automatic) persistRunState(book.bookUrl, plan, index, failed)
             val error = runCatching {
                 assignChapter(
-                    book, toc, index, reassign, pools, systemPrompt, reasoningLevel, onStream,
+                    book, toc, index, reassign, pools, systemPrompt, reasoningLevel, automatic, onStream,
                 )
             }.exceptionOrNull()
             // 取消不算失败：这一章没跑完，靠上面写下的 resumeChapter 续跑就够了
             if (error is CancellationException) throw error
-            if (error == null) assignedChapters++ else failed += index
+            currentCoroutineContext().ensureActive()
+            if (error == null) {
+                AiCastAutoStore.markComplete(book.bookUrl, index, chapter.url)
+                assignedChapters++
+            } else failed += index
             onProgress(
                 index,
                 toc[index].title,
@@ -113,7 +140,7 @@ class AiCastAssignUseCase(
             )
         }
         // 整趟跑完：没有要续的章了，但失败清单要留着让重试按钮读
-        persistRunState(book.bookUrl, plan, AiCastPresetStore.NO_RESUME_CHAPTER, failed)
+        if (!automatic) persistRunState(book.bookUrl, plan, AiCastPresetStore.NO_RESUME_CHAPTER, failed)
         if (assignedChapters > 0) {
             // 人物列表跟着这一趟的最终记忆对一次账（口径见 CastMemoryMirror.pruneStaleProfiles）
             withContext(Dispatchers.IO) {
@@ -122,7 +149,7 @@ class AiCastAssignUseCase(
                 )
             }
         }
-        return Result.success(assignedChapters)
+        Result.success(assignedChapters)
     }
 
     /**
@@ -156,13 +183,20 @@ class AiCastAssignUseCase(
         pools: List<String>,
         systemPrompt: String,
         reasoningLevel: AiReasoningLevel,
+        automatic: Boolean,
         onStream: suspend (AiCastStream) -> Unit,
     ) = withContext(Dispatchers.IO) {
         // isValidName 走标记语法，先装载用户配置的符号
         CastSyntaxStore.current()
         val chapter = toc[chapterIndex]
         val chapterContent = BookHelp.getContent(book, chapter)
-            ?: error("无法读取本章内容")
+            ?: if (automatic) {
+                CacheDownloadRepository().downloadContentAwait(
+                    requireNotNull(appDb.bookSourceDao.getBookSource(book.origin)) { "没有书源" },
+                    book, chapter,
+                ).content
+            } else error("无法读取本章内容")
+        currentCoroutineContext().ensureActive()
         // 锚点必须与渲染侧数出来的引号逐一对上：显式 HTML 和分页标记不参与，图片标签也不喂入，
         // 这里如果按原始段落数，整章序号会从第一个图片段开始错位，名字全挂到别的句子上。
         val paragraphs = ReaderChapterSourceParser.castAnchorText(
@@ -189,7 +223,14 @@ class AiCastAssignUseCase(
             }
             anchors += hits
         }
-        val windows = buildWindows(paragraphs, anchors)
+        val assignedOrdinals = if (!reassign) {
+            appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, chapterIndex)
+                .mapTo(hashSetOf()) { it.quoteOrdinal }
+        } else emptySet()
+        val windows = buildWindows(paragraphs, anchors).mapNotNull { window ->
+            window.pending.filterNot { it in assignedOrdinals }.takeIf { it.isNotEmpty() }
+                ?.let { CastWindow(window.excerpt, it) }
+        }
         if (windows.isEmpty()) return@withContext
         val preset = aiProfileGateway.getTaskPreset(AiTaskType.IDENTIFY_CHARACTERS)
             ?: aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
@@ -260,11 +301,13 @@ class AiCastAssignUseCase(
                     systemPrompt = systemPrompt,
                     payload = payload,
                     onStream = onStream,
+                    publishRequest = !automatic,
                 ),
             ) ?: error("AI 的回复里读不出 JSON（被截断或换了格式）")
             // 书级记忆滚动更新：AI 返回非空 memory 才覆盖（返回原样也安全）。
             // 一次性群杂（新生甲/工作人员们）在存之前去掉：它们每章换个编号，
             // 留着会让这张表一直长，把有名有姓的角色挤出模型的输出预算。
+            currentCoroutineContext().ensureActive()
             val nextMemory = parsed.memory?.let(CastMemoryMirror::dropThrowawayExtras).orEmpty()
             if (nextMemory.isNotBlank()) {
                 AiCastPresetStore.setMemory(book.bookUrl, nextMemory, fromAi = true)
@@ -292,10 +335,11 @@ class AiCastAssignUseCase(
         systemPrompt: String,
         payload: AiCastPayload.Request,
         onStream: suspend (AiCastStream) -> Unit,
+        publishRequest: Boolean = true,
     ): String {
         val userJson = GSON.toJson(payload)
         // 分错了先看这里：留一份与模型收到的逐字一致的请求原文
-        AiCastProgress.setRequest(systemPrompt, userJson)
+        if (publishRequest) AiCastProgress.setRequest(systemPrompt, userJson)
         val request = AiGenerateRequest(
             model = model,
             messages = listOf(
@@ -358,6 +402,7 @@ class AiCastAssignUseCase(
             .associateBy({ it.i }, { it })
         val speakers = ArrayList<AiCastPayload.Speaker>()
         for (ordinal in window.pending) {
+            currentCoroutineContext().ensureActive()
             val answer = byOrdinal[ordinal] ?: continue
             val raw = answer.name.trim()
             if (raw.isEmpty() || !CastMarkers.isValidName(raw) || isPlaceholderName(raw)) continue
@@ -417,6 +462,7 @@ class AiCastAssignUseCase(
             name = name,
             poolLabel = pool,
         )
+        currentCoroutineContext().ensureActive()
         val inserted = appDb.castCharacterDao.insertIgnore(created)
         CastProfileMirror.ensure(created)
         if (inserted > 0 && profiles.none { it.name == name }) {

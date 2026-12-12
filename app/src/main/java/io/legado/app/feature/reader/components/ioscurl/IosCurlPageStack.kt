@@ -106,12 +106,12 @@ internal fun IosCurlPageStack(
                 if (currentBitmap == null) {
                     withFrameNanos { }
                     currentBitmap = snapshots.capture(baseLayer, currentKey, currentSettled)
-                        ?: baseLayer.toImageBitmap()
+                        ?: currentSettled.takeIf { it }?.let { baseLayer.toImageBitmap() }
                 }
                 if (targetBitmap == null) {
                     withFrameNanos { }
                     targetBitmap = snapshots.capture(revealLayer, targetKey, targetSettled)
-                        ?: revealLayer.toImageBitmap()
+                        ?: targetSettled.takeIf { it }?.let { revealLayer.toImageBitmap() }
                 }
                 val first = currentBitmap
                 val second = targetBitmap

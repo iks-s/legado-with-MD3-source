@@ -191,6 +191,7 @@ object LegacyReaderStyleRangeMapper {
             backgroundArgb = cast.backgroundArgb ?: base.backgroundArgb,
             underline = cast.underline ?: base.underline,
             fontPath = cast.fontPath ?: base.fontPath,
+            fontFamily = cast.fontFamily ?: base.fontFamily,
             fontWeight = cast.fontWeight ?: base.fontWeight,
             italic = cast.italic ?: base.italic,
             fontSizeOffsetPx = cast.fontSizeOffsetPx.takeIf { it != 0f } ?: base.fontSizeOffsetPx,
@@ -341,7 +342,13 @@ object LegacyReaderStyleRangeMapper {
                     doubleLineGapPx = 3f.dpToPx(),
                 )
             },
-            fontPath = fontPath,
+            // An empty path is an explicit reset of the body custom font; the family then
+            // resolves to the selected Android system family in ReaderAndroidPaintFactory.
+            fontPath = when {
+                fontPath?.let(HighlightRule::isSystemFontReference) == true -> ""
+                else -> fontPath
+            },
+            fontFamily = HighlightRule.systemFontFamily(fontPath),
             // 400 is the persisted/default "regular" value from the View reader, where an empty
             // font override left the body Paint untouched.  Passing it as an explicit override in
             // the new renderer reset bold/light body text to regular.  Keep it unset so the body
@@ -351,7 +358,7 @@ object LegacyReaderStyleRangeMapper {
             fontSizeOffsetPx = fontSizeOffset.toFloat().spToPx(),
             linePadTopPx = lineSpacingTop.dpToPx().takeIf { it > 0f } ?: 0f,
             linePadBottomPx = lineSpacingBottom.dpToPx().takeIf { it > 0f } ?: 0f,
-            backgroundImage = bgImage?.takeIf(String::isNotBlank)?.let {
+            backgroundImage = backgroundImageFor(isNightTheme)?.takeIf(String::isNotBlank)?.let {
                 val automatic = if (manualNineSlice) null else {
                     ReaderTextBackgroundLoader.nineSliceFractions(it)
                 }

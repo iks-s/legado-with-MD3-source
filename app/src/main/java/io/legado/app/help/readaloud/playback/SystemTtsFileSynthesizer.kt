@@ -5,6 +5,7 @@ import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
 import io.legado.app.constant.AppLog
+import io.legado.app.service.readaloud.SpeechSynthesisTimeoutException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -68,8 +69,7 @@ class SystemTtsFileSynthesizer(
         if (output.exists()) output.delete()
         val utteranceId = "legado-file-${Uuid.random()}"
         // 引擎不按约定回调时（合成请求发出去就再无 onStart/onDone/onError）这一句会一直占着
-        // 串行锁，整段朗读停在这儿不动。给一次合成设上限，到点按合成失败处理：这一句换成
-        // 无声音频，下一句照旧。
+        // 串行锁，整段朗读停在这儿不动。独立的超时异常交给调用方决定是否尝试同池备用音色。
         withTimeoutOrNull(SYNTHESIZE_TIMEOUT_MS) {
             suspendCancellableCoroutine { continuation ->
                 instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -115,7 +115,7 @@ class SystemTtsFileSynthesizer(
                 }
                 continuation.invokeOnCancellation { instance.stop() }
             }
-        } ?: fail(engine, voiceName, "引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有回调")
+        } ?: throw SpeechSynthesisTimeoutException("系统引擎 ${SYNTHESIZE_TIMEOUT_MS / 1000} 秒没有合成回调")
     }
 
     /**
@@ -153,6 +153,7 @@ class SystemTtsFileSynthesizer(
         close()
         // 超时按「引擎起不来」处理：这一句记失败，下一句还会再试一次，
         // 但不能因为一次没有回调就把整章（乃至整个下载任务）挂在这里。
+        var completed = false
         val instance = withTimeoutOrNull(ENGINE_INIT_TIMEOUT_MS) {
             withContext(Dispatchers.Main.immediate) {
                 suspendCancellableCoroutine { continuation ->
@@ -176,10 +177,10 @@ class SystemTtsFileSynthesizer(
                     }
                     continuation.invokeOnCancellation { creating.shutdown() }
                 }
-            }
+            }.also { completed = true }
         }
-        if (instance == null) {
-            fail(engine, "", "引擎 ${ENGINE_INIT_TIMEOUT_MS / 1000} 秒没有初始化回调")
+        if (!completed) {
+            throw SpeechSynthesisTimeoutException("系统引擎 ${ENGINE_INIT_TIMEOUT_MS / 1000} 秒没有初始化回调")
         }
         return instance
     }

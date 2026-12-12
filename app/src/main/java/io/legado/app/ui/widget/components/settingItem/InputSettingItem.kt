@@ -32,6 +32,7 @@ fun InputSettingItem(
     value: String,
     defaultValue: String? = "",
     description: String? = null,
+    displayValue: String = value,
     onConfirm: (String) -> Unit
 ) {
     // 1. 状态统一提升到外部，两套引擎共用
@@ -54,7 +55,7 @@ fun InputSettingItem(
             Column(modifier = Modifier.fillMaxWidth()) {
                 BasicComponent(
                     title = title,
-                    summary = value,
+                    summary = displayValue,
                     onClick = { expanded = !expanded }
                 )
 

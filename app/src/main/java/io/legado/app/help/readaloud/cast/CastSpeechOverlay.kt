@@ -6,6 +6,7 @@ import io.legado.app.data.entities.CastCharacter
 import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.model.readaloud.BookVoiceBinding
 import io.legado.app.domain.model.readaloud.CanonicalSpeechParagraph
+import io.legado.app.domain.model.readaloud.CharacterPerformanceProfile
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechPlanItem
 import io.legado.app.domain.model.readaloud.SpeechRoleType
@@ -153,9 +154,23 @@ object CastSpeechOverlay {
                     val resolved = picked.getOrPut(character.id) {
                         CastVoicePicker.ensureVoice(character)
                     }
+                    // 档案里的男女主 role 绑定优先于角色个人的音色：配音页顶部那两行
+                    // 「男主角/女主角」改的人，必须在分配覆盖层这里也生效，否则计划生成后
+                    // 又会被这里的 characterVoice 覆盖。
+                    val profile = runCatching {
+                        appDb.bookKnowledgeDao.getCharacterProfile(bookUrl, resolved.id)
+                    }.getOrNull()
+                    val leadRole = profile?.role?.takeIf {
+                        it == BookVoiceBinding.SUBJECT_MALE_LEAD ||
+                            it == BookVoiceBinding.SUBJECT_FEMALE_LEAD
+                    }
+                    val leadRoleVoice = leadRole?.let { role ->
+                        gateway.getBinding(bookUrl, role, role)?.voiceId?.let(voices::get)
+                    }
                     val characterVoice = voices[resolved.voiceId]
                         ?: gateway.bindingVoice(bookUrl, resolved.id, voices)
-                    if (characterVoice == null) {
+                    val resolvedVoice = leadRoleVoice ?: characterVoice
+                    if (resolvedVoice == null) {
                         // 角色音丢掉、退回旁白是「换了分配却听不出来」的直接原因：
                         // 音色被停用/删除，或配音页绑的 id 已经不在音色表里
                         AppLog.put(
@@ -165,14 +180,18 @@ object CastSpeechOverlay {
                     } else {
                         voiced++
                         if (sample.isEmpty()) {
-                            sample.append("${resolved.name}=${characterVoice.displayName}")
-                                .append('/').append(characterVoice.engineType)
-                                .append('/').append(characterVoice.engineId)
-                                .append(" speaker=").append(characterVoice.speakerId.ifBlank { "空" })
+                            sample.append("${resolved.name}=${resolvedVoice.displayName}")
+                                .append('/').append(resolvedVoice.engineType)
+                                .append('/').append(resolvedVoice.engineId)
+                                .append(" speaker=").append(resolvedVoice.speakerId.ifBlank { "空" })
                                 .append(" 旁白=").append(narrator?.displayName ?: "无")
                                 .append('/').append(narrator?.engineType ?: "-")
                         }
                     }
+                    val selectedVoice = regexVoice ?: resolvedVoice ?: narrator
+                    val samePoolFallbacks = VoicePoolStore.enabledVoiceIdsOfPool(resolved.poolLabel)
+                        .mapNotNull(voices::get)
+                        .filterNot { it.id == selectedVoice?.id }
                     item.copy(
                         segment = segment.copy(
                             roleType = SpeechRoleType.Character,
@@ -180,12 +199,26 @@ object CastSpeechOverlay {
                             characterName = resolved.name,
                             voiceEffect = span.effect,
                         ),
-                        voice = regexVoice ?: characterVoice ?: narrator,
-                        fallbackVoices = listOfNotNull(
-                            narrator?.takeIf { it.id != (regexVoice ?: characterVoice)?.id },
-                        ),
+                        voice = selectedVoice,
+                        fallbackVoices = (samePoolFallbacks + listOfNotNull(
+                            leadRoleVoice,
+                            characterVoice,
+                            narrator?.takeIf { it.id != selectedVoice?.id },
+                        )).distinctBy { it.id }.filterNot { it.id == selectedVoice?.id },
+                        // 分配表按角色 id 命中时，AI 分析可能没带上这个档案的表演资料；
+                        // 用同一活跃人物档案回填，表演预处理才能拿到 role/性别/性格。
                         characterPerformance = item.characterPerformance
-                            ?.takeIf { it.characterId == resolved.id },
+                            ?.takeIf { it.characterId == resolved.id }
+                            ?: profile?.let { stored ->
+                                CharacterPerformanceProfile(
+                                    characterId = resolved.id,
+                                    role = stored.role,
+                                    voiceGender = stored.voiceGender,
+                                    voiceAgeBand = stored.voiceAgeBand,
+                                    personality = stored.personality,
+                                    updatedAt = stored.updatedAt,
+                                )
+                            },
                     )
                 }
             }

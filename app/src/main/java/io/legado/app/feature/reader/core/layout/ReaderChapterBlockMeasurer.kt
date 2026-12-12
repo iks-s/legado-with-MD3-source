@@ -241,6 +241,10 @@ class ReaderChapterBlockMeasurer(
         // 行内图的占位宽 = 旧 View 插入正文的占位字（`袮` / `꧁`）在**本段 paint** 下的 advance，
         // 不是字号。同一样式只求一次，避免每张图都新建 TextPaint 再量一遍。
         val inlinePlaceholderWidths = mutableMapOf<Pair<String, ReaderTextStyle>, Float>()
+        val imageDimensions = mutableMapOf<String, ReaderImageDimensions?>()
+        suspend fun resolveImageDimensions(source: String): ReaderImageDimensions? =
+            if (imageDimensions.containsKey(source)) imageDimensions[source]
+            else imageDimensionsResolver.resolve(source).also { imageDimensions[source] = it }
         fun inlinePlaceholderWidth(
             placeholder: ReaderInlineImagePlaceholder,
             textStyle: ReaderTextStyle,
@@ -413,6 +417,20 @@ class ReaderChapterBlockMeasurer(
                                 (if (item.style.superscript) -metrics.ascentPx / 2f else 0f) +
                                     (if (item.style.subscript) metrics.descentPx / 2f else 0f)
                             } ?: 0f
+                            val trailingImage = if (isTitle || style.excludeActionImages) null else {
+                                source.aiCommentBubbles[position + cluster.length]?.let { bubble ->
+                                    resolveImageDimensions(bubble.source)?.let { size ->
+                                        val scale = minOf(1f, (lineHeight ?: baseStyle.fontSizePx) / size.heightPx)
+                                        ReaderMeasuredInlineItem.Image(
+                                            source = bubble.source,
+                                            widthPx = size.widthPx * scale,
+                                            heightPx = size.heightPx * scale,
+                                            chapterPosition = bubble.chapterPosition,
+                                            action = bubble.action,
+                                        )
+                                    }
+                                }
+                            }
                             inline += ReaderMeasuredInlineItem.Text(
                                 value = cluster,
                                 widthPx = width,
@@ -423,6 +441,7 @@ class ReaderChapterBlockMeasurer(
                                 lineHeightPx = lineMetrics?.heightPx,
                                 baselineOffsetPx = lineMetrics?.baselineOffsetPx,
                                 baselineShiftPx = baselineShift,
+                                trailingImage = trailingImage,
                             )
                             offset += cluster.length
                             if (castActive) {
@@ -608,6 +627,31 @@ class ReaderChapterBlockMeasurer(
             // 填充不再残留为空行（与「图不存在」的排版等价）
             flushInline(skipBlank = hasStandaloneImage || droppedActionImage)
         }
+        // Queue visual media before measuring text: a completion anchor can sit inside a
+        // long paragraph, including HTML or one that emits several measured blocks.
+        // The paginator consumes it at a body line boundary without splitting that paragraph.
+        source.blocks.filterIsInstance<ReaderChapterSourceBlock.DecorationImage>()
+            .sortedBy { it.chapterPosition }.forEach { block ->
+                currentCoroutineContext().ensureActive()
+                val size = imageDimensionsResolver.resolve(block.source) ?: return@forEach
+                blocks += ReaderMeasuredBlock.Image(
+                    source = block.source,
+                    intrinsicWidthPx = size.widthPx,
+                    intrinsicHeightPx = size.heightPx,
+                    chapterPosition = block.chapterPosition,
+                    action = block.action,
+                    scaleMode = when {
+                        block.fullPage -> ReaderImageScaleMode.FIT_PAGE
+                        block.fitWidth -> ReaderImageScaleMode.FIT_WIDTH
+                        else -> ReaderImageScaleMode.CONTAIN_NO_UPSCALE
+                    },
+                    pageBreakBefore = block.fullPage,
+                    pageBreakAfter = block.fullPage,
+                    semantic = false,
+                    displayWidthFraction = if (block.fullPage) 1f else block.displayWidthFraction,
+                    cornerRadiusPx = block.cornerRadiusPx,
+                )
+            }
         source.blocks.forEachIndexed { index, block ->
             // 非段落块（独立图块 / 分页块）也要在块边界响应取消，与旧实现同粒度。
             currentCoroutineContext().ensureActive()
@@ -628,6 +672,7 @@ class ReaderChapterBlockMeasurer(
                         blocks += ReaderMeasuredBlock.PageBreak
                     }
                 }
+                is ReaderChapterSourceBlock.DecorationImage -> Unit // Queued above.
                 is ReaderChapterSourceBlock.Image -> {
                     // 独立图块是新 core 的概念，没有对应的旧分支，按纯文本路径规则处理。
                     val options = imageOptionsResolver.resolve(block.source, htmlParagraph = false)
@@ -914,6 +959,7 @@ private fun ReaderTextStyle.merge(override: ReaderCharacterStyle?): ReaderTextSt
         borderRadiusPx = if (override.borderColorArgb != null) override.borderRadiusPx else borderRadiusPx,
         underline = override.underline ?: underline,
         fontPath = override.fontPath ?: fontPath,
+        fontFamily = override.fontFamily ?: fontFamily,
         fontWeight = override.fontWeight ?: fontWeight,
         italic = override.italic ?: italic,
         fontSizePx = (fontSizePx + override.fontSizeOffsetPx).coerceAtLeast(1f),

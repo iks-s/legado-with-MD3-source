@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -98,6 +99,10 @@ fun ReadAloudCapsule(
     offsetYDp: Float,
     progress: Float,
     autoCollapse: Boolean,
+    currentText: String = "",
+    chapterTitle: String = "",
+    speakerName: String = "",
+    showFloatingLyrics: Boolean = false,
     onPositionChanged: (xDp: Float, yDp: Float) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
@@ -297,22 +302,57 @@ fun ReadAloudCapsule(
             // 形变期间不留原位投影，完全收回后才恢复。
             shadowElevation = 12.dp * shadowStrength * expansion,
         ) {
-            CapsuleContent(
-                bookName = bookName,
-                author = author,
-                coverPath = coverPath,
-                sourceOrigin = sourceOrigin,
-                isPaused = isPaused,
-                progress = progress,
-                coverRotation = coverRotation,
-                expansion = expansion,
-                onTogglePause = { onTouched(); onTogglePause() },
-                onStop = onStop,
-                onCoverClick = {
-                    onTouched()
-                    if (collapsed || expansion < 1f) collapsed = false else onOpenPlayer()
-                },
-            )
+            androidx.compose.foundation.layout.Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (showFloatingLyrics && currentText.isNotBlank()) {
+                    Surface(
+                        modifier = Modifier.width(300.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = capsuleFaceColor,
+                        contentColor = capsuleContentColor(),
+                        shadowElevation = 10.dp,
+                    ) {
+                        androidx.compose.foundation.layout.Column(
+                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (chapterTitle.isNotBlank() || speakerName.isNotBlank()) {
+                                Text(
+                                    text = listOf(chapterTitle, speakerName).filter(String::isNotBlank).joinToString(" · "),
+                                    color = capsuleMutedColor(),
+                                    style = LegadoTheme.typography.labelSmall,
+                                    maxLines = 1,
+                                )
+                            }
+                            Text(
+                                text = currentText,
+                                color = capsuleContentColor(),
+                                style = LegadoTheme.typography.bodyLarge,
+                                maxLines = 4,
+                            )
+                        }
+                    }
+                }
+                CapsuleContent(
+                    bookName = bookName,
+                    author = author,
+                    coverPath = coverPath,
+                    sourceOrigin = sourceOrigin,
+                    isPaused = isPaused,
+                    progress = progress,
+                    coverRotation = coverRotation,
+                    expansion = expansion,
+                    onTogglePause = { onTouched(); onTogglePause() },
+                    onStop = onStop,
+                    onCoverClick = {
+                        onTouched()
+                        if (collapsed || expansion < 1f) collapsed = false else onOpenPlayer()
+                    },
+                )
+            }
         }
     }
 }

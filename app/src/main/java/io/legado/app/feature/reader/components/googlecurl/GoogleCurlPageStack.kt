@@ -76,10 +76,10 @@ internal fun GoogleCurlPageStack(
             try {
                 withFrameNanos { }
                 if (currentBitmap == null) currentBitmap = snapshots.capture(baseLayer, currentKey, currentSettled)
-                    ?: baseLayer.toImageBitmap()
+                    ?: currentSettled.takeIf { it }?.let { baseLayer.toImageBitmap() }
                 withFrameNanos { }
                 if (targetBitmap == null) targetBitmap = snapshots.capture(revealLayer, targetKey, targetSettled)
-                    ?: revealLayer.toImageBitmap()
+                    ?: targetSettled.takeIf { it }?.let { revealLayer.toImageBitmap() }
                 val first = currentBitmap
                 val second = targetBitmap
                 renderer.close()

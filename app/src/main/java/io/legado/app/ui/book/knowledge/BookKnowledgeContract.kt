@@ -22,6 +22,12 @@ data class CharacterDetailUiState(
     val poolNames: ImmutableList<String> = persistentListOf(),
     val personality: String = "",
     val summary: String = "",
+    val visualGender: String = "",
+    val age: String = "",
+    val appearance: String = "",
+    val clothing: String = "",
+    val animePrototype: String = "",
+    val sceneItemPrompt: String = "",
     val events: ImmutableList<CharacterEventUi> = persistentListOf(),
     val relations: ImmutableList<CharacterRelationUi> = persistentListOf(),
 )
@@ -55,6 +61,13 @@ sealed interface CharacterDetailIntent {
     data class SetVoicePool(val value: String) : CharacterDetailIntent
     data class SetPersonality(val value: String) : CharacterDetailIntent
     data class SetSummary(val value: String) : CharacterDetailIntent
+    data class SetVisualGender(val value: String) : CharacterDetailIntent
+    data class SetAge(val value: String) : CharacterDetailIntent
+    data class SetAppearance(val value: String) : CharacterDetailIntent
+    data class SetClothing(val value: String) : CharacterDetailIntent
+    data class SetAnimePrototype(val value: String) : CharacterDetailIntent
+    data class SetSceneItemPrompt(val value: String) : CharacterDetailIntent
+    data class SetSearchQuery(val value: String) : CharacterDetailIntent
     data object Save : CharacterDetailIntent
     data class Delete(
         val deleteRelations: Boolean,

@@ -286,6 +286,8 @@ sealed interface ReaderElement {
         val link: String? = null,
         /** 显式定尺寸的本地行内图按 [bounds] 绘制。 */
         val useMeasuredBounds: Boolean = false,
+        val semantic: Boolean = true,
+        val cornerRadiusPx: Float = 0f,
     ) : ReaderElement
 
     data class Review(

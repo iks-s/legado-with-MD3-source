@@ -409,6 +409,7 @@ object CastAssignmentStore {
     /** 删除整章分配（AI 分配悬浮窗「删除分配」）。 */
     suspend fun deleteChapter(bookUrl: String, chapterIndex: Int) {
         appDb.chapterRoleAssignmentDao.deleteChapter(bookUrl, chapterIndex)
+        AiCastAutoStore.forgetChapter(bookUrl, chapterIndex)
     }
 
     /** 撤销一句话的分配（回到「未分配」占位胶囊）。 */

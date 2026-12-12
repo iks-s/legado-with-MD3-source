@@ -140,6 +140,9 @@ sealed interface ReaderMeasuredBlock {
         val link: String? = null,
         /** false = 测量期拿不到内在尺寸，不能用兜底比例放大整图几何。 */
         val dimensionsKnown: Boolean = true,
+        val semantic: Boolean = true,
+        val displayWidthFraction: Float = 1f,
+        val cornerRadiusPx: Float = 0f,
     ) : ReaderMeasuredBlock
 
     data class InlineParagraph(
@@ -201,6 +204,8 @@ sealed interface ReaderMeasuredInlineItem {
         val rubyText: String? = null,
         val rubyFontSizePx: Float = 0f,
         val rubyBaselineDeltaPx: Float = 0f,
+        /** Visual-only image kept in the same line-break unit as this glyph. */
+        val trailingImage: Image? = null,
     ) : ReaderMeasuredInlineItem
 
     data class Image(
@@ -305,9 +310,14 @@ internal class ReaderPaginationSession(
     /** 1-block 前瞻：标题间距要读下一个 block，与旧 `blocks.getOrNull(index + 1)` 同义。 */
     private var pendingBlock: ReaderMeasuredBlock? = null
     private var pendingIndex = -1
+    private val pendingDecorations = mutableListOf<ReaderMeasuredBlock.Image>()
 
     /** 推入一个已测量 block。 */
     fun accept(block: ReaderMeasuredBlock) {
+        if (block is ReaderMeasuredBlock.Image && !block.semantic) {
+            pendingDecorations += block
+            return
+        }
         val previous = pendingBlock
         if (previous != null) {
             processBlock(
@@ -317,8 +327,28 @@ internal class ReaderPaginationSession(
                 nextIsTitle = block.isTitle()
             )
         }
+        val position = when (block) {
+            is ReaderMeasuredBlock.InlineParagraph -> if (block.emphasized) null
+                else block.items.minOfOrNull { it.chapterPosition }
+            is ReaderMeasuredBlock.Image -> block.chapterPosition
+            is ReaderMeasuredBlock.BlankLine -> block.chapterPosition
+            is ReaderMeasuredBlock.Rule -> block.chapterPosition
+            ReaderMeasuredBlock.PageBreak -> null
+        }
+        if (position != null) applyPendingDecorations(position)
         pendingIndex += 1
         pendingBlock = block
+    }
+
+    private fun applyPendingDecorations(throughPosition: Int = Int.MAX_VALUE) {
+        val iterator = pendingDecorations.iterator()
+        while (iterator.hasNext()) {
+            val image = iterator.next()
+            if (image.chapterPosition <= throughPosition) {
+                iterator.remove()
+                addImage(image)
+            }
+        }
     }
 
     /** 收尾：处理最后一个 block、结束末页、返回全部页（章末页在此流出）。 */
@@ -332,6 +362,7 @@ internal class ReaderPaginationSession(
             )
         }
         pendingBlock = null
+        applyPendingDecorations()
         if (pages.isEmpty() && elements.isEmpty()) return emptyList()
         finishPage()
         // 旧 `TextChapterLayout.kt:977-1010` 只在"标题单独占本章第一页、页内还没有正文行"时把
@@ -518,7 +549,13 @@ internal class ReaderPaginationSession(
             intrinsicWidthPx = config.contentWidthPx.coerceAtLeast(1f),
             intrinsicHeightPx = config.lineHeightPx.coerceAtLeast(1f),
         )
-        if (image.pageBreakBefore) advanceColumn()
+        // Reader-generated full-page media occupies the physical page, including both
+        // columns. Ordinary book images keep their existing per-column SINGLE_PAGE policy.
+        val fullPageDecoration = !image.semantic && image.scaleMode == ReaderImageScaleMode.FIT_PAGE
+        if (fullPageDecoration) finishPage() else if (image.pageBreakBefore) advanceColumn()
+        val availableWidth = if (fullPageDecoration) {
+            (config.viewportWidthPx - config.paddingLeftPx - config.paddingRightPx).coerceAtLeast(0f)
+        } else config.contentWidthPx
         val sourceWidth = image.intrinsicWidthPx.coerceAtLeast(1f)
         val sourceHeight = image.intrinsicHeightPx.coerceAtLeast(1f)
         val availableHeight = config.contentBottomPx - config.paddingTopPx
@@ -526,32 +563,48 @@ internal class ReaderPaginationSession(
                 image.pageBreakBefore && image.pageBreakAfter
         val continuousFullImage = config.continuousScroll &&
                 image.scaleMode == ReaderImageScaleMode.FIT_WIDTH
-        val scale = if (singleImage) {
-            minOf(config.contentWidthPx / sourceWidth, availableHeight / sourceHeight)
+        val scale = if (!image.semantic && image.scaleMode == ReaderImageScaleMode.FIT_WIDTH) {
+            minOf(availableHeight * 0.55f / sourceHeight, availableWidth / sourceWidth)
+        } else if (singleImage) {
+            minOf(availableWidth / sourceWidth, availableHeight / sourceHeight)
         } else if (continuousFullImage) {
-            config.contentWidthPx / sourceWidth
+            availableWidth / sourceWidth
         } else when (image.scaleMode) {
             ReaderImageScaleMode.CONTAIN_NO_UPSCALE -> minOf(
-                config.contentWidthPx / sourceWidth, availableHeight / sourceHeight, 1f
+                availableWidth / sourceWidth, availableHeight / sourceHeight, 1f
             )
 
             ReaderImageScaleMode.FIT_WIDTH -> minOf(
-                config.contentWidthPx / sourceWidth, availableHeight / sourceHeight
+                availableWidth / sourceWidth, availableHeight / sourceHeight
             )
 
             ReaderImageScaleMode.FIT_PAGE -> error("single image handled above")
         }
-        val width = sourceWidth * scale
-        val height = sourceHeight * scale
-        if (
-            (if (continuousFullImage) y > config.contentBottomPx else y + height > config.contentBottomPx) &&
-            columnHasContent()
-        ) advanceColumn()
+        val widthScale = if (!image.semantic && !fullPageDecoration) image.displayWidthFraction.coerceIn(0.25f, 1f) else 1f
+        var width = sourceWidth * scale * widthScale
+        var height = sourceHeight * scale * widthScale
+        val scenePosterRemainder = !image.semantic && !config.continuousScroll &&
+            !fullPageDecoration && image.scaleMode == ReaderImageScaleMode.FIT_WIDTH &&
+            image.source.startsWith("legado-scene-poster:")
+        val overflowsColumn = if (continuousFullImage) y > config.contentBottomPx else y + height > config.contentBottomPx
+        if (overflowsColumn && columnHasContent()) {
+            val remaining = (config.contentBottomPx - y).coerceAtLeast(0f)
+            val remainderRatio = remaining / height.coerceAtLeast(1f)
+            if (scenePosterRemainder && remaining >= config.lineHeightPx && remainderRatio >= 0.65f) {
+                width *= remainderRatio
+                height = remaining
+            } else {
+                advanceColumn()
+            }
+        }
+        // Resolve the column after a possible advance; otherwise a two-column poster
+        // is drawn at the previous column's x coordinate.
+        val imageLeft = if (fullPageDecoration) config.paddingLeftPx else columnLeft()
         if (singleImage) y = config.paddingTopPx + (availableHeight - height) / 2f
         val x = when (image.horizontalAlignment) {
-            ReaderTextAlignment.START, ReaderTextAlignment.JUSTIFY -> columnLeft()
-            ReaderTextAlignment.CENTER -> columnLeft() + (config.contentWidthPx - width) / 2f
-            ReaderTextAlignment.END -> columnLeft() + config.contentWidthPx - width
+            ReaderTextAlignment.START, ReaderTextAlignment.JUSTIFY -> imageLeft
+            ReaderTextAlignment.CENTER -> imageLeft + (availableWidth - width) / 2f
+            ReaderTextAlignment.END -> imageLeft + availableWidth - width
         }
         val rowElementStart = elements.size
         elements += ReaderElement.Image(
@@ -560,6 +613,8 @@ internal class ReaderPaginationSession(
             action = image.action,
             link = image.link,
             chapterPosition = image.chapterPosition,
+            semantic = image.semantic,
+            cornerRadiusPx = image.cornerRadiusPx,
         )
         columnRows += ReaderLayoutRow(
             rowElementStart,
@@ -568,9 +623,10 @@ internal class ReaderPaginationSession(
             y + height,
             standaloneImage = true
         )
-        pageText.append('\uFFFC')
-        y += height + config.paragraphSpacingPx
-        if (image.pageBreakAfter) advanceColumn()
+        if (image.semantic) pageText.append('\uFFFC')
+        // A landscape poster still reserves a full screen in continuous scroll mode.
+        y = if (fullPageDecoration) config.contentBottomPx else y + height + config.paragraphSpacingPx
+        if (fullPageDecoration) finishPage() else if (image.pageBreakAfter) advanceColumn()
     }
 
     private fun addInlineParagraph(
@@ -591,6 +647,7 @@ internal class ReaderPaginationSession(
         // 顺带在建 `clusters` 那一趟里判定，不额外再扫一遍段落。
         var hasBackgroundImages = false
         var hasRubyGroups = false
+        var hasTrailingImages = false
         val clusters = ArrayList<String>(paragraph.items.size)
         /**
          * 每个字要在左右两侧让出的命中字距（段内恒为 0，只有命中段首字/末字带值，见
@@ -603,6 +660,7 @@ internal class ReaderPaginationSession(
                 is ReaderMeasuredInlineItem.Text -> {
                     if (item.style.backgroundImage != null) hasBackgroundImages = true
                     if (item.rubyGroupId != 0) hasRubyGroups = true
+                    if (item.trailingImage != null) hasTrailingImages = true
                     matchSpacingPx[index] =
                         item.style.matchSpacingBeforePx + item.style.matchSpacingAfterPx
                     clusters += item.value
@@ -622,8 +680,21 @@ internal class ReaderPaginationSession(
             (paragraph.items[index] as? ReaderMeasuredInlineItem.Text)?.rubyGroupId ?: 0
         } else null
 
+        // The badge is not a breaker cluster: it follows its glyph even at a column/page boundary.
+        val trailingGapPx = (paragraph.baseTextSizePx * 0.15f).coerceAtLeast(letterSpacing)
+        val widestLinePx = config.contentWidthPx - minOf(indentWidth, paragraph.restLineIndentWidthPx)
+        val trailingWidthsPx = if (hasTrailingImages) FloatArray(paragraph.items.size) { index ->
+            val text = paragraph.items[index] as? ReaderMeasuredInlineItem.Text
+            val image = text?.trailingImage
+            if (text != null && image != null) {
+                val room = widestLinePx - text.widthPx - matchSpacingPx[index] - trailingGapPx
+                minOf(image.widthPx, room).takeIf { it > 0f }?.plus(trailingGapPx) ?: 0f
+            } else 0f
+        } else null
+        fun trailingWidth(index: Int) = trailingWidthsPx?.get(index) ?: 0f
+
         val breakerWidthsPx = FloatArray(paragraph.items.size) { index ->
-            paragraph.items[index].widthPx + letterSpacing + matchSpacingPx[index]
+            paragraph.items[index].widthPx + letterSpacing + matchSpacingPx[index] + trailingWidth(index)
         }
         val breaker = ChineseLineBreaker(
             clusters = clusters,
@@ -659,14 +730,18 @@ internal class ReaderPaginationSession(
             fun occupiedWidth(endExclusive: Int): Float {
                 var widthSum = 0.0
                 for (index in from until endExclusive) {
-                    widthSum += (paragraph.items[index].widthPx + matchSpacingPx[index]).toDouble()
+                    widthSum += (paragraph.items[index].widthPx + matchSpacingPx[index] + trailingWidth(index)).toDouble()
                 }
                 return widthSum.toFloat() +
                         letterSpacing * (endExclusive - from - 1).coerceAtLeast(0)
             }
             while (until - from > 1 && occupiedWidth(until) > available) {
-                val candidate = until - 1
-                if (breaker.isForbiddenBreakAt(candidate)) break
+                var candidate = until - 1
+                if (breaker.isForbiddenBreakAt(candidate)) {
+                    if (!hasTrailingImages || (from until until).none { trailingWidth(it) > 0f }) break
+                    while (candidate > from && breaker.isForbiddenBreakAt(candidate)) candidate--
+                    if (candidate == from) break
+                }
                 // 收窄行尾同样不能把词间空格推到行首：把空格留在上一行末尾，
                 // 与段内的主断行（[ChineseLineBreaker]）保持同一口径。
                 if (ChineseLineBreaker.isWordSpace(clusters[candidate])) break
@@ -679,6 +754,11 @@ internal class ReaderPaginationSession(
             val from = starts[lineIndex]
             val until = starts[lineIndex + 1]
             val lineItems = paragraph.items.subList(from, until)
+            if (!paragraph.emphasized && pendingDecorations.isNotEmpty()) {
+                // Only visual geometry changes. Keep the original paragraph, glyphs,
+                // line breaks, separator and paragraphIndex for selection and TTS.
+                applyPendingDecorations(lineItems.minOf { it.chapterPosition })
+            }
             val itemCount = until - from
 
             // 行内项每多一趟遍历，开销就乘上整章字形数：这里把字号缩放、首字颜色、
@@ -695,7 +775,7 @@ internal class ReaderPaginationSession(
             var linePadBottomPx = 0f
             for (itemIndex in 0 until itemCount) {
                 val item = lineItems[itemIndex]
-                widthSum += item.widthPx.toDouble()
+                widthSum += (item.widthPx + trailingWidth(from + itemIndex)).toDouble()
                 matchSum += matchSpacingPx[from + itemIndex].toDouble()
                 if (item is ReaderMeasuredInlineItem.Text) {
                     // Inline HTML may shrink every glyph in a row (<small>, font-size, etc.).
@@ -846,6 +926,7 @@ internal class ReaderPaginationSession(
             // The View reader started a non-extended underline after those glyphs.
             val underlineElementStart = elements.size + indentItems
             val lineTextElementStart = elements.size
+            var trailingImages: MutableList<ReaderElement.Image>? = null
             var previousItemBackground: ReaderTextBackgroundImage? = null
             var previousMatchSpacingAfterPx = 0f
             lineItems.forEachIndexed { itemIndex, item ->
@@ -893,6 +974,30 @@ internal class ReaderPaginationSession(
                             glyphOffsetX = item.glyphOffsetX,
                             rubyGroupId = item.rubyGroupId,
                         )
+                        val image = item.trailingImage
+                        if (image != null) {
+                            val left = x + item.widthPx + expandedWordSpace +
+                                    item.style.matchSpacingAfterPx + trailingGapPx
+                            // A hanging punctuation group or extreme first-line indent may leave
+                            // less room than a fresh row. Fit the badge without crossing the gutter.
+                            val width = minOf(trailingWidth(from + itemIndex) - trailingGapPx,
+                                columnLeft() + config.contentWidthPx - left)
+                            if (width > 0f) {
+                                val height = image.heightPx * (width / image.widthPx)
+                                val top = y + (actualLineHeight - height) / 2f
+                                val images = trailingImages ?: mutableListOf<ReaderElement.Image>().also {
+                                    trailingImages = it
+                                }
+                                images += ReaderElement.Image(
+                                    bounds = ReaderRect(left, top, left + width, top + height),
+                                    source = image.source,
+                                    action = image.action,
+                                    chapterPosition = image.chapterPosition,
+                                    inline = true,
+                                    semantic = false,
+                                )
+                            }
+                        }
                     }
 
                     is ReaderMeasuredInlineItem.Image -> {
@@ -962,7 +1067,7 @@ internal class ReaderPaginationSession(
                         else -> "\uFFFC"
                     },
                 )
-                x += item.widthPx + letterSpacing +
+                x += item.widthPx + trailingWidth(from + itemIndex) + letterSpacing +
                         (matchStyle?.matchSpacingAfterPx ?: 0f) +
                         if (item is ReaderMeasuredInlineItem.Text && item.value == " " && item.rubyGroupId == 0) wordSpaceExtra else 0f
                 if (gapStretches(itemIndex)) {
@@ -1007,6 +1112,7 @@ internal class ReaderPaginationSession(
                     rubyStart = rubyEnd + 1
                 }
             }
+            trailingImages?.let(elements::addAll)
             addPageUnderline(underlineElementStart, y + actualLineHeight)
             columnRows += ReaderLayoutRow(rowElementStart, elements.size, y, y + actualLineHeight)
             // 正文所有段落（纯文本与 HTML）共用同一套行推进：行盒 × 行距倍率。

@@ -62,7 +62,6 @@ fun SceneMediaManagementScreen(
     onOpenPromptChat: ((String) -> Unit)? = null,
 ) {
     var showResults by rememberSaveable { mutableStateOf(false) }
-    var showPromptChatWarning by rememberSaveable { mutableStateOf(false) }
     val settingsList = rememberLazyListState()
     val resultsList = rememberLazyListState()
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
@@ -104,7 +103,7 @@ fun SceneMediaManagementScreen(
                                 enabled = onOpenPromptChat != null,
                                 text = stringResource(R.string.scene_media_open_prompt_chat),
                                 onClick = {
-                                    if (onOpenPromptChat != null) showPromptChatWarning = true
+                                    onOpenPromptChat?.invoke(buildScenePromptContext(state))
                                 },
                             )
                         }
@@ -113,21 +112,6 @@ fun SceneMediaManagementScreen(
                 }
             }
         }
-    }
-    if (showPromptChatWarning) {
-        AppAlertDialog(
-            show = true,
-            title = stringResource(R.string.scene_media_prompt_chat_warning_title),
-            text = stringResource(R.string.scene_media_prompt_chat_warning_text),
-            dismissText = stringResource(R.string.cancel),
-            confirmText = stringResource(R.string.scene_media_prompt_chat_continue),
-            onDismissRequest = { showPromptChatWarning = false },
-            onDismiss = { showPromptChatWarning = false },
-            onConfirm = {
-                showPromptChatWarning = false
-                onOpenPromptChat?.invoke(buildScenePromptContext(state))
-            },
-        )
     }
 }
 
@@ -186,7 +170,7 @@ private fun SceneMediaHistory(
         state.tasks.groupBy { task ->
             if (task.bookUrl.isNotBlank() && task.chapterIndex >= 0) Triple(task.bookUrl, task.chapterIndex, "")
             else Triple("", -1, task.key)
-        }.values.map { versions -> versions.sortedByDescending { it.updatedAt } }.toList()
+        }.values.toList()
     }
     val hasFinished = state.tasks.any { it.complete && !it.inFlight }
     val retryTask = state.tasks.firstOrNull { it.key == retryKey }
@@ -221,7 +205,7 @@ private fun SceneMediaHistory(
                 )
             }
             items(taskGroups, key = { it.first().key }, contentType = { "chapter" }) { versions ->
-                val latest = versions.maxByOrNull { it.updatedAt } ?: return@items
+                val latest = versions.first()
                 var expanded by rememberSaveable(latest.key) { mutableStateOf(false) }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     (if (expanded) versions else listOf(latest)).forEach { task ->

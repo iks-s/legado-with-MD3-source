@@ -17,7 +17,8 @@ object CastVoicePicker {
     suspend fun ensureVoice(character: CastCharacter): CastCharacter {
         if (character.poolLabel.isBlank()) return character
         val picked = character.voiceId.isNotBlank()
-        val stale = picked && appDb.readAloudVoiceDao.getVoice(character.voiceId) == null
+        val currentVoice = if (picked) appDb.readAloudVoiceDao.getVoice(character.voiceId) else null
+        val stale = picked && currentVoice?.let { it.enabled && it.available && !it.excluded } != true
         if (picked && !stale) return character
         // 没选过音色的角色只在多角色朗读/分配表开启时才补；音色被删掉的必须换，
         // 不换就永远卡在配音页那句「已指定的声音不可用」，朗读也拿不到角色音

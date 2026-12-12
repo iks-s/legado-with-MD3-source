@@ -279,13 +279,16 @@ object ReaderPageNavigator {
             val range = elementRange(element) ?: continue
             if (range.first < start) start = range.first
         }
-        return if (start == Int.MAX_VALUE) 0 else start
+        return if (start == Int.MAX_VALUE) decorationAnchor(page) ?: 0 else start
     }
+
+    private fun decorationAnchor(page: ReaderPage): Int? = page.elements.asSequence()
+        .filterIsInstance<ReaderElement.Image>().filterNot { it.semantic }.minOfOrNull { it.chapterPosition }
 
     private fun elementRange(element: ReaderElement): IntRange? = when (element) {
         is ReaderElement.Text -> if (element.emphasized) null else element.chapterPosition until
             (element.chapterPosition + element.value.length.coerceAtLeast(1))
-        is ReaderElement.Image -> element.chapterPosition..element.chapterPosition
+        is ReaderElement.Image -> if (element.semantic) element.chapterPosition..element.chapterPosition else null
         is ReaderElement.Spacer -> element.chapterPosition until element.chapterPosition + element.semanticLength
         else -> null
     }

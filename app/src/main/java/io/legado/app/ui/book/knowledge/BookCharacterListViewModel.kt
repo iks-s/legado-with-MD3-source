@@ -59,6 +59,10 @@ class BookCharacterListViewModel(
                 _uiState.update { it.copy(roleFilter = intent.role) }
                 applyFilter()
             }
+            is CharacterListIntent.SetSearchQuery -> {
+                _uiState.update { it.copy(searchQuery = intent.query) }
+                applyFilter()
+            }
 
             is CharacterListIntent.OpenCharacter -> {
                 _effects.tryEmit(
@@ -128,9 +132,26 @@ class BookCharacterListViewModel(
     }
 
     private fun applyFilter() {
-        val filter = _uiState.value.roleFilter
+        val state = _uiState.value
+        val filter = state.roleFilter
+        val query = state.searchQuery.trim().lowercase()
         val characters = allProfiles
             .filter { filter.isEmpty() || it.role == filter }
+            .filter { profile ->
+                query.isBlank() || listOf(
+                    profile.name,
+                    profile.aliasesJson,
+                    profile.voiceGender,
+                    profile.voiceAgeBand,
+                    profile.visualGender,
+                    profile.age,
+                    profile.summary,
+                    profile.appearance,
+                    profile.clothing,
+                    profile.animePrototype,
+                    profile.sceneItemPrompt,
+                ).any { it.contains(query, ignoreCase = true) }
+            }
             .sortedBy { ROLE_ORDER[it.role] ?: 99 }
             .map { p ->
                 val tags = GSON.fromJsonArray<String>(p.tagsJson).getOrNull().orEmpty()

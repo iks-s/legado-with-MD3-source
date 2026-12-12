@@ -26,6 +26,7 @@ class SourceLoginJsExtensions(
     private val bookType: Int = 0,
     callback: Callback? = null,
     private val browserHeightPercent: Int = 0,
+    private val browserHideStatusBar: Boolean = false,
 ) : RssJsExtensions(activity, source) {
     private val callbackRef: WeakReference<Callback> = WeakReference(callback)
     interface Callback {
@@ -106,6 +107,7 @@ class SourceLoginJsExtensions(
                 preloadJs,
                 config,
                 browserHeightPercent,
+                hideStatusBar = browserHideStatusBar,
             )
         )
     }

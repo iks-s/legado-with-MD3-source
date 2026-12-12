@@ -14,6 +14,8 @@ data class ReaderCharacterStyle(
     val borderRadiusPx: Float = 0f,
     val underline: ReaderUnderline? = null,
     val fontPath: String? = null,
+    /** Logical system family override; custom font paths keep using [fontPath]. */
+    val fontFamily: String? = null,
     val fontWeight: Int? = null,
     val italic: Boolean? = null,
     val fontSizeOffsetPx: Float = 0f,

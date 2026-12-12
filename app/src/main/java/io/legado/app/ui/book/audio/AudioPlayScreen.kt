@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -106,6 +107,8 @@ import io.legado.app.ui.widget.components.player.PlayerProgressSlider
 import io.legado.app.ui.widget.components.player.PlayerTocPage
 import io.legado.app.ui.widget.components.player.playerBgModeLabel
 import io.legado.app.ui.widget.components.text.AppText
+import io.legado.app.ui.widget.components.tabRow.CardTabRow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import java.util.Locale
@@ -121,8 +124,9 @@ fun AudioPlayScreenContent(
 ) {
     val horizontalPagerState = rememberPagerState(
         initialPage = 1,
-        pageCount = { if (state.lyricLines.isEmpty()) 2 else 3 },
+        pageCount = { 3 },
     )
+    val pagerScope = rememberCoroutineScope()
     TrackPlayerMorphCoverPage(horizontalPagerState)
     val pagerHazeState = remember { HazeState() }
     val hazeEnabled =
@@ -133,7 +137,7 @@ fun AudioPlayScreenContent(
         containerColor = LegadoTheme.colorScheme.surface,
     )
     val pageContentPadding = PaddingValues(
-        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 88.dp,
+        top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 136.dp,
         bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 216.dp,
     )
     AppScaffold(
@@ -157,7 +161,7 @@ fun AudioPlayScreenContent(
             } else {
                 Modifier
             }
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RectangleShape)
@@ -291,6 +295,17 @@ fun AudioPlayScreenContent(
                         )
                     }
                 }
+                CardTabRow(
+                    tabTitles = listOf(
+                        stringResource(R.string.feature_readaloud_audio_contents),
+                        stringResource(R.string.feature_readaloud_audio_cover),
+                        stringResource(R.string.feature_readaloud_audio_lrc),
+                    ),
+                    selectedTabIndex = horizontalPagerState.currentPage,
+                    onTabSelected = { page ->
+                        pagerScope.launch { horizontalPagerState.animateScrollToPage(page) }
+                    },
+                )
             }
         },
         bottomBar = {
@@ -507,6 +522,18 @@ private fun AudioLyricPage(
     contentPadding: PaddingValues,
     onIntent: (AudioPlayIntent) -> Unit,
 ) {
+    if (state.lyricLines.isEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxSize().padding(contentPadding).padding(horizontal = 24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            AppText(
+                text = stringResource(R.string.feature_readaloud_audio_lrc_empty),
+                textAlign = TextAlign.Center,
+            )
+        }
+        return
+    }
     val listState = rememberLazyListState()
     val activeLine = state.lyricLines.indexOfLast { it.timestampMs <= state.position }
 

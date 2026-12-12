@@ -27,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -73,13 +72,16 @@ import io.legado.app.model.BookCover as BookCoverModel
 private const val SharedCoverRadiusCacheMaxSize = 256
 private const val CoverAspectRatioCacheMaxSize = 256
 
-private val sharedCoverRadiusCache = mutableStateMapOf<String, Dp>()
+/** 用户在换封面页选的“默认封面”，与空地址一样表示这本书没有真实封面。 */
+internal const val DefaultCoverPath = "use_default_cover"
+// Sampled at transition boundaries; writes must not invalidate unrelated covers/readers.
+private val sharedCoverRadiusCache = ConcurrentHashMap<String, Dp>()
 
 /**
  * 封面地址 → 已成功加载过的宽高比。调用方（搜索/详情页自适应高度）用它做
  * `remember` 初始值：列表项滚出视口销毁再回来时不必先回弹到 5:7 等图重载。
  *
- * 故意用普通 Map 而不是 [mutableStateMapOf]：这里只在 remember 初始化时读一次，
+ * 故意用普通 Map 而不是 `mutableStateMapOf`：这里只在 remember 初始化时读一次，
  * 更新一律通过 onImageAspectRatio 回调驱动，不需要缓存本身触发重组；
  * 用快照 Map 反而会让任一封面加载成功都失效所有正在读它的组合。
  */
@@ -101,6 +103,14 @@ private fun cacheCoverAspectRatio(path: String, aspectRatio: Float) {
  */
 internal fun sharedCoverSourceRadius(sharedCoverKey: String?): Dp? =
     sharedCoverKey?.let { sharedCoverRadiusCache[it] }
+
+internal fun cacheSharedCoverSourceRadius(sharedCoverKey: String, radius: Dp) {
+    sharedCoverRadiusCache[sharedCoverKey] = radius
+    if (sharedCoverRadiusCache.size > SharedCoverRadiusCacheMaxSize) {
+        sharedCoverRadiusCache.keys.firstOrNull { it != sharedCoverKey }
+            ?.let(sharedCoverRadiusCache::remove)
+    }
+}
 
 @Composable
 internal fun usesDefaultBookCover(path: String?): Boolean {
@@ -516,12 +526,7 @@ internal fun rememberSharedCoverTransitionShape(
             transition.currentState == EnterExitState.Visible &&
             transition.targetState == EnterExitState.Visible
         ) {
-            sharedCoverRadiusCache[sharedCoverKey] = radius
-            if (sharedCoverRadiusCache.size > SharedCoverRadiusCacheMaxSize) {
-                sharedCoverRadiusCache.keys
-                    .firstOrNull { it != sharedCoverKey }
-                    ?.let(sharedCoverRadiusCache::remove)
-            }
+            cacheSharedCoverSourceRadius(sharedCoverKey, radius)
         }
     }
 

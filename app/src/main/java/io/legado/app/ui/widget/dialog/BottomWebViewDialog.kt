@@ -116,6 +116,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         preloadJs: String? = null,
         config: String? = null,
         heightPercent: Int = 0,
+        hideStatusBar: Boolean = false,
     ) : this() {
         arguments = Bundle().apply {
             putString("sourceKey", sourceKey)
@@ -125,6 +126,7 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
             putString("preloadJs", preloadJs)
             putString("config", config)
             putInt(ARG_HEIGHT_PERCENT, heightPercent)
+            putBoolean("hideStatusBar", hideStatusBar)
         }
     }
 
@@ -200,11 +202,27 @@ class BottomWebViewDialog() : BottomSheetDialogFragment(R.layout.dialog_web_view
         applyPreferredHeight()
         super.onStart()
         setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+        applyStatusBarPolicy()
+    }
+
+    private fun applyStatusBarPolicy() {
+        if (arguments?.getBoolean("hideStatusBar") != true) return
+        val window = dialog?.window ?: return
+        // The browser has its own Window: never toggle the reader or navigation bar here.
+        window.decorView.systemUiVisibility = window.decorView.systemUiVisibility or
+            View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.apply {
+                systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                hide(WindowInsets.Type.statusBars())
+            }
+        }
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyPreferredHeight()
+        applyStatusBarPolicy()
     }
 
     private fun applyPreferredHeight() {

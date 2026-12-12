@@ -81,7 +81,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -154,7 +153,6 @@ fun AiChatScreen(
     var initiallyPositionedConversationId by remember { mutableStateOf<String?>(null) }
     var errorDialogMessage by rememberSaveable { mutableStateOf<String?>(null) }
     var modelMenuExpanded by rememberSaveable { mutableStateOf(false) }
-    var showFullToolDescription by rememberSaveable { mutableStateOf(false) }
     val snackbarActionLabel = stringResource(R.string.details)
     val errorDialogTitle = stringResource(R.string.error_details)
     val selectModelLabel = stringResource(R.string.ai_select_model)
@@ -554,13 +552,10 @@ fun AiChatScreen(
                                      .clip(RoundedCornerShape(50))
                                      .clickable { modelMenuExpanded = true }
                                      .semantics {
-                                         role = Role.Button
+                                                                               .semantics {
+                                          role = Role.Button
                                           contentDescription = "$selectModelLabel: $modelName"
-                                          stateDescription = if (modelMenuExpanded) {
-                                              stringResource(R.string.ai_model_menu_open)
-                                          } else {
-                                              stringResource(R.string.ai_model_menu_closed)
-                                          }
+                                      },
                                      },
                                 shape = RoundedCornerShape(50),
                                 color = LegadoTheme.colorScheme.surfaceContainerLow
@@ -654,6 +649,7 @@ private fun PendingToolConfirmationCard(
     onConfirm: () -> Unit,
     onReject: () -> Unit
 ) {
+    var showFullToolDescription by rememberSaveable { mutableStateOf(false) }
     GlassCard(
         containerColor = LegadoTheme.colorScheme.tertiaryContainer,
         modifier = Modifier
@@ -693,11 +689,11 @@ private fun PendingToolConfirmationCard(
             ) {
                 SmallPlainButton(
                     onClick = onReject,
-                    text = stringResource(R.string.ai_tool_reject)
+                    text = stringResource(R.string.cancel)
                 )
                 SmallPlainButton(
                     onClick = onConfirm,
-                    text = stringResource(R.string.ai_tool_execute)
+                    text = stringResource(R.string.confirm)
                 )
             }
         }

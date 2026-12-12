@@ -10,6 +10,7 @@ data class CharacterListUiState(
     val bookUrl: String = "",
     val isLoading: Boolean = false,
     val roleFilter: String = "",
+    val searchQuery: String = "",
     val characters: ImmutableList<CharacterListItemUi> = persistentListOf(),
     val aiSheet: CharacterIdentifySheet? = null,
     val isAiSheetVisible: Boolean = false,
@@ -46,6 +47,7 @@ data class CharacterListItemUi(
 
 sealed interface CharacterListIntent {
     data class SetRoleFilter(val role: String) : CharacterListIntent
+    data class SetSearchQuery(val query: String) : CharacterListIntent
     data class OpenCharacter(val characterId: String) : CharacterListIntent
     data object AddCharacter : CharacterListIntent
     data object OpenAiIdentify : CharacterListIntent

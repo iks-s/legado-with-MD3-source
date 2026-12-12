@@ -202,6 +202,40 @@ private fun CharacterDetailContent(
             onValueChange = { onIntent(CharacterDetailIntent.SetSummary(it)) },
             multiline = true,
         )
+        KnowledgeEditFieldCard(
+            label = "Visual gender",
+            value = state.visualGender,
+            onValueChange = { onIntent(CharacterDetailIntent.SetVisualGender(it)) },
+        )
+         KnowledgeEditFieldCard(
+             label = "Age",
+             value = state.age,
+             onValueChange = { onIntent(CharacterDetailIntent.SetAge(it)) },
+         )
+         KnowledgeEditFieldCard(
+             label = "Appearance",
+             value = state.appearance,
+             onValueChange = { onIntent(CharacterDetailIntent.SetAppearance(it)) },
+             multiline = true,
+         )
+         KnowledgeEditFieldCard(
+             label = "Clothing",
+             value = state.clothing,
+             onValueChange = { onIntent(CharacterDetailIntent.SetClothing(it)) },
+             multiline = true,
+         )
+         KnowledgeEditFieldCard(
+             label = "Anime prototype",
+             value = state.animePrototype,
+             onValueChange = { onIntent(CharacterDetailIntent.SetAnimePrototype(it)) },
+             multiline = true,
+         )
+         KnowledgeEditFieldCard(
+             label = "Scene item prompt",
+             value = state.sceneItemPrompt,
+             onValueChange = { onIntent(CharacterDetailIntent.SetSceneItemPrompt(it)) },
+             multiline = true,
+         )
         CharacterReadonlySection(
             title = stringResource(R.string.character_events),
             emptyText = stringResource(R.string.character_events_empty),

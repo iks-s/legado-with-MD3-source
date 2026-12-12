@@ -123,6 +123,7 @@ import io.legado.app.feature.reader.core.model.ReaderTipAlignment
 import io.legado.app.feature.reader.core.model.ReaderTipRow
 import io.legado.app.feature.reader.core.model.ReaderTipRowLayout
 import io.legado.app.feature.reader.core.model.ReaderTipVisual
+import io.legado.app.feature.reader.core.model.ReaderPageWindowContentClipCache
 import io.legado.app.feature.reader.core.model.contentClipRect
 import io.legado.app.feature.reader.core.model.emphasisUnderlineRunsFor
 import io.legado.app.feature.reader.core.model.textBackgroundRuns
@@ -272,6 +273,7 @@ fun ReaderCanvasSurface(
     fun currentPageWindow(): ReaderPageWindow =
         ReaderPageNavigator.resolveWindow(latestHostPages, pendingPageBase, pendingPageWindow)
     val current = pages.current ?: return
+    val scrollContentClipCache = remember { ReaderPageWindowContentClipCache() }
     val redrawSignal = rememberUpdatedState(redrawRevision)
     val pageBackgroundImage = remember(backgroundImage, backgroundRevision) {
         backgroundImage?.isolatedCopy()
@@ -996,6 +998,7 @@ fun ReaderCanvasSurface(
     val previousPageDescription = stringResource(io.legado.app.R.string.prev_page)
     val nextPageDescription = stringResource(io.legado.app.R.string.next_page)
     val menuDescription = stringResource(io.legado.app.R.string.menu)
+    val aiCommentDescription = stringResource(io.legado.app.R.string.ai_comment_title)
     val accessibilityPage = ReaderAccessibilityPolicy.snapshot(pages)
     Box(modifier
         .clearAndSetSemantics {
@@ -1038,6 +1041,13 @@ fun ReaderCanvasSurface(
                         accessibilityPageTurn(ReaderTurnDirection.NEXT)
                         true
                     })
+                    current.elements.filterIsInstance<ReaderElement.Image>()
+                        .filter { !it.semantic && it.action?.startsWith("legado-ai-comment:") == true }
+                        .forEachIndexed { index, image ->
+                            add(CustomAccessibilityAction("$aiCommentDescription ${index + 1}") {
+                                onElementClick(image)
+                            })
+                        }
                 }
             }
         }
@@ -1640,7 +1650,7 @@ fun ReaderCanvasSurface(
                 .drawWithContent {
                     // 跨页当帧 ScrollPageStack 已读取 pending 窗口；裁剪必须读同一个窗口，
                     // 否则相邻页气泡滑入时仍按上一窗的外沿截断。
-                    val contentClip = currentPageWindow().contentClipRect()
+                    val contentClip = scrollContentClipCache.get(currentPageWindow())
                         ?: return@drawWithContent
                     // 对照旧 View 的固定 visibleRect：上下只留字形余量，防止邻页/气泡
                     // 撑开正文边距；左右仍容纳九宫格气泡，避免把两侧边条裁成平口。
@@ -1680,7 +1690,9 @@ fun ReaderCanvasSurface(
                     pageSnapshotKey(page, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
                         selectionColor, textAccentColor, textSelection, selectionPreviewStyle, width, height)
                 },
-                settled = { it.isSnapshotSettled(cachedImage) },
+                settled = { page ->
+                    page.isSnapshotSettled(cachedImage, page.textBackgroundRuns())
+                },
             ) { page ->
                 ReaderPageCanvas(page, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
                     selectionColor, textAccentColor, Modifier.fillMaxSize(), textSelection,
@@ -1699,7 +1711,9 @@ fun ReaderCanvasSurface(
                     pageSnapshotKey(page, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
                         selectionColor, textAccentColor, textSelection, selectionPreviewStyle, width, height)
                 },
-                settled = { it.isSnapshotSettled(cachedImage) },
+                settled = { page ->
+                    page.isSnapshotSettled(cachedImage, page.textBackgroundRuns())
+                },
                 onReady = { googleCurlReady = true },
             ) { page ->
                 ReaderPageCanvas(page, backgroundColor, pageBackgroundImage, backgroundImageAlpha,
@@ -2275,13 +2289,22 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
 
         is ReaderElement.Image -> imageProvider(e)?.let { bitmap ->
             ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
-                drawImage(
+                val radius = e.cornerRadiusPx.coerceAtLeast(0f)
+                if (radius > 0f) {
+                    val clip = android.graphics.Path().apply {
+                        addRoundRect(
+                            android.graphics.RectF(layout.leftPx, layout.topPx, layout.leftPx + layout.widthPx, layout.topPx + layout.heightPx),
+                            radius, radius, android.graphics.Path.Direction.CW,
+                        )
+                    }
+                    native.save()
+                    native.clipPath(clip)
+                    drawImage(image = bitmap.asImageBitmap(), dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()), dstSize = IntSize(layout.widthPx.roundToInt().coerceAtLeast(1), layout.heightPx.roundToInt().coerceAtLeast(1)))
+                    native.restore()
+                } else drawImage(
                     image = bitmap.asImageBitmap(),
                     dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
-                    dstSize = IntSize(
-                        layout.widthPx.roundToInt().coerceAtLeast(1),
-                        layout.heightPx.roundToInt().coerceAtLeast(1),
-                    ),
+                    dstSize = IntSize(layout.widthPx.roundToInt().coerceAtLeast(1), layout.heightPx.roundToInt().coerceAtLeast(1)),
                 )
             }
         } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
@@ -2621,9 +2644,10 @@ internal class PageSnapshotBitmapPool {
  */
 private fun ReaderPage.isSnapshotSettled(
     cachedImage: (ReaderElement.Image) -> Bitmap?,
+    backgroundRuns: List<io.legado.app.feature.reader.core.model.ReaderTextBackgroundRun> = textBackgroundRuns(),
 ): Boolean {
     if (elements.any { it is ReaderElement.Image && cachedImage(it) == null }) return false
-    if (textBackgroundRuns().any { ReaderTextBackgroundLoader.cached(it.image.source) == null }) {
+    if (backgroundRuns.any { ReaderTextBackgroundLoader.cached(it.image.source) == null }) {
         return false
     }
     val badge = decoration.bookmarkBadge ?: return true
@@ -2899,6 +2923,10 @@ private fun ReaderPageCanvas(
     }
     // 建页时按真实字体核对整段 advance；命中、朗读状态变化不重复测量。
     val textDrawRuns = remember(page.elements, paints) { buildMergedTextRuns(page.elements, paints) }
+    val dynamicEmphasisUnderlineRuns = remember(
+        page.elements, page.emphasisUnderlineStyle, page.searchStart, page.searchEndInclusive,
+        page.searchIsTitle, page.readAloudParagraphIndex,
+    ) { page.dynamicEmphasisUnderlineRuns() }
     // 整段绘制时临时承载字距的画笔，避免改动 [paints] 里共用的画笔。
     val mergedRunPaint = remember { Paint() }
     val solidBackground = solidPageBackground(background, backgroundImage, backgroundImageAlpha)
@@ -3070,13 +3098,19 @@ private fun ReaderPageCanvas(
             }
             is ReaderElement.Image -> images[e]?.let { bitmap ->
                 ReaderImageDrawLayout.forElement(e, bitmap.width, bitmap.height)?.let { layout ->
-                    drawImage(
+                    val radius = e.cornerRadiusPx.coerceAtLeast(0f)
+                    if (radius > 0f) {
+                        val clip = android.graphics.Path().apply {
+                            addRoundRect(android.graphics.RectF(layout.leftPx, layout.topPx, layout.leftPx + layout.widthPx, layout.topPx + layout.heightPx), radius, radius, android.graphics.Path.Direction.CW)
+                        }
+                        native.save()
+                        native.clipPath(clip)
+                        drawImage(image = bitmap.asImageBitmap(), dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()), dstSize = IntSize(layout.widthPx.roundToInt().coerceAtLeast(1), layout.heightPx.roundToInt().coerceAtLeast(1)))
+                        native.restore()
+                    } else drawImage(
                         image = bitmap.asImageBitmap(),
                         dstOffset = IntOffset(layout.leftPx.roundToInt(), layout.topPx.roundToInt()),
-                        dstSize = IntSize(
-                            layout.widthPx.roundToInt().coerceAtLeast(1),
-                            layout.heightPx.roundToInt().coerceAtLeast(1),
-                        ),
+                        dstSize = IntSize(layout.widthPx.roundToInt().coerceAtLeast(1), layout.heightPx.roundToInt().coerceAtLeast(1)),
                     )
                 }
             } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
@@ -3114,7 +3148,7 @@ private fun ReaderPageCanvas(
                 Size(rect.width, rect.height)
             )
         }
-        page.dynamicEmphasisUnderlineRuns().forEach { run ->
+        dynamicEmphasisUnderlineRuns.forEach { run ->
             drawLine(
                 color = Color(run.style.colorArgb),
                 start = Offset(run.startPx, run.yPx),

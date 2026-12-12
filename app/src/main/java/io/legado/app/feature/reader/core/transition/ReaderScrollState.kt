@@ -58,7 +58,10 @@ object ReaderScrollPolicy {
         }
         val text = visible.filter { it.element is ReaderElement.Text }
         if (text.isEmpty() ||
-            (!page.inlineImagesPreserveScrollLine && visible.any { it.element is ReaderElement.Image })
+            (!page.inlineImagesPreserveScrollLine && visible.any {
+                val image = it.element as? ReaderElement.Image
+                image != null && (image.semantic || !image.inline)
+            })
         ) return if (direction == ReaderTurnDirection.PREVIOUS) viewport else -viewport
 
         val distance = when (direction) {

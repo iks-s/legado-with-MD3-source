@@ -81,6 +81,13 @@ class BookCharacterDetailViewModel(
             is CharacterDetailIntent.SetVoicePool -> _uiState.update { it.copy(voicePool = intent.value) }
             is CharacterDetailIntent.SetPersonality -> _uiState.update { it.copy(personality = intent.value) }
             is CharacterDetailIntent.SetSummary -> _uiState.update { it.copy(summary = intent.value) }
+            is CharacterDetailIntent.SetVisualGender -> _uiState.update { it.copy(visualGender = intent.value) }
+            is CharacterDetailIntent.SetAge -> _uiState.update { it.copy(age = intent.value) }
+            is CharacterDetailIntent.SetAppearance -> _uiState.update { it.copy(appearance = intent.value) }
+            is CharacterDetailIntent.SetClothing -> _uiState.update { it.copy(clothing = intent.value) }
+            is CharacterDetailIntent.SetAnimePrototype -> _uiState.update { it.copy(animePrototype = intent.value) }
+            is CharacterDetailIntent.SetSceneItemPrompt -> _uiState.update { it.copy(sceneItemPrompt = intent.value) }
+            is CharacterDetailIntent.SetSearchQuery -> Unit
             CharacterDetailIntent.Save -> save()
             is CharacterDetailIntent.Delete -> delete(intent)
         }
@@ -128,6 +135,12 @@ class BookCharacterDetailViewModel(
                         poolNames = poolNames.toImmutableList(),
                         personality = profile?.personality.orEmpty(),
                         summary = profile?.summary.orEmpty(),
+                        visualGender = profile?.visualGender.orEmpty(),
+                        age = profile?.age.orEmpty(),
+                        appearance = profile?.appearance.orEmpty(),
+                        clothing = profile?.clothing.orEmpty(),
+                        animePrototype = profile?.animePrototype.orEmpty(),
+                        sceneItemPrompt = profile?.sceneItemPrompt.orEmpty(),
                         events = events.map { event ->
                             CharacterEventUi(
                                 id = event.id,
@@ -188,6 +201,12 @@ class BookCharacterDetailViewModel(
                     voiceAgeBand = state.voicePool,
                     personality = state.personality.trim(),
                     summary = state.summary.trim(),
+                     visualGender = state.visualGender.trim(),
+                     age = state.age.trim(),
+                     appearance = state.appearance.trim(),
+                     clothing = state.clothing.trim(),
+                     animePrototype = state.animePrototype.trim(),
+                     sceneItemPrompt = state.sceneItemPrompt.trim(),
                     status = existing?.status ?: BookCharacterProfile.STATUS_ACTIVE,
                     source = BookCharacterProfile.SOURCE_USER,
                     confidence = existing?.confidence ?: 1f,

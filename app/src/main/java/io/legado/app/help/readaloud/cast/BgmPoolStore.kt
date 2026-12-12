@@ -27,13 +27,13 @@ object BgmPoolStore {
     /** 导入结果，供界面提示「成功几个、跳过几个」。 */
     data class ImportResult(val added: Int, val skipped: Int)
 
-    private const val DIR = "bgm"
+    internal const val DIR = "bgm"
     private const val PREFS = "cast_prefs"
     private const val KEY_FADE_IN = "bgmFadeIn"
     private const val KEY_FADE_OUT = "bgmFadeOut"
     private const val KEY_BGM_VOLUME = "bgmMasterVolume"
-    private const val MAX_NAME = 12
-    private const val MAX_GROUP_NAME = 12
+    internal const val MAX_NAME = 12
+    internal const val MAX_GROUP_NAME = 12
 
     /** 分组显示路径的分隔符，与角色声音池一致。 */
     const val GROUP_SEPARATOR = "/"
@@ -164,7 +164,10 @@ object BgmPoolStore {
         return ImportResult(added, skipped)
     }
 
-    private fun readDuration(file: File): Long = runCatching {
+    suspend fun importDirectory(context: Context, tree: Uri): ImportResult =
+        BgmDirectoryImport.import(context, tree)
+
+    internal fun readDuration(file: File): Long = runCatching {
         val retriever = MediaMetadataRetriever()
         try {
             retriever.setDataSource(file.absolutePath)

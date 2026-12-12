@@ -57,6 +57,7 @@ fun FontSelectSheet(
     folderIcon: ImageVector = Icons.Default.FolderOpen,
     folderContentDescription: String? = null,
     onSelectSystemTypeface: ((Int) -> Unit)? = null,
+    selectedSystemTypefaceIndex: Int? = null,
     systemTypefaces: Array<String>? = null,
     emptyText: String? = null,
 ) {
@@ -109,6 +110,7 @@ fun FontSelectSheet(
                             SheetMenuAction(
                                 id = "$FontTypefaceIdPrefix$index",
                                 label = name,
+                                checked = selectedSystemTypefaceIndex == index,
                                 onClick = {
                                     selectTypeface(index)
                                     onDismissRequest()

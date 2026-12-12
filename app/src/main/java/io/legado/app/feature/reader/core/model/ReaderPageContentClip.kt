@@ -120,6 +120,30 @@ fun ReaderPageWindow.contentClipRect(): ReaderRect? {
     )
 }
 
+/** Reuses the scroll viewport clip while the four-page window is unchanged. */
+internal class ReaderPageWindowContentClipCache {
+    private var initialized = false
+    private var previous: ReaderPage? = null
+    private var current: ReaderPage? = null
+    private var next: ReaderPage? = null
+    private var nextPlus: ReaderPage? = null
+    private var value: ReaderRect? = null
+
+    fun get(window: ReaderPageWindow): ReaderRect? {
+        if (!initialized || previous !== window.previous || current !== window.current ||
+            next !== window.next || nextPlus !== window.nextPlus
+        ) {
+            initialized = true
+            previous = window.previous
+            current = window.current
+            next = window.next
+            nextPlus = window.nextPlus
+            value = window.contentClipRect()
+        }
+        return value
+    }
+}
+
 private const val SHADOW_RADIUS_PADDING_PX = 2f
 private const val ITALIC_PAD_RATIO = 0.25f
 private const val SVG_BASELINE_PX = 50f

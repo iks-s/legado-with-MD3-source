@@ -23,7 +23,7 @@ object FirebaseManager {
     }
 
     private fun applyState(context: Context, enabled: Boolean) {
-        if (enabled) {
+        if (enabled && !io.legado.app.BuildConfig.PERSONAL_BUILD) {
             if (FirebaseApp.getApps(context).isEmpty()) {
                 FirebaseApp.initializeApp(context)
             }
