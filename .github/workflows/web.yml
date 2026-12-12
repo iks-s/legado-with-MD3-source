@@ -1,0 +1,55 @@
+name: Build Web
+
+# 只负责「前端能不能构建」的校验。
+# main 分支打包时由 Auto Build 现场构建前端并覆盖 app/src/main/assets/web/vue
+# （见 auto-release.yml 的 Build Web / Sync web build into app assets 步骤），
+# 这里不再回写产物：main 的规则集要求必须走 PR，GITHUB_TOKEN 推送会被 GH013 拒绝。
+on:
+  pull_request:
+    paths:
+      - '**/modules/web/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        name: Install pnpm
+        id: pnpm-install
+        with:
+          version: 9
+          run_install: false
+
+      - name: Get pnpm store directory
+        id: pnpm-cache
+        shell: bash
+        run: |
+          echo "STORE_PATH=$(pnpm store path)" >> $GITHUB_OUTPUT
+
+      - uses: actions/cache@v4
+        name: Setup pnpm cache
+        with:
+          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
+          key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/web/package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-pnpm-store-
+
+      - name: Build
+        working-directory: modules/web
+        run: |
+          pnpm i
+          pnpm build
