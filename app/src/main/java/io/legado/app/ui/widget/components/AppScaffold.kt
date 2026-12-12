@@ -41,7 +41,6 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.LocalAppUiConfiguration
 import io.legado.app.ui.theme.LocalHasMiuixPopupHost
 import io.legado.app.ui.theme.LocalHazeState
-import io.legado.app.ui.theme.LocalScrimOnlyHazeState
 import io.legado.app.ui.theme.LocalMiuixBarBackdrop
 import io.legado.app.ui.theme.LocalTopBarBackdrop
 import io.legado.app.ui.theme.LocalMochiBackdropRegistry
@@ -109,11 +108,6 @@ fun AppScaffold(
     val hazeState = if (composeEngine == ComposeEngine.Material && hasBars && themeSettings.enableBlur) {
         remember { HazeState() }
     } else null
-    // Pre-31 Haze only paints a tint. Preserve its layout state but skip page recordings.
-    // Pages that already disabled sampling keep Haze's original no-source behavior.
-    val scrimOnlyHazeState = hazeState?.takeIf {
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S && !disableContentSampling
-    }
     val nativeSamplingSupported = !eInkGlobalMode && !disableContentSampling &&
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val liquidGlassEnabled = !eInkGlobalMode && composeEngine == ComposeEngine.Material &&
@@ -139,11 +133,8 @@ fun AppScaffold(
     val miuixGlassMenus = miuixEngine && themeSettings.useHyperOs4Components &&
         ThemeResolver.isBlurSupported()
     val miuixBackdrop = if (nativeSamplingSupported && (miuixBarBlur || miuixGlassMenus)) {
-        rememberMiuixLayerBackdrop {
-            // The scaffold surface sits outside this recording. Match its visible base color.
-            drawRect(miuixSurfaceColor)
-            drawContent()
-        }
+        // The scaffold surface sits outside this recording. Match its visible base color.
+        rememberMiuixLayerBackdrop(backgroundColor = miuixSurfaceColor)
     } else null
     val mochiTopBarGlassEnabled = composeEngine == ComposeEngine.Mochi &&
         nativeSamplingSupported && topBar != null && themeSettings.mochiTopBarLiquidGlass
@@ -197,7 +188,6 @@ fun AppScaffold(
 
     CompositionLocalProvider(
         LocalHazeState provides hazeState,
-        LocalScrimOnlyHazeState provides scrimOnlyHazeState,
         LocalTopBarBackdrop provides topBarBackdrop,
         LocalMiuixBarBackdrop provides miuixBackdrop,
         LocalHasMiuixPopupHost provides (composeEngine == ComposeEngine.Miuix),
@@ -339,7 +329,7 @@ fun AppScaffold(
                                         }
                                     )
                                     .then(
-                                        if (hazeState != null && scrimOnlyHazeState == null && !disableContentSampling) Modifier.hazeSource(hazeState)
+                                        if (hazeState != null && !disableContentSampling) Modifier.hazeSource(hazeState)
                                         else Modifier
                                     )
                                     .then(
@@ -398,10 +388,7 @@ private fun BackgroundImageContent(
                 imageLoader = org.koin.compose.koinInject(),
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (LocalScrimOnlyHazeState.current === hazeState) Modifier
-                        else Modifier.hazeSource(hazeState)
-                    ),
+                    .hazeSource(hazeState),
                 contentScale = ContentScale.Crop
             )
         } else {

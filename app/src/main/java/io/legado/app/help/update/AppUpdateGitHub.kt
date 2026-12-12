@@ -1,7 +1,5 @@
 package io.legado.app.help.update
 
-import io.legado.app.BuildConfig
-import io.legado.app.R
 import io.legado.app.constant.AppConst
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.coroutine.Coroutine
@@ -18,7 +16,6 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.Headers
 import okhttp3.Request
-import splitties.init.appCtx
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -170,7 +167,6 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
     }
 
     suspend fun getReleaseByTag(tag: String): AppUpdate.UpdateInfo? {
-        if (BuildConfig.PERSONAL_BUILD) return null
         val manifestRelease = findManifestRelease(tag)
         val release = manifestRelease?.release
             ?: (if (endpoint.usesGitHubApi) getApiReleaseByTag(tag) else null)
@@ -239,9 +235,6 @@ object AppUpdateGitHub : AppUpdate.AppUpdateInterface {
      * 避免 [Coroutine] 回调在协程过快完成时被跳过的老问题。
      */
     suspend fun checkNow(): AppUpdate.UpdateInfo = try {
-        if (BuildConfig.PERSONAL_BUILD) {
-            throw NoStackTraceException(appCtx.getString(R.string.personal_update_manual))
-        }
         withTimeout(checkTimeoutMillis) { resolveLatest() }
     } catch (_: TimeoutCancellationException) {
         // 超时本身也是 CancellationException，直接外抛会连带取消调用方的启动协程。
