@@ -58,6 +58,7 @@ class ReadAiDelegate(
     private val saveBookContentProcessUseCase: SaveBookContentProcessUseCase,
     private val aiArtifactGateway: AiArtifactGateway,
     private val aiPromptPresetGateway: AiPromptPresetGateway,
+    private val sceneMediaCoordinator: io.legado.app.model.SceneMediaCoordinator,
 ) {
 
     /** AI 域对阅读页的全部反向依赖，实现在 `ReadBookViewModel`。 */
@@ -159,6 +160,86 @@ class ReadAiDelegate(
     }
 
     // --- 章节摘要 ---
+
+    fun openSceneMedia(emitEffect: (ReadBookEffect) -> Unit) {
+        val book = ReadBook.book ?: return
+        host.closeReadMenu()
+        emitEffect(
+            ReadBookEffect.OpenSceneMedia(
+                bookUrl = book.bookUrl,
+                bookName = book.name,
+                chapterIndex = ReadBook.durChapterIndex,
+            )
+        )
+    }
+
+    fun openAiComment(intent: ReadBookIntent.OpenAiComment, emitEffect: (ReadBookEffect) -> Unit) {
+        val book = ReadBook.book ?: return
+        val chapterIndex = intent.chapterIndex ?: ReadBook.durChapterIndex
+        val position = intent.characterOffset ?: ReadBook.durChapterPos
+        val window = ReadBook.readerChapterInputWindow
+        val input = listOfNotNull(window.previous, window.current, window.next, window.nextPlus)
+            .firstOrNull { it.book.bookUrl == book.bookUrl && it.chapter.index == chapterIndex }
+        val paragraph = input?.source?.let {
+            io.legado.app.feature.reader.core.source.readerAiCommentParagraph(it, position)
+        }
+        val text = (paragraph?.text ?: intent.text.orEmpty()).trim().take(4000)
+        if (text.isBlank()) {
+            host.showToast(context.getString(R.string.ai_chapter_content_unavailable))
+            return
+        }
+        host.closeReadMenu()
+        host.setActiveSheet(ReadBookSheet.AiComment(target = io.legado.app.domain.model.AiCommentTarget(
+            bookUrl = book.bookUrl,
+            bookName = book.name,
+            chapterIndex = chapterIndex,
+            paragraphIndex = paragraph?.ordinal,
+            characterOffset = paragraph?.start ?: position.coerceAtLeast(0),
+            paragraphText = text,
+        ), discussionOnly = intent.discussionOnly, settings = intent.settings))
+    }
+
+    fun generateParagraphImage(intent: ReadBookIntent.GenerateParagraphImage) {
+        val book = ReadBook.book?.takeIf { it.bookUrl == intent.bookUrl } ?: return
+        val window = ReadBook.readerChapterInputWindow
+        val input = listOfNotNull(window.previous, window.current, window.next, window.nextPlus)
+            .firstOrNull { it.book.bookUrl == intent.bookUrl && it.chapter.index == intent.chapterIndex }
+        val paragraph = input?.source?.let { source ->
+            if (intent.characterOffset !in 0 until source.semanticContent.length) null else
+                io.legado.app.feature.reader.core.source.readerAiCommentParagraph(source, intent.characterOffset)
+        }
+        if (paragraph == null) {
+            host.showToast(context.getString(R.string.ai_chapter_content_unavailable))
+            return
+        }
+        host.closeReadMenu()
+        host.setActiveSheet(ReadBookSheet.ParagraphImage(
+            book.bookUrl, intent.chapterIndex,
+            io.legado.app.domain.model.SceneMediaParagraph(paragraph.start, paragraph.text),
+            sceneMediaCoordinator.paragraphImagePresets().toImmutableList(),
+        ))
+    }
+
+    fun openSceneRegeneration(source: String) {
+        host.closeReadMenu()
+        host.setActiveSheet(ReadBookSheet.RegenerateImage(source,
+            sceneMediaCoordinator.paragraphImagePresets().toImmutableList()))
+    }
+
+    fun confirmSceneRegeneration(intent: ReadBookIntent.ConfirmSceneRegeneration) {
+        val pending = host.activeSheet as? ReadBookSheet.RegenerateImage ?: return
+        if (pending.source != intent.source) return
+        host.setActiveSheet(null)
+        sceneMediaCoordinator.regenerateSceneAsset(intent.source, intent.note, intent.presets, host::showToast)
+    }
+
+    fun confirmParagraphImage(intent: ReadBookIntent.ConfirmParagraphImage) {
+        val pending = host.activeSheet as? ReadBookSheet.ParagraphImage ?: return
+        if (pending.bookUrl != intent.bookUrl || pending.chapterIndex != intent.chapterIndex || pending.paragraph != intent.paragraph) return
+        host.setActiveSheet(null)
+        sceneMediaCoordinator.generateParagraphImage(intent.bookUrl, intent.chapterIndex, intent.paragraph,
+            host::showToast, intent.presets)
+    }
 
     fun openAiChat(emitEffect: (ReadBookEffect) -> Unit) {
         val book = ReadBook.book

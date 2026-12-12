@@ -125,7 +125,7 @@ class AiProviderEditViewModel(
             is AiProviderEditIntent.UpdateApiKey -> _uiState.update { it.copy(apiKey = intent.value) }
             is AiProviderEditIntent.UpdateCustomHeaders -> _uiState.update { it.copy(customHeaders = intent.headers) }
             AiProviderEditIntent.AddModel -> _uiState.update {
-                val preset = AiProviderPresets.items.firstOrNull { preset -> preset.id == it.selectedProviderPresetId && preset.protocol in AiProtocol.imageProtocols }
+                val preset = AiProviderPresets.items.firstOrNull { preset -> preset.id == it.selectedProviderPresetId && (preset.protocol in AiProtocol.imageProtocols || preset.protocol in AiProtocol.videoProtocols) }
                 val capabilities = defaultCapabilities(preset?.modelId.orEmpty())
                 it.copy(editingModel = AiProviderModelEditorUi(modelId = preset?.modelId.orEmpty(), modelName = preset?.modelName.orEmpty(),
                     temperature = TranslationConstants.DEFAULT_TEMPERATURE.toString(),
@@ -227,7 +227,7 @@ class AiProviderEditViewModel(
                         temperature = editor.temperature.toFloatOrNull()
                             ?: TranslationConstants.DEFAULT_TEMPERATURE,
                         reasoningLevel = editor.reasoningLevel,
-                        capabilities = buildSet {
+                        capabilities = if (_uiState.value.protocol in AiProtocol.videoProtocols) setOf(AiCapability.VIDEO_GENERATION) else buildSet {
                             if (!editor.imageGeneration && !editor.imageEditing) addAll((editor.capabilities.split(',') + AiModelRegistry.inferCapabilities(editor.modelId))
                                 .filter { it.isNotBlank() && it != AiImageModels.EXPLICIT_CAPABILITIES && it != AiCapability.VISION && it !in AiImageModels.outputCapabilities })
                             if (editor.vision) add(AiCapability.VISION)
@@ -417,7 +417,7 @@ class AiProviderEditViewModel(
         else AiModelRegistry.inferCapabilities(modelId)
 
     private fun supportsModelListing(): Boolean {
-        if (_uiState.value.protocol !in AiProtocol.imageProtocols || _uiState.value.protocol == AiProtocol.OPENAI_IMAGES) return true
+        if ((_uiState.value.protocol !in AiProtocol.imageProtocols && _uiState.value.protocol !in AiProtocol.videoProtocols) || _uiState.value.protocol == AiProtocol.OPENAI_IMAGES) return true
         _effects.tryEmit(AiProviderEditEffect.ShowMessage(appCtx.getString(R.string.ai_image_manual_models)))
         return false
     }

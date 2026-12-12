@@ -27,6 +27,7 @@ import io.legado.app.domain.model.readaloud.ReadAloudSplitSymbol
 import io.legado.app.domain.model.settings.ReadAloudContentSplitMode
 import io.legado.app.feature.readaloud.battery.ReadAloudBatteryOptimizationRoute
 import io.legado.app.feature.readaloud.overlay.ReadAloudOverlayPermissionRoute
+import io.legado.app.feature.readaloud.performance.ReadAloudPerformanceSettingsRoute
 import io.legado.app.ui.book.read.ReadAloudSubPage
 import io.legado.app.ui.book.read.ReadBookIntent
 import io.legado.app.ui.book.read.ReadBookSheet
@@ -154,8 +155,8 @@ fun ReadAloudConfigContent(
                         },
                     )
                     TinySwitchSettingItem(
-                        title = stringResource(R.string.show_read_aloud_capsule),
-                        description = stringResource(R.string.show_read_aloud_capsule_summary),
+                        title = stringResource(R.string.feature_readaloud_floating_text_entry),
+                        description = stringResource(R.string.feature_readaloud_floating_text_summary),
                         checked = state.showReadAloudCapsule,
                         onCheckedChange = {
                             onIntent(ReadBookIntent.SetShowReadAloudCapsule(it))
@@ -345,6 +346,7 @@ fun ReadAloudConfigContent(
                         onClick = { onIntent(ReadBookIntent.ClearTtsCache) },
                     )
 
+                    ReadAloudPerformanceSettingsRoute()
                     SectionTitle(stringResource(R.string.read_aloud_section_analysis))
                     TinyDropdownSettingItem(
                         title = stringResource(R.string.speech_analysis_mode),

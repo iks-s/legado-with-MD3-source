@@ -12,12 +12,16 @@ import io.legado.app.data.entities.readRecord.ReadRecord
 import io.legado.app.data.entities.readRecord.ReadRecordSession
 import io.legado.app.data.repository.HighlightRuleRepository
 import io.legado.app.data.repository.ReadRecordRepository
+import io.legado.app.domain.gateway.AiCommentGateway
 import io.legado.app.domain.gateway.AppShellSettingsGateway
 import io.legado.app.domain.gateway.BackupSettingsGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.feature.reader.core.navigation.ReaderChapterPaginationSnapshot
+import io.legado.app.feature.reader.core.source.ReaderChapterSource
 import io.legado.app.feature.reader.core.source.ReaderChapterSourceParser
+import io.legado.app.feature.reader.core.source.aiCommentTargets
+import io.legado.app.feature.reader.core.source.withAiCommentBubbles
 import io.legado.app.feature.reader.core.semantic.ReaderSemanticLocation
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginationResult
 import io.legado.app.feature.reader.legacy.LegacyReaderChapterPaginator
@@ -95,6 +99,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -138,6 +143,19 @@ data class ReaderPaginationEnvironment(
 )
 
 @Suppress("MemberVisibilityCanBePrivate")
+internal fun ownsReadBookCallback(
+    current: ReadBook.CallBack?,
+    candidate: ReadBook.CallBack,
+): Boolean = current === candidate
+
+@Suppress("MemberVisibilityCanBePrivate")
+internal fun ownsReadBookCallback(
+    current: ReadBook.CallBack?,
+    candidate: ReadBook.CallBack,
+    currentGeneration: Long,
+    candidateGeneration: Long,
+): Boolean = current === candidate && currentGeneration == candidateGeneration
+
 object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     // 主线程写（打开/关闭书籍），IO 线程读——缓存维护在 Dispatchers.IO 上用它判断
     // "这本书正在被读"，从而不把它的缓存判成孤儿。没有 @Volatile 时 IO 侧可能读到
@@ -147,6 +165,8 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         private set
     @Volatile
     var callBack: CallBack? = null
+    private var callbackGeneration = 0L
+    private var globalCleanupJob: Job? = null
 
     /**
      * 渲染回调槽位：由 UI 层渲染控制器实现，承接指令式渲染协议。
@@ -193,6 +213,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     private val otherSettingsGateway: OtherSettingsGateway by inject()
     private val backupSettingsGateway: BackupSettingsGateway by inject()
     private var lastReadLength: Long = 0
+    private var cacheCleanupJob: Job? = null
     private val loadingChapters = arrayListOf<Int>()
     private val loadingChapterThemeGenerations = hashMapOf<Int, Long>()
     @Volatile
@@ -206,6 +227,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     }
     private val translationObserverJobs = ConcurrentHashMap<Int, Job>()
     var readStartTime: Long = System.currentTimeMillis()
+    @Volatile
     var isUiActive = false
     val isAutoSaveSessionRunning: Boolean
         get() = autoSaveJob != null
@@ -884,6 +906,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             } else return false
             else -> return false
         }
+        if (input.chapter.index == durChapterIndex) refreshSceneMedia()
         return true
     }
 
@@ -1351,10 +1374,26 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             if (upContent) renderCallBack?.upContent()
             durChapterIndex = index
             ReadBook.durChapterPos = durChapterPos
+            scheduleChapterCacheCleanup(index)
             publishSnapshot()
             saveRead()
             loadContent(resetPageOffset = true, preserveReadAloudPosition = preserveReadAloudPosition) {
                 success?.invoke()
+            }
+        }
+    }
+
+    private fun scheduleChapterCacheCleanup(chapterIndex: Int) {
+        val currentBook = book ?: return
+        val retainBefore = readSettingsGateway.currentSettings.cacheRetainBeforeChapter
+        if (retainBefore <= 0) return
+        cacheCleanupJob?.cancel()
+        cacheCleanupJob = ioScope.launch {
+            delay(1_500L)
+            runCatching {
+                BookHelp.clearChapterCacheBefore(currentBook, chapterIndex, retainBefore)
+            }.onFailure { error ->
+                if (error !is CancellationException) AppLog.put("章节缓存自动清理失败", error)
             }
         }
     }
@@ -1830,6 +1869,51 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
         )
     }
 
+    private val aiCommentGateway: AiCommentGateway by inject()
+
+    private suspend fun ReaderChapterSource.decorateAiComments(book: Book): ReaderChapterSource {
+        // Turning the AI comment switch off also removes the markers it inserted; the text itself
+        // is untouched, so switching back on brings the same threads back.
+        if (!aiCommentGateway.autoGenerate.first()) {
+            return if (aiCommentBubbles.isEmpty()) this else withAiCommentBubbles(emptyMap())
+        }
+        return withAiCommentBubbles(aiCommentGateway.chapterCommentCounts(aiCommentTargets(book.bookUrl, book.name)))
+    }
+
+    private var sceneMediaRefreshJob: Job? = null
+
+    internal fun sceneMediaReadingAnchor(bookUrl: String, chapterIndex: Int): SceneMediaReadingAnchor? {
+        if (!isUiActive || book?.bookUrl != bookUrl || durChapterIndex != chapterIndex) return null
+        val input = readerChapterInputWindow.current?.takeIf {
+            it.book.bookUrl == bookUrl && it.chapter.index == chapterIndex
+        } ?: return null
+        // Manual page turns deliberately do not publish snapshot.chapterPos. Read the
+        // current volatile offset, otherwise a finished result can attach to an old page.
+        return SceneMediaReadingAnchor.after(input.source.semanticContent, durChapterPos)
+    }
+
+    /** Re-decorate the already parsed current chapter and coalesce rapid asset revisions. */
+    @Synchronized
+    fun refreshSceneMedia() {
+        val currentBook = book ?: return
+        val input = readerChapterInputWindow.current ?: return
+        if (input.book.bookUrl != currentBook.bookUrl || input.chapter.index != durChapterIndex) return
+        sceneMediaRefreshJob?.cancel()
+        sceneMediaRefreshJob = launch(IO) {
+            val coordinator = org.koin.core.context.GlobalContext.get().get<SceneMediaCoordinator>()
+            val updatedSource = coordinator.decorate(currentBook.bookUrl, input.chapter.index, input.source)
+                .decorateAiComments(currentBook)
+            withContext(Main) {
+                if (book?.bookUrl != currentBook.bookUrl || durChapterIndex != input.chapter.index ||
+                    readerChapterInputWindow.current !== input || updatedSource == input.source) return@withContext
+                readerChapterInputWindow = readerChapterInputWindow.copy(
+                    current = input.copy(source = updatedSource, sourceHash = updatedSource.hashCode()),
+                )
+                renderCallBack?.readerChapterInputChanged()
+            }
+        }
+    }
+
     /**
      * 内容加载完成
      */
@@ -1924,7 +2008,7 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
             emptyMap()
         }
         val castRenderHash = CastRenderOptions.signatureFor(book.bookUrl, chapter.index)
-        val readerSource = ReaderPerfTrace.section("content.source-parse") {
+        val parsedReaderSource = ReaderPerfTrace.section("content.source-parse") {
             ReaderChapterSourceParser.parse(
                 chapterIndex = chapter.index,
                 title = displayTitle,
@@ -1937,6 +2021,9 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
                 bgmScenes = bgmScenes,
             )
         }
+        val readerSource = org.koin.core.context.GlobalContext.get()
+            .get<SceneMediaCoordinator>().decorate(book.bookUrl, chapter.index, parsedReaderSource)
+            .decorateAiComments(book)
         val readerChapterInput = ReaderChapterInput(
             book = book,
             bookSource = bookSource,
@@ -2320,11 +2407,18 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     )
 
     /**
-     * 注册回调
+     * 注册回调，并返回本次注册的所有权令牌。
+     *
+     * 令牌与回调身份一起定义一次挂载；旧会话即使稍后才 detach，也不能清理
+     * 新会话已经接管的全局阅读任务。
      */
-    fun register(cb: CallBack) {
+    @Synchronized
+    fun register(cb: CallBack): Long {
         callBack?.notifyBookChanged()
+        globalCleanupJob?.cancel()
+        callbackGeneration++
         callBack = cb
+        return callbackGeneration
     }
 
 
@@ -2347,14 +2441,16 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
     }
 
     /**
-     * 取消注册回调
+     * 取消注册回调。回调身份与注册令牌必须同时匹配；旧所有者的延迟 detach
+     * 不得清理当前所有者的全局阅读任务。
      */
-    fun unregister(cb: CallBack) {
-        if (callBack === cb) {
-            callBack = null
-        }
+    @Synchronized
+    fun unregister(cb: CallBack, registrationToken: Long) {
+        if (!ownsReadBookCallback(callBack, cb, callbackGeneration, registrationToken)) return
+        callBack = null
         msg = null
         preDownloadTask?.cancel()
+        cacheCleanupJob?.cancel()
         downloadScope.coroutineContext.cancelChildren()
         coroutineContext.cancelChildren()
         clearExpiredChapterLoadingJob(true)

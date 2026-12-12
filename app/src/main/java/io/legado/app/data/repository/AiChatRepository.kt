@@ -27,11 +27,15 @@ class AiChatRepository(
         aiChatDao.getConversation(id)
     }
 
-    override suspend fun createConversation(title: String): AiChatConversation = withContext(Dispatchers.IO) {
+    override suspend fun createConversation(
+        title: String,
+        modelProfileId: String?
+    ): AiChatConversation = withContext(Dispatchers.IO) {
         val now = System.currentTimeMillis()
         AiChatConversation(
             id = newId("chat"),
             title = title,
+            modelProfileId = modelProfileId,
             createdAt = now,
             updatedAt = now
         ).also { aiChatDao.insertConversation(it) }
@@ -122,6 +126,15 @@ class AiChatRepository(
             aiChatDao.updateConversationReasoningLevel(
                 conversationId = conversationId,
                 reasoningLevel = reasoningLevel,
+                updatedAt = System.currentTimeMillis()
+            )
+        }
+
+    override suspend fun updateConversationModel(conversationId: String, modelProfileId: String) =
+        withContext(Dispatchers.IO) {
+            aiChatDao.updateConversationModel(
+                conversationId = conversationId,
+                modelProfileId = modelProfileId,
                 updatedAt = System.currentTimeMillis()
             )
         }

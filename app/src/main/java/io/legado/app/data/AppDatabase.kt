@@ -138,7 +138,7 @@ val appDb by lazy {
 }
 
 @Database(
-    version = 137,
+    version = 138,
     exportSchema = true,
     entities = [Book::class, BookSeries::class, BookGroup::class, BookSource::class, BookChapter::class,
         ReplaceRule::class, SearchBook::class, SearchKeyword::class, Cookie::class,
@@ -288,12 +288,8 @@ val appDb by lazy {
         // highlight_rules 新增四列夜间颜色：可空（null = 跟随白天那一栏），老规则读回来
         // 四列都是 NULL，解析口径见 HighlightRule.colorsFor。
         AutoMigration(from = 134, to = 135),
-        // books 新增 seriesId / seriesOrder 两列：书架折叠收纳（同系列多卷）的归属与卷序，
-        // 默认空串 + 0 = 未收纳，老数据读回来与旧行为一致。
+        // highlightRules.bgImageNight：夜用图可空，旧规则缺图时按实体回落语义使用 bgImage。
         AutoMigration(from = 135, to = 136),
-        // 新增 book_series 表：折叠收纳系列的独立封面（系列归属仍在 books.seriesId）。
-        // 纯建表，AutoMigration 可以处理。
-        AutoMigration(from = 136, to = 137),
     ]
 )
 abstract class AppDatabase : RoomDatabase() {

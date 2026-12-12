@@ -96,6 +96,7 @@ fun AiProviderEditScreen(
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
     val imageProvider = state.protocol in AiProtocol.imageProtocols
+    val videoProvider = state.protocol in AiProtocol.videoProtocols
     val visiblePresets = state.providerPresets.filter { if (imageProvider) it.protocol in AiProtocol.imageProtocols else it.protocol == state.protocol }
     val providerPresetEntries = arrayOf(stringResource(R.string.ai_custom_provider)) +
             visiblePresets
@@ -167,9 +168,13 @@ fun AiProviderEditScreen(
         ) {
             item {
                 SplicedColumnGroup(title = stringResource(R.string.ai_provider)) {
-                    DropdownListSettingItem(stringResource(R.string.ai_service_type), if (imageProvider) "image" else "text",
-                        arrayOf(stringResource(R.string.ai_service_text), stringResource(R.string.ai_service_image)), arrayOf("text", "image")) {
-                        onIntent(AiProviderEditIntent.UpdateProtocol(if (it == "image") AiProtocol.OPENAI_IMAGES else AiProtocol.OPENAI_CHAT_COMPLETIONS))
+                    DropdownListSettingItem(stringResource(R.string.ai_service_type), if (imageProvider) "image" else if (videoProvider) "video" else "text",
+                        arrayOf(stringResource(R.string.ai_service_text), stringResource(R.string.ai_service_image), stringResource(R.string.video)), arrayOf("text", "image", "video")) {
+                        onIntent(AiProviderEditIntent.UpdateProtocol(when (it) {
+                            "image" -> AiProtocol.OPENAI_IMAGES
+                            "video" -> AiProtocol.AGNES_VIDEOS
+                            else -> AiProtocol.OPENAI_CHAT_COMPLETIONS
+                        }))
                     }
                     InputSettingItem(
                         title = stringResource(R.string.ai_provider_name),
@@ -179,10 +184,10 @@ fun AiProviderEditScreen(
                     DropdownListSettingItem(
                         title = stringResource(R.string.ai_protocol),
                         selectedValue = state.protocol,
-                        displayEntries = if (imageProvider) arrayOf("OpenAI Images", "Gemini Interactions", "Gemini generateContent", "Doubao Seedream", "DashScope Qwen Images", "xAI Images (JSON)", "SiliconFlow Images")
+                        displayEntries = if (videoProvider) arrayOf("Agnes Videos") else if (imageProvider) arrayOf("OpenAI Images", "Gemini Interactions", "Gemini generateContent", "Doubao Seedream", "DashScope Qwen Images", "xAI Images (JSON)", "SiliconFlow Images", "Agnes Images")
                             else arrayOf("OpenAI Chat Completions", "OpenAI Responses", "Anthropic Messages"),
-                        entryValues = if (imageProvider) arrayOf(AiProtocol.OPENAI_IMAGES, AiProtocol.GEMINI_IMAGES, AiProtocol.GEMINI_IMAGES_LEGACY,
-                            AiProtocol.SEEDREAM_IMAGES, AiProtocol.DASHSCOPE_IMAGES, AiProtocol.XAI_IMAGES, AiProtocol.SILICONFLOW_IMAGES) else arrayOf(
+                        entryValues = if (videoProvider) arrayOf(AiProtocol.AGNES_VIDEOS) else if (imageProvider) arrayOf(AiProtocol.OPENAI_IMAGES, AiProtocol.GEMINI_IMAGES, AiProtocol.GEMINI_IMAGES_LEGACY,
+                            AiProtocol.SEEDREAM_IMAGES, AiProtocol.DASHSCOPE_IMAGES, AiProtocol.XAI_IMAGES, AiProtocol.SILICONFLOW_IMAGES, AiProtocol.AGNES_IMAGES) else arrayOf(
                             AiProtocol.OPENAI_CHAT_COMPLETIONS,
                             AiProtocol.OPENAI_RESPONSES,
                             AiProtocol.ANTHROPIC_MESSAGES

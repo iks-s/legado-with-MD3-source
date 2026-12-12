@@ -46,6 +46,7 @@ import io.legado.app.domain.model.BookSearchScope
 import io.legado.app.domain.model.PlaybackCapsuleSource
 import io.legado.app.domain.model.PlaybackCapsuleState
 import io.legado.app.domain.model.settings.AppUiConfiguration
+import io.legado.app.feature.reader.core.source.aiCommentTargets
 import io.legado.app.feature.reader.platform.ReaderPerfTrace
 import io.legado.app.model.AudioPlay
 import io.legado.app.model.Download
@@ -776,6 +777,68 @@ fun MainActivity.mainEntryProvider(
         SettingsDestinationContent(SettingsSearchPage.Ai, onNavigateBack)
     }
 
+    entry<MainRouteAiComment> { route ->
+        val chapterTargets = remember(route) {
+            if (route.discussionOnly) return@remember emptyList()
+            val window = ReadBook.readerChapterInputWindow
+            listOfNotNull(window.current, window.previous, window.next, window.nextPlus)
+                .firstOrNull { it.book.bookUrl == route.bookUrl && it.chapter.index == route.chapterIndex }
+                ?.source?.aiCommentTargets(route.bookUrl, route.bookName).orEmpty()
+        }
+        io.legado.app.feature.aicomment.AiCommentRoute(
+            bookUrl = route.bookUrl,
+            bookName = route.bookName,
+            chapterIndex = route.chapterIndex,
+            paragraphIndex = route.paragraphIndex,
+            characterOffset = route.characterOffset,
+            paragraphText = route.paragraphText,
+            chapterTargets = chapterTargets,
+            discussionOnly = route.discussionOnly,
+            onBack = { onNavigateBack() },
+        )
+    }
+
+    entry<MainRouteSceneMedia> { route ->
+        val context = LocalContext.current
+        io.legado.app.feature.illustration.SceneMediaManagementRoute(
+            bookUrl = route.bookUrl,
+            bookName = route.bookName,
+            chapterIndex = route.chapterIndex,
+            onBack = { onNavigateBack() },
+            onOpenPromptChat = { promptContext ->
+                onNavigateToRoute(
+                    MainRouteAiChat(
+                        bookUrl = route.bookUrl,
+                        bookName = route.bookName,
+                        chapterIndex = route.chapterIndex,
+                        scenePromptContext = promptContext,
+                    )
+                )
+            },
+            onOpenVideo = { source ->
+                try {
+                    val parsed = Uri.parse(source)
+                    require(parsed.scheme == "file")
+                    val file = java.io.File(requireNotNull(parsed.path)).canonicalFile
+                    val mediaDirectory = java.io.File(context.filesDir, "scene-media-v1").canonicalFile
+                    require(file.parentFile == mediaDirectory && file.name.matches(Regex("[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\\.mp4")) &&
+                        file.isFile && file.length() > 0L)
+                    val shared = androidx.core.content.FileProvider.getUriForFile(
+                        context, "${context.packageName}.fileProvider", file,
+                    )
+                    context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(shared, "video/mp4")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        clipData = android.content.ClipData.newRawUri("Scene video", shared)
+                    })
+                } catch (_: Exception) {
+                    android.widget.Toast.makeText(context, R.string.scene_media_open_video_error,
+                        android.widget.Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
+
     entry<MainRouteSettingsAiSummary> {
         SettingsDestinationContent(SettingsSearchPage.AiSummary, onNavigateBack)
     }
@@ -799,7 +862,8 @@ fun MainActivity.mainEntryProvider(
                     bookName = route.bookName.orEmpty(),
                     bookAuthor = route.bookAuthor.orEmpty(),
                     chapterIndex = route.chapterIndex,
-                    chapterTitle = route.chapterTitle.orEmpty()
+                    chapterTitle = route.chapterTitle.orEmpty(),
+                    scenePromptContext = route.scenePromptContext.orEmpty(),
                 )
             }
         }
@@ -1079,6 +1143,20 @@ fun MainActivity.mainEntryProvider(
                             chapterTitle = chapterTitle,
                         )
                     )
+                },
+                onOpenAiComment = { target ->
+                    onNavigateToRoute(MainRouteAiComment(
+                        bookUrl = target.bookUrl,
+                        bookName = target.bookName,
+                        chapterIndex = target.chapterIndex,
+                        paragraphIndex = target.paragraphIndex,
+                        characterOffset = target.characterOffset,
+                        paragraphText = target.paragraphText,
+                        discussionOnly = target.discussionOnly,
+                    ))
+                },
+                onOpenSceneMedia = { bookUrl, bookName, chapterIndex ->
+                    onNavigateToRoute(MainRouteSceneMedia(bookUrl, bookName, chapterIndex))
                 },
                 onOpenReadAloudSubPage = { page ->
                     onNavigateToRoute(page.toMainRoute())
@@ -2275,7 +2353,8 @@ private fun MainEntryNavigation.SettingsDestinationContent(
                 },
                 onNavigateToTranslation = { pushRoute(MainRouteSettingsTranslation) },
                 onNavigateToAiSummary = { pushRoute(MainRouteSettingsAiSummary) },
-                onNavigateToAiPrompt = { pushRoute(MainRouteSettingsAiPrompt) }
+                onNavigateToAiPrompt = { pushRoute(MainRouteSettingsAiPrompt) },
+                onNavigateToSceneMedia = { pushRoute(MainRouteSceneMedia()) },
             )
         }
         SettingsSearchPage.Translation -> {

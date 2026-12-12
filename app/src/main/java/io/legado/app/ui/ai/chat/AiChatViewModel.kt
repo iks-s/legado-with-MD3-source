@@ -28,6 +28,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.update
@@ -54,13 +55,30 @@ class AiChatViewModel(
 
     init {
         observeConversations()
+        observeModels()
         observeCurrentMessages()
+    }
+
+    private fun observeModels() {
+        viewModelScope.launch {
+            combine(aiProfileGateway.observeModels(), aiProfileGateway.observeProviders()) { models, providers ->
+                val providerNames = providers.associate { it.id to it.name }
+                models.filter { it.enabled }.map { model ->
+                    AiChatModelUi(
+                        id = model.id,
+                        providerName = providerNames[model.providerId].orEmpty(),
+                        displayName = model.displayName,
+                    )
+                }.toImmutableList()
+            }.collect { models -> _uiState.update { it.copy(models = models) } }
+        }
     }
 
     fun onIntent(intent: AiChatIntent) {
         when (intent) {
             AiChatIntent.NewConversation -> createConversation()
             is AiChatIntent.SelectConversation -> selectConversation(intent.id)
+            is AiChatIntent.SelectModel -> selectModel(intent.modelProfileId)
             is AiChatIntent.SendMessage -> sendMessage(intent.content)
             AiChatIntent.StopGenerating -> stopGenerating()
             AiChatIntent.ConfirmPendingTool -> confirmPendingTool()
@@ -91,7 +109,8 @@ class AiChatViewModel(
                                 updatedAt = it.updatedAt,
                                 isSelected = it.id == selectedId,
                                 providerName = previous?.providerName.orEmpty(),
-                                modelName = previous?.modelName.orEmpty()
+                                modelName = previous?.modelName.orEmpty(),
+                                modelProfileId = it.modelProfileId ?: previous?.modelProfileId
                             )
                         }.toImmutableList()
                     )
@@ -146,7 +165,9 @@ class AiChatViewModel(
     private fun createConversation() {
         viewModelScope.launch {
             runCatching {
-                aiChatGateway.createConversation()
+                val fallbackModelId = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)?.model?.id
+                    ?: aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)?.model?.id
+                aiChatGateway.createConversation(modelProfileId = fallbackModelId)
             }.onSuccess {
                 selectConversation(it.id)
             }.onFailure { error ->
@@ -163,8 +184,12 @@ class AiChatViewModel(
             val conversation = aiChatGateway.getConversation(id)
             val preset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
                 ?: aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)
-            val providerName = preset?.model?.provider?.name.orEmpty()
-            val modelName = preset?.model?.displayName.orEmpty()
+            val model = conversation?.modelProfileId?.let { modelId ->
+                aiProfileGateway.getModelConfig(modelId)
+            } ?: preset?.model
+            val providerName = model?.provider?.name.orEmpty()
+            val modelName = model?.displayName.orEmpty()
+            val modelProfileId = model?.id
 
             _uiState.update { current ->
                 current.copy(
@@ -180,6 +205,7 @@ class AiChatViewModel(
                             it.copy(
                                 isSelected = true,
                                 providerName = providerName,
+                                 modelProfileId = modelProfileId,
                                 modelName = modelName
                             )
                         } else {
@@ -192,6 +218,27 @@ class AiChatViewModel(
     }
 
     // ---- Generation ----
+
+    private fun selectModel(modelProfileId: String) {
+        val conversationId = currentConversationId.value ?: return
+        val model = viewModelScope.launch {
+            val selected = aiProfileGateway.getModel(modelProfileId) ?: return@launch
+            aiChatGateway.updateConversationModel(conversationId, selected.id)
+            _uiState.update { state ->
+                state.copy(
+                    conversations = state.conversations.map { conversation ->
+                        if (conversation.id == conversationId) {
+                            conversation.copy(
+                                providerName = aiProfileGateway.getProvider(selected.providerId)?.name.orEmpty(),
+                                modelName = selected.displayName,
+                                modelProfileId = selected.id
+                            )
+                        } else conversation
+                    }.toImmutableList()
+                )
+            }
+        }
+    }
 
     private fun stopGenerating() {
         streamingJob?.cancel()

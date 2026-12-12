@@ -1,6 +1,9 @@
 package io.legado.app.data.repository
 
 import com.google.gson.JsonObject
+import com.google.gson.JsonElement
+import com.google.gson.JsonNull
+import com.google.gson.JsonPrimitive
 import io.legado.app.data.dao.AiArtifactDao
 import io.legado.app.data.dao.BookChapterDao
 import io.legado.app.data.dao.BookDao
@@ -18,9 +21,18 @@ import io.legado.app.domain.gateway.AiMemoryGateway
 import io.legado.app.domain.gateway.AiToolGateway
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.domain.gateway.PrivateAccessGateway
+import io.legado.app.domain.gateway.SceneMediaSettingsGateway
+import io.legado.app.domain.model.SceneMediaBookSettings
+import io.legado.app.domain.model.SceneMediaPresetEntry
+import io.legado.app.domain.model.SceneMediaSettings
+import io.legado.app.domain.model.SceneVisualProfile
+import io.legado.app.domain.model.SceneVisualState
+import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
 import io.legado.app.domain.model.AiToolCall
 import io.legado.app.domain.model.AiToolDefinition
 import io.legado.app.domain.model.AiToolResult
+import io.legado.app.domain.model.SceneMediaPresetCategory
+import io.legado.app.domain.model.SceneMediaPromptTarget
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.utils.GSON
@@ -38,6 +50,8 @@ class AiToolRepository(
     private val aiMemoryGateway: AiMemoryGateway,
     private val bookKnowledgeGateway: BookKnowledgeGateway,
     private val privateAccessGateway: PrivateAccessGateway,
+    private val sceneMediaSettingsGateway: SceneMediaSettingsGateway,
+    private val sceneMediaRepository: SceneMediaRepository,
 ) : AiToolGateway {
 
     /**
@@ -93,6 +107,8 @@ class AiToolRepository(
             TOOL_SAVE_MEMORY -> saveMemory(args)
             TOOL_RECALL_MEMORY -> recallMemory(args)
             TOOL_DELETE_MEMORY -> deleteMemory(args)
+            TOOL_UPDATE_SCENE_PROMPT_SETTINGS -> updateScenePromptSettings(args)
+            TOOL_READ_SCENE_PROMPT_SETTINGS -> readScenePromptSettings(args)
             else -> """{"error":"Unknown tool: ${call.name}"}"""
         }
         AiToolResult(
@@ -100,6 +116,57 @@ class AiToolRepository(
             name = call.name,
             content = content
         )
+    }
+
+    private suspend fun readScenePromptSettings(args: JsonObject): String {
+        val book = resolveBook(args) ?: return """{"error":"Book not found"}"""
+        val settings = sceneMediaSettingsGateway.settings.value
+        val profiles = sceneMediaRepository.visualProfiles(book.bookUrl)
+        return GSON.toJson(scenePromptSettingsSnapshot(settings, book.bookUrl, profiles))
+    }
+
+    private suspend fun updateScenePromptSettings(args: JsonObject): String {
+        val book = resolveBook(args) ?: return """{"error":"Book not found"}"""
+        // Validate the complete patch before writing either independent store.
+        val before = sceneMediaSettingsGateway.settings.value
+        val validation = applyScenePromptSettingsPatch(before, book.bookUrl, args)
+        val currentProfiles = if (args.has("visualProfilePatches")) {
+            sceneMediaRepository.visualProfiles(book.bookUrl)
+        } else null
+        currentProfiles?.let { applyVisualProfilePatches(it, args) }
+
+        // Preferences and profile files are independent stores; no cross-store atomicity is promised.
+        var settingsSaved = false
+        if (validation != before) {
+            sceneMediaSettingsGateway.update { current ->
+                val next = applyScenePromptSettingsPatch(current, book.bookUrl, args, currentBookUrl = book.bookUrl)
+                settingsSaved = next != current
+                next
+            }
+        }
+        var profilesSaved = false
+        if (currentProfiles != null && args.has("visualProfilePatches")) {
+            try {
+                sceneMediaRepository.updateVisualProfiles(book.bookUrl) { latest ->
+                    applyVisualProfilePatches(currentProfiles, args, currentProfiles = latest)
+                }
+                profilesSaved = true
+            } catch (error: Exception) {
+                return GSON.toJson(mapOf(
+                    "updated" to false,
+                    "settingsSaved" to settingsSaved,
+                    "profilesSaved" to false,
+                    "crossStoreAtomicity" to false,
+                    "error" to (error.message ?: "Profile update failed"),
+                ))
+            }
+        }
+        return GSON.toJson(mapOf(
+            "updated" to true,
+            "settingsSaved" to settingsSaved,
+            "profilesSaved" to profilesSaved,
+            "crossStoreAtomicity" to false,
+        ))
     }
 
     private fun searchBooks(args: JsonObject): String {
@@ -927,6 +994,8 @@ class AiToolRepository(
         const val TOOL_SAVE_MEMORY = "save_memory"
         const val TOOL_RECALL_MEMORY = "recall_memory"
         const val TOOL_DELETE_MEMORY = "delete_memory"
+        const val TOOL_READ_SCENE_PROMPT_SETTINGS = "read_scene_prompt_settings"
+        const val TOOL_UPDATE_SCENE_PROMPT_SETTINGS = "update_scene_prompt_settings"
 
         private val confirmationRequiredTools = setOf(
             TOOL_SAVE_AI_ARTIFACT,
@@ -937,9 +1006,57 @@ class AiToolRepository(
             TOOL_SAVE_BOOK_OUTLINE_NODE,
             TOOL_SAVE_MEMORY,
             TOOL_DELETE_MEMORY,
+            TOOL_UPDATE_SCENE_PROMPT_SETTINGS,
         )
 
-        private val tools = listOf(
+        private val scenePromptTools = listOf(
+            AiToolDefinition(
+                name = TOOL_READ_SCENE_PROMPT_SETTINGS,
+                description = "Read global and book-specific scene image prompt settings plus visual profile ids, names, aliases, and manual edits for a local book. Profile evidence is not exposed." ,
+                inputSchema = objectSchema(
+                    "bookUrl" to stringSchema("Exact book URL/id from search_books."),
+                    "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
+                    "bookAuthor" to stringSchema("Book author.")
+                )
+            ),
+            AiToolDefinition(
+                name = TOOL_UPDATE_SCENE_PROMPT_SETTINGS,
+                description = "Update scene image prompt settings and allowlisted manual visual profile fields for a local book. Requires user confirmation. Omitted fields are unchanged; null clears global text or restores nullable book inheritance; empty text clears an instruction. Batch edits are validated before either independent store is written.",
+                inputSchema = objectSchema(
+                    "bookUrl" to stringSchema("Exact book URL/id from search_books."),
+                    "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
+                    "bookAuthor" to stringSchema("Book author."),
+                    "style" to nullableStringSchema("Book-specific image style override; null restores global inheritance."),
+                    "negativePrompt" to nullableStringSchema("Global negative prompt; null or empty clears it."),
+                    "contentGuard" to nullableStringSchema("Global content guard; null or empty clears it."),
+                    "characterPrompt" to nullableStringSchema("Global character prompt; null or empty clears it."),
+                    "bookCharacterPrompt" to nullableStringSchema("Book-specific character prompt override; null restores global inheritance."),
+                    "sceneSelectionPrompt" to nullableStringSchema("Global automatic scene-selection prompt; null or empty clears it."),
+                    "useCharacterProfiles" to nullableBooleanSchema("Book override for using character profiles; null restores global inheritance."),
+                    "useCharacterReferences" to nullableBooleanSchema("Book override for image references; null restores global inheritance."),
+                    "autoVisualProfiles" to nullableBooleanSchema("Book override for automatic visual profile generation; null restores global inheritance."),
+                    "presetUpdates" to arraySchema("Existing prompt preset patches. Each id may appear once; unknown ids fail the entire update.", patchObjectSchema(setOf("id"),
+                        "id" to stringSchema("Existing preset id."),
+                        "name" to nullableStringSchema("Optional preset name; null or empty clears it."),
+                        "text" to nullableStringSchema("Optional preset text; null or empty clears it."),
+                        "enabled" to booleanSchema("Whether the existing preset is enabled."),
+                        "target" to stringEnumSchema("Preset character scope.", SceneMediaPromptTarget.entries.map { it.name })
+                    )),
+                    "deletePresetIds" to arraySchema("Unique existing preset ids to delete.", stringSchema("Preset id.")),
+                    "presetId" to stringSchema("Existing preset id for the single-preset text compatibility fields."),
+                    "presetText" to nullableStringSchema("Preset text; null or empty clears it."),
+                    "visualProfilePatches" to arraySchema("Optional manual-only visual profile patches. Omit to leave profile storage untouched; max $SCENE_VISUAL_LIMIT patches. Generated evidence and provenance are read-only.", patchObjectSchema(
+                        setOf("id"),
+                        "id" to stringSchema("Existing visual profile id."),
+                        "manualAppearance" to nullableStringSchema("Manual appearance override; null or empty restores generated appearance; maximum 320 characters.", maxLength = 320),
+                        "manualPrompt" to nullableStringSchema("Manual prompt override; null or empty restores generated prompt; maximum 320 characters.", maxLength = 320),
+                        "manualState" to nullableStateSchema()
+                    ))
+                )
+            )
+        )
+
+        private val tools = scenePromptTools + listOf(
             AiToolDefinition(
                 name = TOOL_SEARCH_BOOKS,
                 description = "Search the local bookshelf by book title, author, or source name.",
@@ -1217,16 +1334,75 @@ class AiToolRepository(
             )
         )
 
-        private fun objectSchema(vararg properties: Pair<String, Map<String, Any?>>): Map<String, Any?> {
+        private fun objectSchema(vararg properties: Pair<String, Map<String, Any?>>): Map<String, Any?> =
+            patchObjectSchema(emptySet(), *properties)
+
+        private fun patchObjectSchema(
+            required: Set<String>,
+            vararg properties: Pair<String, Map<String, Any?>>,
+        ): Map<String, Any?> {
             return mapOf(
                 "type" to "object",
                 "properties" to properties.toMap(),
+                "required" to required.toList(),
                 "additionalProperties" to false
             )
         }
 
-        private fun stringSchema(description: String): Map<String, Any?> {
-            return mapOf("type" to "string", "description" to description)
+        private fun nullableStringSchema(description: String, maxLength: Int? = null): Map<String, Any?> {
+            return buildMap {
+                put("type", listOf("string", "null"))
+                put("description", description)
+                if (maxLength != null) put("maxLength", maxLength)
+            }
+        }
+
+        private fun nullableBooleanSchema(description: String): Map<String, Any?> {
+            return mapOf("type" to listOf("boolean", "null"), "description" to description)
+        }
+
+        private fun booleanSchema(description: String): Map<String, Any?> {
+            return mapOf("type" to "boolean", "description" to description)
+        }
+
+        private fun stringEnumSchema(description: String, values: List<String>): Map<String, Any?> {
+            return mapOf("type" to "string", "enum" to values, "description" to description)
+        }
+
+        private fun arraySchema(description: String, items: Map<String, Any?>): Map<String, Any?> {
+            return mapOf("type" to "array", "description" to description, "items" to items)
+        }
+
+        private fun nullableStateSchema(): Map<String, Any?> {
+            val properties = linkedMapOf(
+                "clothing" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
+                "expression" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
+                "weather" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
+                "lighting" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
+                "itemState" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
+            )
+            return mapOf(
+                "anyOf" to listOf(
+                    mapOf("type" to "null"),
+                    mapOf(
+                        "type" to "object",
+                        "properties" to properties,
+                        "required" to emptyList<String>(),
+                        "additionalProperties" to false,
+                    ),
+                ),
+                "description" to "Patch only the listed manual state strings. Omitted properties remain unchanged; null or empty clears that property."
+            )
+        }
+
+        internal fun scenePromptToolDefinitionsForTesting(): List<AiToolDefinition> = scenePromptTools
+
+        private fun stringSchema(description: String, maxLength: Int? = null): Map<String, Any?> {
+            return buildMap {
+                put("type", "string")
+                put("description", description)
+                if (maxLength != null) put("maxLength", maxLength)
+            }
         }
 
         private fun intSchema(description: String): Map<String, Any?> {

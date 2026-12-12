@@ -202,6 +202,19 @@ object BookHelp {
             }
         }
 
+    /** 清理当前章节保留窗口之外的正文缓存；图片租约、在线资源和显式下载始终受保护。 */
+    fun clearChapterCacheBefore(book: Book, currentChapter: Int, retainBefore: Int): Int {
+        if (retainBefore <= 0 || currentChapter <= retainBefore || book.isLocal) return 0
+        val last = (currentChapter - retainBefore - 1).coerceAtLeast(0)
+        var removed = 0
+        appDb.bookChapterDao.getChapterList(book.bookUrl, 0, last).forEach { chapter ->
+            if (chapter.isVolume) return@forEach
+            val directory = getChapterContentDir(book, chapter)
+            if (directory.exists() && deleteChapterCacheEntryIfIdle(directory)) removed++
+        }
+        return removed
+    }
+
     fun updateCacheFolder(oldBook: Book, newBook: Book) {
         val oldFolderName = oldBook.getFolderNameNoCache()
         val newFolderName = newBook.getFolderNameNoCache()
@@ -1033,6 +1046,16 @@ object BookHelp {
         getChapterContentFile(book, chapter, suffix).let { current ->
             if (current.isFile) current else legacyChapterContentFile(book, chapter, suffix)
         }
+
+    /** Existing bytes only: no Ruby upgrade, local parsing, cache migration or empty-file deletion. */
+    fun getCachedContent(book: Book, chapter: BookChapter): String? = try {
+        val file = cachedChapterContentFile(book, chapter)
+        if (file.isFile) file.readText().takeIf(String::isNotBlank) else null
+    } catch (_: java.io.IOException) {
+        null
+    } catch (_: SecurityException) {
+        null
+    }
 
     /** 文本渲染/图片查看/Web 等旧调用方只有 URL，也必须能复用章节下载的原图。 */
     fun getImage(book: Book, src: String): File {

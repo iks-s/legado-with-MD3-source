@@ -17,6 +17,9 @@ data class PlaybackCapsuleState(
     val inBookshelf: Boolean = true,
     val chapterTitle: String = "",
     val chapterIndex: Int = -1,
+    /** 当前朗读句，供跨应用歌词悬浮窗显示。 */
+    val currentText: String = "",
+    val speakerName: String = "",
 )
 
 /** 正在播放的会话优先；都暂停时保留当前会话，停止后回退到仍存活的会话。 */

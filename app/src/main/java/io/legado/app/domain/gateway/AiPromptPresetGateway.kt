@@ -4,6 +4,7 @@ import io.legado.app.data.entities.AiPromptPreset
 
 interface AiPromptPresetGateway {
     fun getEnabledByTaskType(taskType: String): List<AiPromptPreset>
+    suspend fun getAllEnabled(): List<AiPromptPreset>
     fun countByTaskTypeSync(taskType: String): Int
     fun savePresetsSync(presets: List<AiPromptPreset>)
     fun deletePresetSync(id: String)

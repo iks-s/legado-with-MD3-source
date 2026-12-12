@@ -418,6 +418,15 @@ private fun moreActionSpecs(
         "ai_chat", stringResource(R.string.ai_chat), Icons.AutoMirrored.Filled.Chat,
         onClick = { dispatch(ReadBookIntent.OpenAiChat) }),
     MoreActionSpec(
+        "ai_comment", stringResource(R.string.ai_comment_title), Icons.AutoMirrored.Filled.Chat,
+        onClick = { dispatch(ReadBookIntent.OpenAiComment()) }),
+    MoreActionSpec(
+        "chapter_images", stringResource(R.string.reader_chapter_images), Icons.Default.Image,
+        onClick = { dispatch(ReadBookIntent.OpenChapterImages) }),
+    MoreActionSpec(
+        "scene_media", stringResource(R.string.scene_media_title), Icons.Default.Image,
+        onClick = { dispatch(ReadBookIntent.OpenSceneMedia) }),
+    MoreActionSpec(
         "edit_content", stringResource(R.string.edit_content), Icons.Default.Edit,
         onClick = { dispatch(ReadBookIntent.OpenContentEdit) }),
     MoreActionSpec(

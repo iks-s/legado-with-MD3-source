@@ -527,9 +527,8 @@ fun BookshelfScreen(
         onIntent(BookshelfIntent.ToggleBookSelection(bookUrl))
     }
 
-    LaunchedEffect(pagerState.currentPage, isInFolderRoot) {
-        clearSelection()
-    }
+    // ChangeGroup/SetInFolderRoot already clear selection in the ViewModel.
+    // Re-entering this tab must preserve selection when the pager recreates its content.
 
     BackHandler(enabled = isEditMode) {
         if (selectedBookUrls.isNotEmpty()) {

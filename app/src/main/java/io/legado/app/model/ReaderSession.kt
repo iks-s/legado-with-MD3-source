@@ -85,6 +85,8 @@ interface ReaderSession {
  */
 class LegacyReaderSession : ReaderSession, ReadBook.CallBack {
 
+    private var registrationToken: Long? = null
+
     private val _events = MutableSharedFlow<ReaderSessionEvent>(extraBufferCapacity = 16)
 
     override val events: SharedFlow<ReaderSessionEvent> = _events.asSharedFlow()
@@ -93,11 +95,14 @@ class LegacyReaderSession : ReaderSession, ReadBook.CallBack {
         get() = ReadBook.snapshot
 
     override fun attach() {
-        ReadBook.register(this)
+        registrationToken = ReadBook.register(this)
     }
 
     override fun detach() {
-        ReadBook.unregister(this)
+        registrationToken?.let { token ->
+            ReadBook.unregister(this, token)
+        }
+        registrationToken = null
     }
 
     override fun isCurrentBook(bookUrl: String): Boolean = ReadBook.isCurrentBook(bookUrl)

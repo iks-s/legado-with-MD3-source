@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_reader_paragraph_image">Generate paragraph image</string>
+    <string name="feature_reader_paragraph_image_model">Select an image model in scene media settings first</string>
+    <string name="feature_reader_paragraph_image_initializing">Scene media is initializing. Try again shortly.</string>
+    <string name="feature_reader_paragraph_image_open_book">Open the book containing the selected paragraph first</string>
+    <string name="feature_reader_paragraph_image_busy">A manual scene task is running. Try again shortly.</string>
+    <string name="feature_reader_paragraph_image_unavailable">The selected paragraph’s chapter is unavailable</string>
+    <string name="feature_reader_paragraph_image_deleted">This paragraph task was deleted</string>
+    <string name="feature_reader_paragraph_image_complete">This paragraph already has a generated image</string>
+    <string name="feature_reader_paragraph_image_retry">This paragraph task failed or was interrupted. Confirm a retry in scene generation management.</string>
+    <string name="feature_reader_paragraph_image_generating">Generating the selected paragraph’s image</string>
+    <string name="feature_reader_paragraph_image_failed">Image generation failed. Confirm a retry in scene generation management.</string>
+</resources>

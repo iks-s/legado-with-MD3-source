@@ -102,8 +102,14 @@ class BuildSpeechPlanUseCase(
                 }
                 when (segment.roleType) {
                     SpeechRoleType.Character,
-                    SpeechRoleType.Thought -> characterVoice ?: roleVoice ?: genderFallback
-                        ?: unknown ?: narrator ?: defaultVoice
+                    SpeechRoleType.Thought -> {
+                        val isLead = performance?.role in setOf(
+                            BookVoiceBinding.SUBJECT_MALE_LEAD,
+                            BookVoiceBinding.SUBJECT_FEMALE_LEAD,
+                        )
+                        (if (isLead) roleVoice ?: characterVoice else characterVoice ?: roleVoice)
+                            ?: genderFallback ?: unknown ?: narrator ?: defaultVoice
+                    }
                     SpeechRoleType.Unknown -> unknown ?: narrator ?: defaultVoice
                     SpeechRoleType.Narrator -> narration.voice
                 }

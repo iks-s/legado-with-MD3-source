@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_personal_app_name">Legado Personal</string>
+    <string name="personal_update_manual">Personal builds do not check upstream updates. Build and install updates with the same signing key.</string>
+</resources>

@@ -105,12 +105,31 @@ data object MainRouteSettingsBackup : MainRoute
 data object MainRouteSettingsAi : MainRoute
 
 @Serializable
+data class MainRouteSceneMedia(
+    val bookUrl: String? = null,
+    val bookName: String? = null,
+    val chapterIndex: Int? = null,
+) : MainRoute
+
+@Serializable
+data class MainRouteAiComment(
+    val bookUrl: String,
+    val bookName: String,
+    val chapterIndex: Int,
+    val paragraphIndex: Int? = null,
+    val characterOffset: Int? = null,
+    val paragraphText: String,
+    val discussionOnly: Boolean = false,
+) : MainRoute
+
+@Serializable
 data class MainRouteAiChat(
     val bookUrl: String? = null,
     val bookName: String? = null,
     val bookAuthor: String? = null,
     val chapterIndex: Int? = null,
     val chapterTitle: String? = null,
+    val scenePromptContext: String? = null,
 ) : MainRoute
 
 @Serializable

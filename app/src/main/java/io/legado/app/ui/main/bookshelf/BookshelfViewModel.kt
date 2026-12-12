@@ -71,6 +71,7 @@ import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -142,6 +143,16 @@ class BookshelfViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), initialSettings)
     private val initialAppShellSettings = appShellSettingsGateway.currentSettings
     private val initialThemeSettings = themeSettingsGateway.currentSettings
+    private val customTagColorsFlow: StateFlow<ImmutableList<TagColorPair>> = themeSettingsGateway.settings
+        .map { it.customTagColorsJson }
+        .distinctUntilChanged()
+        .map(::parseTagColors)
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            parseTagColors(initialThemeSettings.customTagColorsJson),
+        )
 
     private val sortConfigFlow: StateFlow<BookshelfSortConfig> = bookshelfSettings
         .map { BookshelfSortConfig(it.bookshelfSort, it.bookshelfSortOrder) }
@@ -343,45 +354,11 @@ class BookshelfViewModel(
     )
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val selectedGroupBooksFlow: SharedFlow<SelectedGroupBooksState> = groupIdFlow
-        .flatMapLatest { groupId ->
-            val effectiveSortFlow = combine(groupsFlow, sortConfigFlow) { groups, sortConfig ->
-                val group = groups.find { it.groupId == groupId }
-                LocalBookshelfSort.resolveEffectiveSort(group?.bookSort, sortConfig.sort)
-            }.distinctUntilChanged()
-            val booksWithMetricsFlow = bookshelfRepository.flowBooksWithLocalMetrics(
-                booksFlow = bookRepository.flowBookShelfByGroup(groupId),
-                effectiveSortFlow = effectiveSortFlow,
-            )
-            combine(
-                booksWithMetricsFlow,
-                groupsFlow,
-                sortConfigFlow,
-                privateMarkersFlow,
-            ) { (list, localMetrics), groups, sortConfig, markers ->
-                val group = groups.find { it.groupId == groupId }
-                val books = bookshelfRepository.sortBooks(
-                    list = list,
-                    group = group,
-                    sort = sortConfig.sort,
-                    sortOrder = sortConfig.sortOrder,
-                    localMetrics = localMetrics,
-                )
-                SelectedGroupBooksState(
-                    groupId = groupId,
-                    books = books.map { it.toUiItem(markers.isPrivate(it)) },
-                    sortConfig = sortConfig
-                )
-            }
-        }.distinctUntilChanged()
-        .flowOn(Dispatchers.Default)
-        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
-
-    val booksFlow: Flow<List<BookUiItem>> = selectedGroupBooksFlow
-        .map { it.books }
-        .distinctUntilChanged()
-
-    @OptIn(ExperimentalCoroutinesApi::class)
+    /**
+     * All page books remain warm for instant horizontal swipe and return from reading.
+     * Reuse this single Room/sort pipeline for the selected tab rather than opening the
+     * same selected-group flow a second time.
+     */
     private val allGroupBooksImmutableFlow: Flow<ImmutableMap<Long, ImmutableList<BookUiItem>>> =
         combine(groupsFlow, sortConfigFlow, privateMarkersFlow) { groups, sortConfig, markers ->
             Triple(groups, sortConfig, markers)
@@ -413,6 +390,47 @@ class BookshelfViewModel(
             }
         }.distinctUntilChanged()
             .flowOn(Dispatchers.Default)
+            .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val selectedGroupBooksFlow: Flow<SelectedGroupBooksState> = combine(
+        groupIdFlow,
+        groupsFlow,
+    ) { groupId, groups -> groupId to groups.any { it.groupId == groupId } }
+        .distinctUntilChanged()
+        .flatMapLatest { (groupId, isShown) ->
+            if (isShown) {
+                combine(allGroupBooksImmutableFlow, sortConfigFlow) { books, sortConfig ->
+                    books[groupId]?.let { SelectedGroupBooksState(groupId, it, sortConfig) }
+                }.filterNotNull()
+            } else {
+                // Search can select a system/hidden group absent from the tab pager.
+                combine(
+                    bookshelfRepository.flowBooksWithLocalMetrics(
+                        booksFlow = bookRepository.flowBookShelfByGroup(groupId),
+                        effectiveSortFlow = sortConfigFlow.map { it.sort },
+                    ),
+                    sortConfigFlow,
+                    privateMarkersFlow,
+                ) { (books, localMetrics), sortConfig, markers ->
+                    SelectedGroupBooksState(
+                        groupId,
+                        bookshelfRepository.sortBooks(
+                            books, null, sortConfig.sort, sortConfig.sortOrder,
+                            localMetrics = localMetrics,
+                        )
+                            .map { it.toUiItem(markers.isPrivate(it)) },
+                        sortConfig,
+                    )
+                }
+            }
+        }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.WhileSubscribed(5000), replay = 1)
+
+    val booksFlow: Flow<List<BookUiItem>> = selectedGroupBooksFlow
+        .map { it.books }
+        .distinctUntilChanged()
 
     private val selectedBooksStateFlow: Flow<SelectedBooksState> = combine(
         selectedGroupBooksFlow,
@@ -757,7 +775,6 @@ class BookshelfViewModel(
             settings = settings,
             useRaisedBottomInset = appShellSettings.useFloatingBottomBar || themeSettings.enableBlur,
             enableCustomTagColors = themeSettings.enableCustomTagColors,
-            customTagColors = parseTagColors(themeSettings.customTagColorsJson),
             themeColor = themeSettings.themeColor,
             pendingUploadUrl = pendingUploadUrl,
         )
@@ -766,7 +783,9 @@ class BookshelfViewModel(
         // 书架已经可见之后。管道挂在 viewModelScope（ViewModel 随返回栈条目存活），
         // 因此返回首帧即是最新排序。与 komikku 的 LibraryScreenModel 同思路：
         // 状态管道由 ScreenModel/ViewModel 自己持有，不随 UI 订阅启停。
-    }.stateIn(
+    }.combine(customTagColorsFlow) { state, colors ->
+        state.copy(customTagColors = colors)
+    }.flowOn(Dispatchers.Default).stateIn(
         viewModelScope,
         SharingStarted.Eagerly,
         BookshelfUiState(
@@ -776,7 +795,7 @@ class BookshelfViewModel(
             bookGroupStyle = initialSettings.bookGroupStyle,
             useRaisedBottomInset = initialAppShellSettings.useFloatingBottomBar || initialThemeSettings.enableBlur,
             enableCustomTagColors = initialThemeSettings.enableCustomTagColors,
-            customTagColors = parseTagColors(initialThemeSettings.customTagColorsJson),
+            customTagColors = customTagColorsFlow.value,
             themeColor = initialThemeSettings.themeColor,
         ),
     )

@@ -70,6 +70,8 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
+import io.legado.app.feature.reader.chapterimages.chapterImages
+import kotlinx.collections.immutable.toImmutableList
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
@@ -128,6 +130,7 @@ interface ReadBookRouteHost {
     fun upSystemUiVisibility(
         isInMultiWindow: Boolean,
         toolBarHide: Boolean,
+        statusBarHide: Boolean = toolBarHide,
     )
 }
 
@@ -173,6 +176,8 @@ fun ReadBookRouteScreen(
         chapterIndex: Int?,
         chapterTitle: String?,
     ) -> Unit = { _, _, _, _, _ -> },
+    onOpenSceneMedia: (bookUrl: String?, bookName: String?, chapterIndex: Int?) -> Unit = { _, _, _ -> },
+    onOpenAiComment: (ReadBookEffect.OpenAiComment) -> Unit = {},
     onOpenReadAloudSubPage: (ReadAloudSubPage) -> Unit = {},
     onOpenTtsEnginesAndVoices: () -> Unit = {},
     onOpenTtsCache: () -> Unit = {},
@@ -431,6 +436,10 @@ fun ReadBookRouteScreen(
                                     effect.chapterTitle,
                                 )
                             }
+                            is ReadBookEffect.OpenAiComment -> onOpenAiComment(effect)
+                            is ReadBookEffect.OpenSceneMedia -> {
+                                onOpenSceneMedia(effect.bookUrl, effect.bookName, effect.chapterIndex)
+                            }
                             is ReadBookEffect.OpenReadAloudSubPage -> {
                                 onOpenReadAloudSubPage(effect.page)
                             }
@@ -519,8 +528,11 @@ fun ReadBookRouteScreen(
 
     // ── System UI sync ────────────────────────────────────────────────
 
-    LaunchedEffect(state.menuVisible) {
-        host.upSystemUiVisibility(host.isInMultiWindowModeCompat, !state.menuVisible)
+    LaunchedEffect(host, state.menuVisible, state.statusBarContentHidden,
+        readPreferences.hideStatusBar, readPreferences.hideNavigationBar) {
+        host.upSystemUiVisibility(
+            host.isInMultiWindowModeCompat, !state.menuVisible, state.statusBarContentHidden,
+        )
     }
 
     // ── Search result collection (from Navigation3 search route) ──────
@@ -893,6 +905,34 @@ fun ReadBookRouteScreen(
                         onOpenBubbleManage = onOpenBubbleManage,
                         additionalSheetContent = { sheet, visible, dismissSheet ->
                             when (sheet) {
+                                is ReadBookSheet.ChapterImages -> {
+                                    val source by controller.chapterImagesSource.collectAsStateWithLifecycle()
+                                    LaunchedEffect(sheet) { controller.refreshChapterImagesSource() }
+                                    LaunchedEffect(state.book?.bookUrl, state.durChapterIndex, sheet) {
+                                        if (state.book?.bookUrl != sheet.bookUrl || state.durChapterIndex != sheet.chapterIndex) {
+                                            viewModel.onIntent(ReadBookIntent.DismissChapterImages)
+                                        }
+                                    }
+                                    val images by androidx.compose.runtime.produceState<kotlinx.collections.immutable.ImmutableList<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>>(
+                                        kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>(), source, sheet,
+                                    ) {
+                                        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                                            source?.takeIf { it.chapterIndex == sheet.chapterIndex }
+                                                ?.chapterImages().orEmpty().toImmutableList()
+                                        }
+                                    }
+                                    val loadImage: suspend (io.legado.app.feature.reader.chapterimages.ReaderChapterImage) -> android.graphics.Bitmap? =
+                                        remember(controller, readerPageWindow.current?.revision) {
+                                            { image -> controller.loadChapterImage(image) }
+                                        }
+                                    if (visible) io.legado.app.feature.reader.chapterimages.ReaderChapterImagesPanel(
+                                        images = images,
+                                        onDismiss = dismissSheet,
+                                        onOpen = controller::openChapterImage,
+                                        onLongPress = { image, position -> controller.onChapterImageLongPress(image, position.x, position.y) },
+                                        loadImage = loadImage,
+                                    )
+                                }
                                 is ReadBookSheet.BookNavigation -> {
                                     // book 尚未投影时不组合目录面板：否则会用空 bookUrl 创建
                                     // TocViewModel 并发 LoadBook("")，book 到达后 key 变化再

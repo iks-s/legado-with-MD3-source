@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.Comment
 import androidx.compose.material.icons.filled.Download
@@ -286,6 +287,17 @@ internal fun readMenuButtonInfos(context: Context): List<ReadMenuButtonInfo> = l
         context.getString(R.string.ai_cast_roles),
     ),
     ReadMenuButtonInfo(
+        "ai_comment",
+        Icons.AutoMirrored.Filled.Chat,
+        context.getString(R.string.ai_comment_title),
+    ),
+    ReadMenuButtonInfo("chapter_images", Icons.Default.Collections, context.getString(R.string.reader_chapter_images)),
+    ReadMenuButtonInfo(
+        "scene_media",
+        Icons.Default.Collections,
+        context.getString(R.string.scene_media_title),
+    ),
+    ReadMenuButtonInfo(
         "more_actions",
         Icons.Default.MoreVert,
         context.getString(R.string.more_actions),
@@ -498,6 +510,13 @@ internal fun buildReadMenuActionDefs(
         },
         def("ai_cast") {
             onIntent(ReadBookIntent.OpenAiCastDialog)
+        },
+        def("ai_comment") {
+            onIntent(ReadBookIntent.OpenAiComment())
+        },
+        def("chapter_images") { onIntent(ReadBookIntent.OpenChapterImages) },
+        def("scene_media") {
+            onIntent(ReadBookIntent.OpenSceneMedia)
         },
         def("more_actions") {
             onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.MoreActions))

@@ -18,7 +18,10 @@ interface BookKnowledgeDao {
         select * from book_character_profiles
         where bookUrl = :bookUrl
           and status != ${BookCharacterProfile.STATUS_DELETED}
-          and (:query = '' or name like '%' || :query || '%' or aliasesJson like '%' || :query || '%' or summary like '%' || :query || '%')
+          and (:query = '' or name like '%' || :query || '%' or aliasesJson like '%' || :query || '%' or summary like '%' || :query || '%'
+             or visualGender like '%' || :query || '%' or age like '%' || :query || '%'
+             or appearance like '%' || :query || '%' or clothing like '%' || :query || '%'
+             or animePrototype like '%' || :query || '%' or sceneItemPrompt like '%' || :query || '%')
         order by updatedAt desc
         limit :limit
         """

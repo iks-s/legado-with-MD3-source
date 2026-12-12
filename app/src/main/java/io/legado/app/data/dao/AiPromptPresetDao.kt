@@ -18,6 +18,9 @@ interface AiPromptPresetDao {
     )
     fun getEnabledByTaskType(taskType: String): List<AiPromptPreset>
 
+    @Query("select * from ai_prompt_presets where enabled = 1 order by taskType, sortNumber, createdAt")
+    suspend fun getAllEnabled(): List<AiPromptPreset>
+
     @Query("select * from ai_prompt_presets where id = :id limit 1")
     fun getSync(id: String): AiPromptPreset?
 

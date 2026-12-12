@@ -432,6 +432,12 @@ data class ReadBookUiState(
         )
     }
 
+    /** A page/chapter turn also closes child previews belonging to this chapter window. */
+    internal fun withoutChapterImages(): ReadBookUiState {
+        val index = sheetStack.indexOfFirst { it is ReadBookSheet.ChapterImages }
+        return if (index < 0) this else copy(sheetStack = sheetStack.take(index).toImmutableList())
+    }
+
     fun clearSheets(): ReadBookUiState =
         copy(sheetStack = persistentListOf(), pendingEditedSource = null)
 
@@ -439,6 +445,10 @@ data class ReadBookUiState(
 
     val menuVisible: Boolean
         get() = menuState.visible
+
+    /** Content policy only; the host still applies the user's status-bar preference. */
+    val statusBarContentHidden: Boolean
+        get() = !menuVisible || activeSheet is ReadBookSheet.AiComment
 
     /** 朗读设置卡片是否打开；经典控制面板与听书播放界面共用同一份设置内容。 */
     val isReadAloudConfigOpen: Boolean
@@ -569,13 +579,16 @@ internal val ReadBookButtonIds = listOf(
     "multi_role_cast",
     "cast_table",
     "ai_cast",
+    "scene_media",
+    "chapter_images",
+    "ai_comment",
     "bubble_style",
 )
 
 internal val MoreActionIds = listOf(
     "source_custom_button", "source_login", "source_pay", "edit_source", "disable_source",
     "change_source", "refresh", "download", "audio_download",
-    "ai_chat", "edit_content", "add_bookmark",
+    "ai_chat", "ai_comment", "scene_media", "chapter_images", "edit_content", "add_bookmark",
     "text_processing", "reverse_content", "re_segment",
     "del_ruby", "del_h", "toc_rule", "charset", "image_style", "page_anim",
     "simulated_reading", "get_progress", "cover_progress", "highlight_rule", "read_style",
@@ -670,6 +683,34 @@ sealed interface ReadBookIntent {
         ReadBookIntent
     data object ToggleTranslation : ReadBookIntent
     data object OpenAiChat : ReadBookIntent
+    data object OpenSceneMedia : ReadBookIntent
+    data object OpenChapterImages : ReadBookIntent
+    data object DismissChapterImages : ReadBookIntent
+    data class OpenAiComment(
+        val text: String? = null,
+        val chapterIndex: Int? = null,
+        val characterOffset: Int? = null,
+        val discussionOnly: Boolean = false,
+        /** 配置模式：显示开关、每段条数、模型与提示词，而不是只看讨论。 */
+        val settings: Boolean = false,
+    ) : ReadBookIntent
+    data class GenerateParagraphImage(
+        val bookUrl: String,
+        val chapterIndex: Int,
+        val characterOffset: Int,
+    ) : ReadBookIntent
+    data class ConfirmParagraphImage(
+        val bookUrl: String,
+        val chapterIndex: Int,
+        val paragraph: io.legado.app.domain.model.SceneMediaParagraph,
+        val presets: ImmutableList<io.legado.app.domain.model.SceneMediaPresetEntry>,
+    ) : ReadBookIntent
+    data class OpenSceneRegeneration(val source: String) : ReadBookIntent
+    data class ConfirmSceneRegeneration(
+        val source: String,
+        val note: String,
+        val presets: ImmutableList<io.legado.app.domain.model.SceneMediaPresetEntry>,
+    ) : ReadBookIntent
     data object OpenChapterSummary : ReadBookIntent
     data object OpenAiCurrentChapterRewrite : ReadBookIntent
     data object RetryChapterSummary : ReadBookIntent
@@ -1302,6 +1343,16 @@ sealed interface ReadBookEffect {
         val chapterIndex: Int?,
         val chapterTitle: String?,
     ) : ReadBookEffect
+    data class OpenSceneMedia(val bookUrl: String?, val bookName: String?, val chapterIndex: Int?) : ReadBookEffect
+    data class OpenAiComment(
+        val bookUrl: String,
+        val bookName: String,
+        val chapterIndex: Int,
+        val paragraphIndex: Int?,
+        val characterOffset: Int?,
+        val paragraphText: String,
+        val discussionOnly: Boolean = false,
+    ) : ReadBookEffect
     data class OpenReadAloudSubPage(val page: ReadAloudSubPage) : ReadBookEffect
     data object OpenHighlightRuleImportPicker : ReadBookEffect
     data object OpenHighlightRuleExportPicker : ReadBookEffect
@@ -1328,6 +1379,24 @@ sealed interface ReadBookEffect {
 
 @Immutable
 sealed interface ReadBookSheet {
+    @Stable
+    data class ChapterImages(val bookUrl: String, val chapterIndex: Int) : ReadBookSheet
+    @Stable
+    data class RegenerateImage(
+        val source: String,
+        val presets: ImmutableList<io.legado.app.domain.model.SceneMediaPresetEntry>,
+    ) : ReadBookSheet
+    data class ParagraphImage(
+        val bookUrl: String,
+        val chapterIndex: Int,
+        val paragraph: io.legado.app.domain.model.SceneMediaParagraph,
+        val presets: ImmutableList<io.legado.app.domain.model.SceneMediaPresetEntry>,
+    ) : ReadBookSheet
+    data class AiComment(
+        val target: io.legado.app.domain.model.AiCommentTarget,
+        val discussionOnly: Boolean = false,
+        val settings: Boolean = false,
+    ) : ReadBookSheet
     data object MoreActions : ReadBookSheet
     data class BookNavigation(val initialTab: ReaderBookSheetTab) : ReadBookSheet
     data object PageAnim : ReadBookSheet

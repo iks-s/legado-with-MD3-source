@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_readaloud_performance_title">AI 对话表演预处理</string>
+    <string name="feature_readaloud_performance_summary">默认关闭。合成前使用朗读分析模型（未配置时使用默认聊天模型）生成表演文本，只发给明确许可的 HTTP 源；AI 失败或标签校验不通过时读原文。系统 TTS 始终读原文。</string>
+    <string name="feature_readaloud_performance_edit_prompt">查看并编辑导演提示词</string>
+    <string name="feature_readaloud_performance_prompt_summary">点击展开完整内置提示词，可修改、扩充和恢复默认。原文保留与标签校验始终生效。</string>
+    <string name="feature_readaloud_performance_prompt">导演提示词</string>
+    <string name="feature_readaloud_performance_restore">恢复内置默认</string>
+    <string name="feature_readaloud_performance_http_permission">许可支持表演标签的 HTTP 源</string>
+    <string name="feature_readaloud_performance_http_summary">点击展开，逐个许可已确认支持这些表演标签的源，例如兼容的 Fish Audio 规则。</string>
+    <string name="feature_readaloud_performance_http_consent">我确认此 HTTP 源支持表演标签，并许可向它发送带标签的表演文本。</string>
+    <string name="feature_readaloud_performance_http_empty">还没有 HTTP TTS 源，请在「引擎与音色」中添加兼容的源。</string>
+    <string name="feature_readaloud_lead_name">实际人物名字</string>
+    <string name="feature_readaloud_lead_name_unset">请选择或填写实际人物名字</string>
+    <string name="feature_readaloud_lead_name_summary">可选择现有人物档案，或保留人物身份和事记修改名字，旧名会保留为别名。改选其他主角后，原主角归为配角。</string>
+    <string name="feature_readaloud_lead_new_character">新建人物</string>
+    <string name="feature_readaloud_lead_save_name">保存人物</string>
+    <string name="feature_readaloud_lead_name_invalid">请输入有效且不重名的人物名字；已有同名人物请从候选中选择。</string>
+    <string name="feature_readaloud_audio_contents">目录</string>
+    <string name="feature_readaloud_audio_cover">封面</string>
+    <string name="feature_readaloud_audio_lrc">歌词（LRC）</string>
+    <string name="feature_readaloud_audio_lrc_empty">当前有声章节没有带时间轴的 LRC 歌词，歌词需由有声书源提供。\n\n朗读悬浮正文请进入「朗读设置 → 常规 → 悬浮正文与朗读胶囊」，并授予悬浮窗权限。</string>
+    <string name="feature_readaloud_floating_text_entry">悬浮正文与朗读胶囊</string>
+    <string name="feature_readaloud_floating_text_summary">显示朗读胶囊。授予悬浮窗权限后，在应用外展开胶囊可查看当前朗读正文；有声书 LRC 歌词请在有声播放器打开。</string>
+</resources>

@@ -67,6 +67,8 @@ data class ReadSettings(
     val forceSoftwareParagraphBubble: Boolean = false,
     val preDownloadNum: Int = 10,
     val preDownloadNumPrev: Int = 0,
+    /** Retain this many chapters immediately before the current chapter; 0 disables text-cache cleanup. */
+    val cacheRetainBeforeChapter: Int = 0,
     val prevKeys: String = "",
     val nextKeys: String = "",
     val tocUiUseReplace: Boolean = false,

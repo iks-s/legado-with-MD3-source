@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.readaloud.cast
 
+import android.content.ActivityNotFoundException
 import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -92,10 +94,24 @@ fun BgmPoolRouteScreen(
     viewModel: BgmPoolViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val directoryPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let { viewModel.onIntent(BgmPoolIntent.DirectoryPicked(it)) }
+    }
     BgmPoolScreen(
         state = state,
         onIntent = viewModel::onIntent,
         effects = viewModel.effects,
+        onPickDirectory = {
+            if (!viewModel.uiState.value.importingDirectory) {
+                try {
+                    directoryPicker.launch(null)
+                } catch (_: ActivityNotFoundException) {
+                    viewModel.onIntent(BgmPoolIntent.DirectoryPickerUnavailable)
+                } catch (_: SecurityException) {
+                    viewModel.onIntent(BgmPoolIntent.DirectoryPickerUnavailable)
+                }
+            }
+        },
         onBackClick = onBackClick,
     )
 }
@@ -105,6 +121,7 @@ fun BgmPoolScreen(
     state: BgmPoolUiState,
     onIntent: (BgmPoolIntent) -> Unit,
     effects: Flow<BgmPoolEffect>,
+    onPickDirectory: () -> Unit,
     onBackClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -391,7 +408,27 @@ fun BgmPoolScreen(
         onDismiss = { onIntent(BgmPoolIntent.DismissTrackRename) },
     )
     FadeSettingsDialog(state, onIntent, show = showFadeDialog) { showFadeDialog = false }
-    BgmPoolIoSheet(show = showIoSheet, onDismiss = { showIoSheet = false }, onIntent = onIntent)
+    BgmPoolIoSheet(
+        show = showIoSheet,
+        onDismiss = { showIoSheet = false },
+        onIntent = onIntent,
+        onPickDirectory = onPickDirectory,
+    )
+    AppAlertDialog(
+        show = state.importingDirectory,
+        title = stringResource(R.string.cast_bgm_directory_importing),
+        onDismissRequest = {},
+        content = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
+    )
+    val dismissDirectoryMessage = { onIntent(BgmPoolIntent.DismissDirectoryMessage) }
+    AppAlertDialog(
+        show = !state.importingDirectory && state.directoryMessage != null,
+        title = stringResource(R.string.cast_bgm_directory_import),
+        text = state.directoryMessage,
+        onDismissRequest = dismissDirectoryMessage,
+        onConfirm = dismissDirectoryMessage,
+        confirmText = stringResource(R.string.ok),
+    )
 }
 
 /**
@@ -407,6 +444,7 @@ private fun BgmPoolIoSheet(
     show: Boolean,
     onDismiss: () -> Unit,
     onIntent: (BgmPoolIntent) -> Unit,
+    onPickDirectory: () -> Unit,
 ) {
     fun send(intent: BgmPoolIntent) {
         onDismiss()
@@ -417,6 +455,14 @@ private fun BgmPoolIoSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.cast_bgm_io),
     ) {
+        OptionCard(
+            icon = Icons.Default.CreateNewFolder,
+            text = stringResource(R.string.cast_bgm_directory_import),
+            onClick = {
+                onDismiss()
+                onPickDirectory()
+            },
+        )
         OptionCard(
             icon = Icons.Default.FolderOpen,
             text = stringResource(R.string.cast_bgm_import_package),

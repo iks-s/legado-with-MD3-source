@@ -145,6 +145,7 @@ private fun ReadConfigIntent.toSettingsTransform(): (ReadSettings) -> ReadSettin
     is ReadConfigIntent.DisableReturnKeyChanged -> { settings -> settings.copy(disableReturnKey = value) }
     is ReadConfigIntent.ShowReadTitleAdditionChanged -> { settings -> settings.copy(showReadTitleAddition = value) }
     is ReadConfigIntent.ShowMenuIconChanged -> { settings -> settings.copy(showMenuIcon = value) }
+    is ReadConfigIntent.CacheRetainBeforeChapterChanged -> { settings -> settings.copy(cacheRetainBeforeChapter = value.coerceIn(0, 50)) }
     is ReadConfigIntent.PageKeysChanged -> { settings ->
         settings.copy(prevKeys = prevKeys, nextKeys = nextKeys)
     }
@@ -221,5 +222,6 @@ private fun ReadSettings.toUiState(
         prevKeys = prevKeys,
         nextKeys = nextKeys,
         showMenuIcon = showMenuIcon,
+        cacheRetainBeforeChapter = cacheRetainBeforeChapter,
         activeSheet = activeSheet,
     )

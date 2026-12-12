@@ -9,6 +9,7 @@ import io.legado.app.help.readaloud.cast.BgmPoolTransfer
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -349,6 +350,14 @@ class BgmPoolViewModel(
 
             is BgmPoolIntent.FilesPicked -> import(intent)
 
+            is BgmPoolIntent.DirectoryPicked -> importDirectory(intent.uri)
+
+            BgmPoolIntent.DirectoryPickerUnavailable -> _uiState.update {
+                it.copy(directoryMessage = context.getString(R.string.cast_bgm_directory_picker_unavailable))
+            }
+
+            BgmPoolIntent.DismissDirectoryMessage -> _uiState.update { it.copy(directoryMessage = null) }
+
             BgmPoolIntent.AskImportPackage -> _effects.tryEmit(BgmPoolEffect.OpenPackagePicker)
 
             BgmPoolIntent.AskExportPackage ->
@@ -453,6 +462,42 @@ class BgmPoolViewModel(
             )
         )
         refreshTracks()
+    }
+
+    private fun importDirectory(uri: Uri) {
+        if (_uiState.value.importingDirectory) return
+        _uiState.update { it.copy(importingDirectory = true, directoryMessage = null) }
+        execute {
+            try {
+                val result = BgmPoolStore.importDirectory(context, uri)
+                refreshTracks()
+                refreshPools()
+                _uiState.value.expandedPools.forEach { refreshMembers(it.poolId) }
+                _uiState.update {
+                    it.copy(
+                        selectedTab = BgmPoolTab.Pools,
+                        searchActive = false,
+                        searchQuery = "",
+                        rows = CastPoolTree.buildRows(it.groups, it.pools, it.collapsedGroups, "").toImmutableList(),
+                        directoryMessage = context.getString(
+                            R.string.cast_bgm_import_result, result.added, result.skipped,
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: SecurityException) {
+                _uiState.update {
+                    it.copy(directoryMessage = context.getString(R.string.cast_bgm_directory_permission_failed))
+                }
+            } catch (_: Exception) {
+                _uiState.update {
+                    it.copy(directoryMessage = context.getString(R.string.cast_bgm_directory_import_failed))
+                }
+            } finally {
+                _uiState.update { it.copy(importingDirectory = false) }
+            }
+        }
     }
 
     private fun toast(message: String) {

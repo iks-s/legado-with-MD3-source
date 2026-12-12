@@ -50,7 +50,7 @@ class AiModelEditViewModel(
             ) { providers, models ->
                 providers to models
             }.collect { (providers, models) ->
-                val providerOptions = providers.filter { it.protocol !in AiProtocol.imageProtocols }.map {
+                val providerOptions = providers.filter { it.protocol !in AiProtocol.imageProtocols && it.protocol !in AiProtocol.videoProtocols }.map {
                     AiModelProviderOptionUi(
                         id = it.id,
                         name = it.name,

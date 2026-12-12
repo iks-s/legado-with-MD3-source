@@ -1,0 +1,7 @@
+<resources>
+    <string name="cast_bgm_directory_import">匯入資料夾</string>
+    <string name="cast_bgm_directory_importing">正在匯入音樂資料夾…</string>
+    <string name="cast_bgm_directory_permission_failed">無法保留此資料夾的讀取權限，請重新授權或選擇其他資料夾。</string>
+    <string name="cast_bgm_directory_import_failed">無法讀取資料夾或匯入其中的音訊，請檢查資料夾能否存取、儲存空間是否充足。</string>
+    <string name="cast_bgm_directory_picker_unavailable">無法開啟系統資料夾選擇器。</string>
+</resources>

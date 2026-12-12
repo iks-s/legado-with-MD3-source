@@ -51,6 +51,7 @@ data class ReadConfigUiState(
     val prevKeys: String = "",
     val nextKeys: String = "",
     val showMenuIcon: Boolean = false,
+    val cacheRetainBeforeChapter: Int = 0,
     val activeSheet: ReadConfigSheet? = null,
 )
 
@@ -107,6 +108,7 @@ sealed interface ReadConfigIntent {
     data class DisableReturnKeyChanged(val value: Boolean) : ReadConfigIntent
     data class ShowReadTitleAdditionChanged(val value: Boolean) : ReadConfigIntent
     data class ShowMenuIconChanged(val value: Boolean) : ReadConfigIntent
+    data class CacheRetainBeforeChapterChanged(val value: Int) : ReadConfigIntent
     data class AutoSuggestDayNightChanged(val value: Boolean) : ReadConfigIntent
     data class ReadingAnchorChanged(val value: Boolean) : ReadConfigIntent
     data class ReadAloudDetachReminderChanged(val value: Boolean) : ReadConfigIntent

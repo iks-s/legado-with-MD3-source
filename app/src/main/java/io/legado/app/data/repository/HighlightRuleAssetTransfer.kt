@@ -28,13 +28,22 @@ internal object HighlightRuleAssetTransfer {
                     files = files,
                     copyAsset = copyAsset,
                 ),
-                fontPath = exportReference(
-                    reference = rule.fontPath,
-                    prefix = "highlight_rule_font_$index",
+                bgImageNight = exportReference(
+                    reference = rule.bgImageNight,
+                    prefix = "highlight_rule_bg_night_$index",
                     exportDir = exportDir,
                     files = files,
                     copyAsset = copyAsset,
                 ),
+                // Logical system font references need no bundled file and must remain intact.
+                fontPath = rule.fontPath?.takeIf { HighlightRule.isSystemFontReference(it) }
+                    ?: exportReference(
+                        reference = rule.fontPath,
+                        prefix = "highlight_rule_font_$index",
+                        exportDir = exportDir,
+                        files = files,
+                        copyAsset = copyAsset,
+                    ),
             )
         }
         return ExportResult(portableRules, files)
@@ -56,12 +65,19 @@ internal object HighlightRuleAssetTransfer {
                     targetDir = backgroundDir,
                     isReadableReference = isReadableBackgroundReference,
                 ),
-                fontPath = restoreReference(
-                    reference = rule.fontPath,
+                bgImageNight = restoreReference(
+                    reference = rule.bgImageNight,
                     importDir = importDir,
-                    targetDir = fontDir,
-                    isReadableReference = isReadableFontReference,
+                    targetDir = backgroundDir,
+                    isReadableReference = isReadableBackgroundReference,
                 ),
+                fontPath = rule.fontPath?.takeIf { HighlightRule.isSystemFontReference(it) }
+                    ?: restoreReference(
+                        reference = rule.fontPath,
+                        importDir = importDir,
+                        targetDir = fontDir,
+                        isReadableReference = isReadableFontReference,
+                    ),
             )
         }
     }
@@ -74,7 +90,12 @@ internal object HighlightRuleAssetTransfer {
         return rules.map { rule ->
             rule.copy(
                 bgImage = rule.bgImage?.takeIf(isReadableBackgroundReference),
-                fontPath = rule.fontPath?.takeIf(isReadableFontReference),
+                bgImageNight = rule.bgImageNight?.takeIf(isReadableBackgroundReference),
+                // System font choices are logical references stored in the existing fontPath column;
+                // they do not point to a file and must survive the readable-asset cleanup pass.
+                fontPath = rule.fontPath?.takeIf {
+                    HighlightRule.isSystemFontReference(it) || isReadableFontReference(it)
+                },
             )
         }
     }
@@ -140,6 +161,12 @@ internal fun Context.isReadableHighlightFont(path: String): Boolean {
         return runCatching {
             contentResolver.openAssetFileDescriptor(path.toUri(), "r")?.use { true } ?: false
         }.getOrDefault(false)
+    }
+    // FontLoader stores files copied into the app-private font directory as file:// URIs.
+    // Keep the URI form here in sync with ReaderAndroidPaintFactory.loadTypeface, which
+    // resolves the URI path before opening the file.
+    if (path.startsWith("file://", ignoreCase = true)) {
+        return path.toUri().path?.let(::File)?.isFile == true
     }
     return File(path).isFile
 }

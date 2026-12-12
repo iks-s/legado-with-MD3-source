@@ -63,6 +63,8 @@ data class BgmPoolUiState(
     val tracks: ImmutableList<BgmTrackUi> = persistentListOf(),
     /** 当前显示哪一页：音乐池 / 配乐库。 */
     val selectedTab: BgmPoolTab = BgmPoolTab.Pools,
+    val importingDirectory: Boolean = false,
+    val directoryMessage: String? = null,
     val trackDeleteTarget: BgmTrackUi? = null,
     /** 正在改音量的配乐（弹窗），null = 没开。 */
     val trackVolumeTarget: BgmTrackUi? = null,
@@ -127,6 +129,9 @@ sealed interface BgmPoolIntent {
     /** 配乐库：导入、开关、删除。 */
     data object AskImport : BgmPoolIntent
     data class FilesPicked(val uris: List<Uri>) : BgmPoolIntent
+    data class DirectoryPicked(val uri: Uri) : BgmPoolIntent
+    data object DirectoryPickerUnavailable : BgmPoolIntent
+    data object DismissDirectoryMessage : BgmPoolIntent
     data class SetTrackEnabled(val id: String, val enabled: Boolean) : BgmPoolIntent
     /** 这条导入配乐自身的音量（0f–1f），场景音量再乘在它上面。 */
     data class SetTrackVolume(val id: String, val volume: Float) : BgmPoolIntent

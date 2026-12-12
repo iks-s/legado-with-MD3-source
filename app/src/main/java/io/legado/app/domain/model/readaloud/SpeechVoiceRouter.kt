@@ -49,6 +49,8 @@ object SpeechVoiceRouter {
                 speakerId = defaultRoute.speakerId,
                 displayName = "",
                 managedBy = ReadAloudVoice.MANAGED_BY_USER,
+                createdAt = 0L,
+                updatedAt = 0L,
             ),
             usedFallback = true,
         )

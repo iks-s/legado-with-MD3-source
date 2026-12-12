@@ -133,7 +133,8 @@ class HighlightRuleRepository(
         val rules = backupData.rules.map { rule ->
             val safeRule = sanitizeRule(rule)
             val restoredBgImage = restoreRuleBgImage(backupRootPath, safeRule.bgImage)
-            safeRule.copy(bgImage = restoredBgImage)
+            val restoredBgImageNight = restoreRuleBgImage(backupRootPath, safeRule.bgImageNight)
+            safeRule.copy(bgImage = restoredBgImage, bgImageNight = restoredBgImageNight)
         }
         // 备份恢复是全量替换
         dao.replaceAll(rules)
@@ -184,6 +185,7 @@ class HighlightRuleRepository(
                 .coerceIn(0f, 20f),
             underlineSvgPath = runCatching { rule.underlineSvgPath }.getOrNull(),
             bgImage = runCatching { rule.bgImage }.getOrNull()?.takeIf { it.isNotBlank() },
+            bgImageNight = runCatching { rule.bgImageNight }.getOrNull()?.takeIf { it.isNotBlank() },
             bgImageFit = runCatching { rule.bgImageFit }.getOrDefault(0).coerceIn(0, 3),
             bgImageScale = runCatching { rule.bgImageScale }.getOrDefault(1f).coerceIn(0.1f, 5f),
             configName = runCatching { rule.configName }.getOrNull()?.takeIf { it.isNotBlank() },
@@ -373,7 +375,7 @@ class HighlightRuleRepository(
     private fun cleanupUnusedBgImages() {
         val allRules = dao.getAll()
         val usedPaths = (
-            allRules.mapNotNull { it.bgImage } + castBubblePaths()
+            allRules.flatMap { listOfNotNull(it.bgImage, it.bgImageNight) } + castBubblePaths()
             ).filter { it.isNotBlank() && !it.startsWith("assets://") }.toSet()
         val dir = File(context.filesDir, "bg_images")
         if (!dir.exists()) return
@@ -385,8 +387,10 @@ class HighlightRuleRepository(
     }
 
     private fun castBubblePaths(): List<String> = runCatching {
-        appDb.castCharacterDao.getBubbleRefs().mapNotNull { json ->
-            GSON.fromJsonObject<HighlightRule>(json).getOrNull()?.bgImage
+        appDb.castCharacterDao.getBubbleRefs().flatMap { json ->
+            GSON.fromJsonObject<HighlightRule>(json).getOrNull()
+                ?.let { listOfNotNull(it.bgImage, it.bgImageNight) }
+                .orEmpty()
         }
     }.getOrDefault(emptyList())
 

@@ -2,7 +2,6 @@ package io.legado.app.data.repository.ai
 
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import io.legado.app.domain.gateway.AiImageGateway
 import io.legado.app.domain.model.*
 import io.legado.app.utils.GSON
@@ -10,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.*
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.ByteArrayOutputStream
@@ -19,52 +19,76 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-/** Native image transports. A failed paid request is never retried or sent to another protocol. */
+/** Native image transports. Retries transient failures without protocol fallback or generation redirects. */
 class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiImageGateway {
+    private var waitBeforeRetry: suspend (Long) -> Unit = { kotlinx.coroutines.delay(it) }
+
+    internal constructor(
+        suppliedClient: OkHttpClient?,
+        waitBeforeRetry: suspend (Long) -> Unit,
+    ) : this(suppliedClient) {
+        this.waitBeforeRetry = waitBeforeRetry
+    }
+
     private val client by lazy {
         (suppliedClient ?: OkHttpClient()).newBuilder().connectTimeout(15, TimeUnit.SECONDS)
             .writeTimeout(60, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS)
             .callTimeout(240, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
     }
+    private val noRedirectClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
         val wire = imageWireRequest(request)
-        val root = JsonParser.parseString(execute(wire).toString(Charsets.UTF_8)).asJsonObject
-        val payload = imagePayload(root, checkNotNull(AiImageModels.editProtocol(request.model.provider.protocol)))
+        val generation = retryImageRequest(waitBeforeRetry) { execute(wire, followRedirects = false) }
+        val root = parseSceneMediaJson(generation.bytes)
+        val payload = decodeSceneMediaPayload {
+            imagePayload(root, checkNotNull(AiImageModels.editProtocol(request.model.provider.protocol)))
+        }
+        val download = payload.url?.let { url ->
+            val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps }
+                ?: throw SceneMediaLocalException(SceneMediaIssue.DOWNLOAD_URL)
+            retryImageRequest(waitBeforeRetry, downloadOnly = true) {
+                execute(Request.Builder().url(target).build())
+            }
+        }
         val bytes = payload.base64?.let {
-            require(it.length <= MAX_RESPONSE_BYTES) { "Generated image is too large" }
-            Base64.getDecoder().decode(it)
-        } ?: payload.url?.let { url ->
-            require(url.startsWith("https://")) { "Image service returned an unsupported URL" }
-            // Credentials and provider custom headers must never reach a generated-image host.
-            execute(Request.Builder().url(url).build())
-        } ?: error("Image service returned no image")
-        check(bytes.isNotEmpty()) { "Image service returned an empty image" }
-        AiImageResult(bytes)
+            if (it.length > MAX_RESPONSE_BYTES) throw SceneMediaLocalException(SceneMediaIssue.RESPONSE_TOO_LARGE)
+            try {
+                Base64.getDecoder().decode(it)
+            } catch (_: IllegalArgumentException) {
+                throw SceneMediaLocalException(SceneMediaIssue.IMAGE_BASE64)
+            }
+        } ?: download?.bytes ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_MISSING)
+        if (bytes.isEmpty()) throw SceneMediaLocalException(SceneMediaIssue.IMAGE_EMPTY)
+        AiImageResult(bytes, generation.statusCode, download?.statusCode,
+            payload.mimeType ?: download?.mimeType?.substringBefore(';'), returnedImageSeed(root))
     }
 
-    private suspend fun execute(request: Request): ByteArray = suspendCancellableCoroutine { continuation ->
-        val call = client.newCall(request)
+    private data class ImageHttpResponse(val bytes: ByteArray, val statusCode: Int, val mimeType: String?)
+
+    private suspend fun execute(request: Request, followRedirects: Boolean = true): ImageHttpResponse = suspendCancellableCoroutine { continuation ->
+        val call = (if (followRedirects) client else noRedirectClient).newCall(request)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (continuation.isActive) continuation.resumeWithException(e) }
             override fun onResponse(call: Call, response: Response) {
                 try {
-                    val bytes = response.use {
-                        check(it.isSuccessful) { "Image service HTTP ${it.code}" }
+                    val result = response.use {
+                        if (!it.isSuccessful) throw it.sceneMediaHttpFailure()
+                        if (it.body.contentLength() > MAX_RESPONSE_BYTES) throw SceneMediaLocalException(SceneMediaIssue.RESPONSE_TOO_LARGE)
                         val output = ByteArrayOutputStream()
                         it.body.byteStream().use { input ->
                             val buffer = ByteArray(8192)
                             while (true) {
                                 val n = input.read(buffer)
                                 if (n < 0) break
-                                check(output.size() + n <= MAX_RESPONSE_BYTES) { "Image response is too large" }
+                                if (output.size() + n > MAX_RESPONSE_BYTES) throw SceneMediaLocalException(SceneMediaIssue.RESPONSE_TOO_LARGE)
                                 output.write(buffer, 0, n)
                             }
                         }
-                        output.toByteArray()
+                        ImageHttpResponse(output.toByteArray(), it.code, it.body.contentType()?.toString()?.take(128))
                     }
-                    if (continuation.isActive) continuation.resume(bytes)
+                    if (continuation.isActive) continuation.resume(result)
                 } catch (error: Exception) { if (continuation.isActive) continuation.resumeWithException(error) }
             }
         })
@@ -76,57 +100,88 @@ private const val MAX_RESPONSE_BYTES = 48 * 1024 * 1024
 internal fun imageWireRequest(request: AiImageRequest): Request {
     val model = request.model
     val provider = model.provider
-    val protocol = AiImageModels.editProtocol(provider.protocol) ?: error("Unsupported image protocol")
+    val protocol = AiImageModels.editProtocol(provider.protocol)
+        ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_PROTOCOL)
     val capability = if (request.image == null) AiCapability.IMAGE_GENERATION else AiCapability.IMAGE_EDITING
-    require(capability in model.capabilities) { "The model does not have the required image output capability" }
+    if (capability !in model.capabilities) throw SceneMediaLocalException(
+        if (request.image == null && AiCapability.IMAGE_EDITING in model.capabilities) SceneMediaIssue.IMAGE_REFERENCE
+        else SceneMediaIssue.IMAGE_CAPABILITY,
+    )
     require(request.prompt.isNotBlank() && request.prompt.length <= 32_000) { "Invalid image prompt" }
-    require(provider.baseUrl.isNotBlank() && provider.apiKey.split(',').any { it.isNotBlank() } && model.modelId.isNotBlank()) { "Image provider configuration is incomplete" }
+    if (provider.baseUrl.isBlank() || provider.apiKey.split(',').none { it.isNotBlank() } || model.modelId.isBlank()) {
+        throw SceneMediaLocalException(SceneMediaIssue.IMAGE_CONFIGURATION)
+    }
     val data = request.image?.dataUrl
+    val ratio = request.aspectRatio.takeIf { it in SUPPORTED_ASPECT_RATIOS } ?: "1:1"
+    val explicitSize = validatedImageSize(model, request.imageSize, request.image != null)
+    val size = explicitSize.ifEmpty { openAiImageSize(model.modelId, ratio).orEmpty() }.takeIf(String::isNotEmpty)
     val textPart = mapOf("text" to request.prompt)
     val (path, body) = when (protocol) {
+        AiProtocol.AGNES_IMAGES -> "/images/generations" to jsonBody(buildMap {
+            put("model", model.modelId); put("prompt", request.prompt)
+            put("size", "1K"); put("ratio", ratio)
+            // Agnes currently documents no fixed-seed request parameter.
+            if (data == null) put("return_base64", true)
+            put("extra_body", buildMap<String, Any> {
+                put("response_format", "b64_json")
+                data?.let { put("image", listOf(it)) }
+            })
+        })
         AiProtocol.OPENAI_IMAGES -> if (request.image != null) {
             "/images/edits" to MultipartBody.Builder().setType(MultipartBody.FORM)
                 .addFormDataPart("model", model.modelId).addFormDataPart("prompt", request.prompt)
-                .addFormDataPart("size", "1024x1024")
+                .apply { size?.let { addFormDataPart("size", it) } }
                 .addFormDataPart("image", "input.png", Base64.getDecoder().decode(request.image.base64Data)
                     .toRequestBody(request.image.mimeType.toMediaType())).build()
-        } else "/images/generations" to jsonBody(mapOf("model" to model.modelId, "prompt" to request.prompt, "size" to "1024x1024", "n" to 1))
-        AiProtocol.GEMINI_IMAGES -> "/interactions" to jsonBody(mapOf(
-            "model" to model.modelId, "store" to false,
-            "input" to buildList {
+        } else "/images/generations" to jsonBody(buildMap {
+            put("model", model.modelId); put("prompt", request.prompt); size?.let { put("size", it) }; put("n", 1)
+        })
+        AiProtocol.GEMINI_IMAGES -> "/interactions" to jsonBody(buildMap {
+            put("model", model.modelId); put("store", false)
+            put("input", buildList {
                 add(mapOf("type" to "text", "text" to request.prompt))
                 request.image?.let { add(mapOf("type" to "image", "mime_type" to it.mimeType, "data" to it.base64Data)) }
-            }, "response_format" to mapOf("type" to "image", "mime_type" to "image/png", "aspect_ratio" to "1:1"),
-        ))
+            })
+            put("response_format", mapOf("type" to "image", "mime_type" to "image/png", "aspect_ratio" to ratio))
+        })
         AiProtocol.GEMINI_IMAGES_LEGACY -> {
             require(model.modelId.removePrefix("models/").matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini model ID" }
-            "/models/${model.modelId.removePrefix("models/")}:generateContent" to jsonBody(mapOf(
-                "contents" to listOf(mapOf("role" to "user", "parts" to buildList {
+            "/models/${model.modelId.removePrefix("models/")}:generateContent" to jsonBody(buildMap {
+                put("contents", listOf(mapOf("role" to "user", "parts" to buildList {
                     add(textPart)
                     request.image?.let { add(mapOf("inlineData" to mapOf("mimeType" to it.mimeType, "data" to it.base64Data))) }
-                })), "generationConfig" to mapOf("responseModalities" to listOf("TEXT", "IMAGE"), "imageConfig" to mapOf("aspectRatio" to "1:1")),
-            ))
+                })))
+                put("generationConfig", buildMap {
+                    put("responseModalities", listOf("TEXT", "IMAGE"))
+                    put("imageConfig", mapOf("aspectRatio" to ratio))
+                    request.seed?.let { put("seed", it) }
+                })
+            })
         }
         AiProtocol.SEEDREAM_IMAGES -> "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); put("size", "2K")
-            put("response_format", "b64_json"); put("stream", false)
-            put("watermark", false)
+            put("model", model.modelId); put("prompt", request.prompt); put("size", explicitSize.ifEmpty { ratioToSeedreamSize(ratio) })
+            put("response_format", "b64_json"); put("stream", false); put("watermark", false)
             put("sequential_image_generation", "disabled")
+            request.seed?.let { put("seed", it) }
             data?.let { put("image", it) }
         })
         AiProtocol.DASHSCOPE_IMAGES -> "/services/aigc/multimodal-generation/generation" to jsonBody(mapOf(
             "model" to model.modelId,
             "input" to mapOf("messages" to listOf(mapOf("role" to "user", "content" to buildList {
                 data?.let { add(mapOf("image" to it)) }; add(textPart)
-            }))), "parameters" to mapOf("n" to 1, "size" to "1024*1024", "prompt_extend" to false),
+            }))), "parameters" to buildMap {
+                put("n", 1); put("size", explicitSize.replace('x', '*').ifEmpty { ratioToDashScopeSize(ratio) }); put("prompt_extend", false)
+                request.seed?.let { put("seed", it) }
+            },
         ))
         AiProtocol.XAI_IMAGES -> (if (data == null) "/images/generations" else "/images/edits") to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); put("n", 1); put("response_format", "b64_json")
+            put("model", model.modelId); put("prompt", request.prompt); put("n", 1); put("response_format", "b64_json"); put("aspect_ratio", ratio)
             data?.let { put("image", mapOf("url" to it, "type" to "image_url")) }
         })
         AiProtocol.SILICONFLOW_IMAGES -> "/images/generations" to jsonBody(buildMap {
             put("model", model.modelId); put("prompt", request.prompt)
-            if (data == null) put("image_size", "1024x1024") else put("image", data)
+            request.seed?.let { put("seed", it) }
+            if (data == null) put("image_size", explicitSize.ifEmpty { ratioToImageSize(ratio) }) else put("image", data)
         })
         else -> error("Unsupported image protocol")
     }
@@ -142,33 +197,97 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
 
 private fun jsonBody(value: Any): RequestBody = GSON.toJson(value).toRequestBody("application/json".toMediaType())
 
-internal data class ImagePayload(val base64: String? = null, val url: String? = null)
+private val SUPPORTED_ASPECT_RATIOS = setOf("1:1", "3:4", "4:3", "9:16", "16:9")
+internal fun openAiImageSize(modelId: String, ratio: String): String? = when {
+    modelId.startsWith("dall-e-2") -> "1024x1024"
+    modelId.startsWith("dall-e-3") -> when (ratio) {
+        "3:4", "9:16" -> "1024x1792"
+        "4:3", "16:9" -> "1792x1024"
+        else -> "1024x1024"
+    }
+    modelId == "gpt-image-2" -> ratioToImageSize(ratio)
+    modelId in setOf("gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "chatgpt-image-latest") -> when (ratio) {
+        "3:4", "9:16" -> "1024x1536"
+        "4:3", "16:9" -> "1536x1024"
+        else -> "1024x1024"
+    }
+    // Unknown compatible models retain their own default when no size was requested.
+    else -> null
+}
+
+private fun ratioToSeedreamSize(ratio: String): String = when (ratio) {
+    "3:4" -> "1728x2304"
+    "4:3" -> "2304x1728"
+    "9:16" -> "1440x2560"
+    "16:9" -> "2560x1440"
+    else -> "2048x2048"
+}
+
+private fun ratioToImageSize(ratio: String): String = when (ratio) {
+    "3:4" -> "768x1024"
+    "4:3" -> "1024x768"
+    "9:16" -> "576x1024"
+    "16:9" -> "1024x576"
+    else -> "1024x1024"
+}
+private fun ratioToDashScopeSize(ratio: String): String = when (ratio) {
+    "3:4" -> "928*1232"
+    "4:3" -> "1232*928"
+    "9:16" -> "720*1280"
+    "16:9" -> "1280*720"
+    else -> "1024*1024"
+}
+
+internal data class ImagePayload(val base64: String? = null, val url: String? = null, val mimeType: String? = null)
+
+/** Only explicit response metadata is authoritative. Missing/invalid seeds stay unknown. */
+internal fun returnedImageSeed(root: JsonObject): Long? {
+    fun JsonObject.seed(): Long? = get("seed")?.takeIf { it.isJsonPrimitive }
+        ?.asJsonPrimitive?.takeIf { it.isNumber || it.isString }?.asString
+        ?.toLongOrNull()?.takeIf { it >= 0 }
+    return root.objects("data").firstOrNull()?.seed()
+        ?: root.objects("images").firstOrNull()?.seed()
+        ?: root.get("parameters")?.takeIf { it.isJsonObject }?.asJsonObject?.seed()
+        ?: root.get("output")?.takeIf { it.isJsonObject }?.asJsonObject?.seed()
+        ?: root.seed()
+}
 private fun JsonObject.string(key: String): String? = get(key)?.takeUnless { it.isJsonNull }?.asString?.takeIf { it.isNotBlank() }
 private fun JsonObject.objects(key: String): List<JsonObject> = getAsJsonArray(key)?.filter { it.isJsonObject }?.map(JsonElement::getAsJsonObject).orEmpty()
 
 internal fun imagePayload(root: JsonObject, protocol: String): ImagePayload = when (protocol) {
     AiProtocol.GEMINI_IMAGES -> {
-        check(root.string("status") in setOf(null, "completed")) { "Image interaction did not complete" }
+        if (root.string("status") !in setOf(null, "completed")) {
+            throw SceneMediaLocalException(sceneMediaProviderIssue(root) ?: SceneMediaIssue.IMAGE_INCOMPLETE)
+        }
         val image = root.objects("steps").filter { it.string("type") == "model_output" }
             .flatMap { it.objects("content") }.firstOrNull { it.string("type") == "image" }
-            ?: error("Gemini returned no output image (possibly blocked or text-only)")
-        require(image.string("mime_type") in setOf("image/png", "image/jpeg", "image/webp")) { "Unsupported output image format" }
-        ImagePayload(base64 = image.string("data"), url = image.string("uri"))
+            ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_MISSING)
+        if (image.string("mime_type") !in setOf("image/png", "image/jpeg", "image/webp")) {
+            throw SceneMediaLocalException(SceneMediaIssue.IMAGE_FORMAT)
+        }
+        ImagePayload(base64 = image.string("data"), url = image.string("uri"), mimeType = image.string("mime_type"))
     }
     AiProtocol.GEMINI_IMAGES_LEGACY -> {
         val image = root.objects("candidates").flatMap { it.getAsJsonObject("content")?.objects("parts").orEmpty() }
             .filter { it.get("thought")?.asBoolean != true }.firstNotNullOfOrNull { it.getAsJsonObject("inlineData") ?: it.getAsJsonObject("inline_data") }
-            ?: error("Gemini returned no output image (possibly blocked or text-only)")
-        require((image.string("mimeType") ?: image.string("mime_type")) in setOf("image/png", "image/jpeg", "image/webp")) { "Unsupported output image format" }
-        ImagePayload(base64 = image.string("data"))
+            ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_MISSING)
+        if ((image.string("mimeType") ?: image.string("mime_type")) !in setOf("image/png", "image/jpeg", "image/webp")) {
+            throw SceneMediaLocalException(SceneMediaIssue.IMAGE_FORMAT)
+        }
+        ImagePayload(base64 = image.string("data"), mimeType = image.string("mimeType") ?: image.string("mime_type"))
     }
     AiProtocol.DASHSCOPE_IMAGES -> {
         val image = root.getAsJsonObject("output")?.objects("choices")?.flatMap { it.getAsJsonObject("message")?.objects("content").orEmpty() }
-            ?.firstNotNullOfOrNull { it.string("image") } ?: error("DashScope returned no image")
-        if (image.startsWith("data:image/")) ImagePayload(base64 = image.substringAfter(";base64,")) else ImagePayload(url = image)
+            ?.firstNotNullOfOrNull { it.string("image") }
+            ?: throw SceneMediaLocalException(sceneMediaProviderIssue(root) ?: SceneMediaIssue.IMAGE_MISSING)
+        if (image.startsWith("data:image/")) {
+            val mime = image.substringAfter("data:").substringBefore(';').takeIf { it in setOf("image/png", "image/jpeg", "image/webp") }
+                ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_FORMAT)
+            ImagePayload(base64 = image.substringAfter(";base64,"), mimeType = mime)
+        } else ImagePayload(url = image)
     }
     AiProtocol.SILICONFLOW_IMAGES -> root.objects("images").firstOrNull()?.let { ImagePayload(url = it.string("url")) }
-        ?: error("SiliconFlow returned no image")
+        ?: throw SceneMediaLocalException(sceneMediaProviderIssue(root) ?: SceneMediaIssue.IMAGE_MISSING)
     else -> root.objects("data").firstOrNull()?.let { ImagePayload(it.string("b64_json"), it.string("url")) }
-        ?: error("Image service returned no image")
+        ?: throw SceneMediaLocalException(sceneMediaProviderIssue(root) ?: SceneMediaIssue.IMAGE_MISSING)
 }

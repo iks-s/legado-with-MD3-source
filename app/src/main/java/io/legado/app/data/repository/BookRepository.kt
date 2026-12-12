@@ -134,7 +134,7 @@ class BookRepository(
     @OptIn(FlowPreview::class)
     fun flowBookShelfByGroup(groupId: Long): Flow<List<BookShelfItem>> {
         return bookDao.flowBookShelfByGroup(groupId)
-            .debounce(SHELF_INVALIDATE_DEBOUNCE_MS)
+            .debounceSkippingFirst(SHELF_INVALIDATE_DEBOUNCE_MS)
     }
 
     fun flowSystemGroupCounts(): Flow<List<GroupBookCount>> {

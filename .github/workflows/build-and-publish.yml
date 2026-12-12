@@ -1,0 +1,103 @@
+name: Build and publish APKs
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-and-publish-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ matrix.product }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - product: appCore
+            tag: core
+          - product: appComic
+            tag: comic
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare pinned UI forks
+        uses: ./.github/actions/prepare-ui-forks
+
+      - name: Remove Aliyun mirrors
+        run: sed -i '/maven.aliyun.com/d' settings.gradle
+
+      - name: Build universal debug APK
+        env:
+          COMMIT_NUMBER: ${{ github.run_number }}
+          APP_VERSION_NAME: build-${{ github.run_id }}-${{ matrix.tag }}
+        run: |
+          chmod +x gradlew
+          bash scripts/run-gradle-with-retry.sh ./gradlew \
+            assemble${{ matrix.product }}Debug \
+            -PenableAbiSplits=false \
+            --no-daemon \
+            --no-configuration-cache
+
+      - name: Verify APK output
+        env:
+          PRODUCT: ${{ matrix.product }}
+        run: |
+          apk_dir="app/build/outputs/apk/${PRODUCT}/debug"
+          test -d "$apk_dir"
+          test "$(find "$apk_dir" -maxdepth 1 -name '*.apk' | wc -l)" -eq 1
+          mkdir -p packaged
+          cp "$apk_dir"/*.apk "packaged/legado-${{ matrix.tag }}-${{ github.run_id }}.apk"
+
+      - name: Upload APK to workflow
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ matrix.tag }}-${{ github.run_id }}
+          path: packaged/*.apk
+          if-no-files-found: error
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download built APKs
+        uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish build release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_id }}
+          name: Build ${{ github.run_id }}
+          prerelease: true
+          generate_release_notes: false
+          body: |
+            Automated GitHub-hosted build for commit `${{ github.sha }}`.
+
+            - `core`: base app without the local manga engine.
+            - `comic`: app with the local manga engine.
+
+            APK files are built and retained on GitHub. They are not downloaded to the development machine.
+          files: release-assets/*.apk

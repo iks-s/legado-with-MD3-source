@@ -41,16 +41,13 @@ class AiChatGenerationUseCase(
         conversationId: String? = null,
         readingContext: AiReadingContext? = null
     ): AiGenerateRequest {
-        val chatPreset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
-        val preset = chatPreset
-            ?: aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)
-            ?: error("Please configure a default AI model first")
+        val (preset, model) = resolveChatPreset(conversationId)
         return AiGenerateRequest(
-            model = preset.model,
+            model = model,
             messages = buildRequestMessages(
                 userContent,
                 history,
-                AiPromptTemplate.resolveChat(chatPreset?.promptTemplate),
+                AiPromptTemplate.resolveChat(preset.promptTemplate),
                 conversationId,
                 readingContext
             ),
@@ -135,8 +132,7 @@ class AiChatGenerationUseCase(
         reasoningLevel: AiReasoningLevel,
         conversationId: String? = null
     ): String {
-        val preset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
-            ?: error("No AI model configured")
+        val (preset, model) = resolveChatPreset(conversationId)
         val prompt = """
             请根据以下对话内容，生成一个简短的中文标题（不超过20个字）。
             只输出标题，不要任何解释或前缀。
@@ -145,7 +141,7 @@ class AiChatGenerationUseCase(
             助手：${assistantContent.take(500)}
         """.trimIndent()
         val request = AiGenerateRequest(
-            model = preset.model,
+            model = model,
             messages = listOf(AiMessage(AiMessageRole.USER, prompt)),
             params = preset.params.copy(
                 reasoningLevel = reasoningLevel.resolveModelDefault(preset.params.reasoningLevel)
@@ -154,6 +150,18 @@ class AiChatGenerationUseCase(
         )
         val result = aiTextGateway.generate(request)
         return result.getOrNull()?.text?.trim()?.take(30) ?: userContent.take(20)
+    }
+
+    private suspend fun resolveChatPreset(
+        conversationId: String?
+    ): Pair<io.legado.app.domain.model.AiTaskPresetConfig, io.legado.app.domain.model.AiModelConfig> {
+        val preset = aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
+            ?: aiProfileGateway.getTaskPreset(AiTaskType.TRANSLATE_CHAPTER)
+            ?: error("Please configure a default AI model first")
+        val conversationModel = conversationId
+            ?.let { aiChatGateway.getConversation(it)?.modelProfileId }
+            ?.let { aiProfileGateway.getModelConfig(it) }
+        return preset to (conversationModel ?: preset.model)
     }
 
     private suspend fun buildRequestMessages(
@@ -239,6 +247,11 @@ class AiChatGenerationUseCase(
                     }
                 }
                 append("\nWhen the user refers to the current book or chapter without naming another book, use this exact bookUrl and chapterIndex with local reading tools.")
+                if (ctx.scenePromptContext.isNotBlank()) {
+                    append("\n\n## Scene illustration prompt adjustment context\n")
+                    append("The user is editing all image-scene prompts. Treat the following saved prompts and visual rules as editable context. When the user asks to change them, return concrete revised prompt text and explain which items changed.\n")
+                    append(ctx.scenePromptContext.take(60_000))
+                }
             }
         }.orEmpty()
 

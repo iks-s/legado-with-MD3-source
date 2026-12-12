@@ -9,6 +9,7 @@ import kotlinx.collections.immutable.persistentListOf
 @Stable
 data class AiChatUiState(
     val conversations: ImmutableList<AiChatConversationUi> = persistentListOf(),
+    val models: ImmutableList<AiChatModelUi> = persistentListOf(),
     val messages: ImmutableList<AiChatMessageUi> = persistentListOf(),
     val currentConversationId: String? = null,
     val reasoningLevel: AiReasoningLevel = AiReasoningLevel.AUTO,
@@ -24,7 +25,15 @@ data class AiReadingContext(
     val bookName: String,
     val bookAuthor: String = "",
     val chapterIndex: Int? = null,
-    val chapterTitle: String = ""
+    val chapterTitle: String = "",
+    val scenePromptContext: String = "",
+)
+
+@Stable
+data class AiChatModelUi(
+    val id: String,
+    val providerName: String,
+    val displayName: String,
 )
 
 @Stable
@@ -34,7 +43,8 @@ data class AiChatConversationUi(
     val updatedAt: Long,
     val isSelected: Boolean,
     val providerName: String = "",
-    val modelName: String = ""
+    val modelName: String = "",
+    val modelProfileId: String? = null
 )
 
 @Stable
@@ -74,6 +84,7 @@ data class AiToolConfirmationUi(
 sealed interface AiChatIntent {
     data object NewConversation : AiChatIntent
     data class SelectConversation(val id: String) : AiChatIntent
+    data class SelectModel(val modelProfileId: String) : AiChatIntent
     data class SendMessage(val content: String) : AiChatIntent
     data object StopGenerating : AiChatIntent
     data object ConfirmPendingTool : AiChatIntent

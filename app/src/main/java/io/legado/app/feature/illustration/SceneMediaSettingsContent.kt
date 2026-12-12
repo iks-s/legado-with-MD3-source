@@ -1,0 +1,410 @@
+package io.legado.app.feature.illustration
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.legado.app.R
+import io.legado.app.domain.model.SceneMediaKind
+import io.legado.app.domain.model.SceneMediaPlacement
+import io.legado.app.domain.model.SceneMediaPreset
+import io.legado.app.domain.model.SceneMediaPresetCategory
+import io.legado.app.domain.model.SceneMediaPresetEntry
+import io.legado.app.domain.model.SceneMediaPromptTarget
+import io.legado.app.domain.model.SceneVisualState
+import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.AppTextField
+import io.legado.app.ui.widget.components.SplicedColumnGroup
+import io.legado.app.ui.widget.components.alert.AppAlertDialog
+import io.legado.app.ui.widget.components.icon.AppIcon
+import io.legado.app.ui.widget.components.icon.AppIcons
+import io.legado.app.ui.widget.components.settingItem.ClickableSettingItem
+import io.legado.app.ui.widget.components.settingItem.DropdownListSettingItem
+import io.legado.app.ui.widget.components.settingItem.InputSettingItem
+import io.legado.app.ui.widget.components.settingItem.SettingItem
+import io.legado.app.ui.widget.components.settingItem.SwitchSettingItem
+import io.legado.app.ui.widget.components.text.AppText
+import io.legado.app.ui.widget.components.tabRow.CardTabRow
+import kotlinx.collections.immutable.persistentListOf
+import org.koin.androidx.compose.koinViewModel
+
+@Composable
+fun SceneMediaSettingsRoute(viewModel: SceneMediaViewModel = koinViewModel()) {
+    SceneMediaSettingsContent(viewModel.uiState.collectAsStateWithLifecycle().value, viewModel::onIntent)
+}
+
+private enum class SceneMediaSettingsSection { BASIC, CHARACTERS, PRESETS }
+
+@Composable
+fun SceneMediaSettingsContent(state: SceneMediaUiState, onIntent: (SceneMediaIntent) -> Unit) {
+    var confirmCurrentRetry by rememberSaveable { mutableStateOf(false) }
+    var section by rememberSaveable { mutableStateOf(SceneMediaSettingsSection.BASIC) }
+    if (confirmCurrentRetry) {
+        AppAlertDialog(
+            show = true,
+            title = stringResource(R.string.scene_media_retry_chapter),
+            text = stringResource(R.string.scene_media_retry_desc),
+            onDismissRequest = { confirmCurrentRetry = false },
+            confirmText = stringResource(R.string.confirm),
+            dismissText = stringResource(R.string.cancel),
+            onDismiss = { confirmCurrentRetry = false },
+            onConfirm = {
+                onIntent(SceneMediaIntent.Retry)
+                confirmCurrentRetry = false
+            },
+        )
+    }
+
+    val sectionTitles = persistentListOf(
+        stringResource(R.string.scene_media_section_basic),
+        stringResource(R.string.scene_media_section_characters),
+        stringResource(R.string.scene_media_section_presets),
+    )
+    Column {
+        SettingItem(
+            title = stringResource(if (state.translatingPrompts) R.string.scene_media_prompt_translation_loading else R.string.scene_media_translate_prompts),
+            description = stringResource(R.string.scene_media_translate_prompts_desc),
+            enabled = state.canTranslatePrompts,
+            onClick = { onIntent(SceneMediaIntent.TranslatePrompts) },
+        )
+        state.message?.let { AppText(it, modifier = Modifier.padding(16.dp)) }
+        CardTabRow(
+            tabTitles = sectionTitles,
+            selectedTabIndex = section.ordinal,
+            onTabSelected = { section = SceneMediaSettingsSection.entries[it] },
+        )
+        when (section) {
+            SceneMediaSettingsSection.BASIC -> SceneMediaBasicSettingsContent(state, onIntent, onRetry = { confirmCurrentRetry = true })
+            SceneMediaSettingsSection.CHARACTERS -> {
+                state.currentBookUrl?.let { bookUrl ->
+                    key(bookUrl) { SceneMediaBookSettingsContent(state, bookUrl, onIntent) }
+                }
+                SceneMediaCharacterSettingsContent(state, state.currentBookUrl, onIntent)
+            }
+            SceneMediaSettingsSection.PRESETS -> SceneMediaPresetSettingsContent(state, onIntent)
+        }
+    }
+}
+
+@Composable
+private fun SceneMediaBasicSettingsContent(
+    state: SceneMediaUiState,
+    onIntent: (SceneMediaIntent) -> Unit,
+    onRetry: () -> Unit,
+) {
+    val settings = state.settings
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_generation_group)) {
+        SwitchSettingItem(
+            title = stringResource(R.string.scene_media_enable),
+            checked = settings.enabled,
+            onCheckedChange = { onIntent(SceneMediaIntent.Enable(it)) },
+        )
+        if (state.currentChapterIndex != null) ClickableSettingItem(
+            title = stringResource(R.string.scene_media_retry_chapter),
+            description = stringResource(R.string.scene_media_retry_desc),
+            onClick = onRetry,
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_negative), settings.negativePrompt, onIntent,
+            onSave = { onIntent(SceneMediaIntent.Negative(it)) },
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_content_guard), settings.contentGuard, onIntent,
+            description = stringResource(R.string.scene_media_content_guard_desc),
+            onSave = { onIntent(SceneMediaIntent.ContentGuard(it)) },
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_book_style), settings.style, onIntent,
+            description = stringResource(R.string.scene_media_book_style_desc),
+            onSave = { onIntent(SceneMediaIntent.Style(it)) },
+        )
+    }
+}
+
+@Composable
+private fun SceneMediaBookSettingsContent(
+    state: SceneMediaUiState,
+    bookUrl: String,
+    onIntent: (SceneMediaIntent) -> Unit,
+) {
+    val settings = state.settings
+    val book = settings.bookSettings[bookUrl]
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_book_style)) {
+        val styleLabel = stringResource(R.string.scene_media_book_style)
+        SceneMediaPromptField(
+            state, styleLabel, book?.style ?: settings.style, onIntent,
+            description = stringResource(R.string.scene_media_book_style_desc),
+            onSave = { onIntent(SceneMediaIntent.BookStyle(it)) },
+        )
+        if (book?.style != null) ClickableSettingItem(
+            title = stringResource(R.string.scene_media_inherit_style),
+            onClick = { onIntent(SceneMediaIntent.ResetBookStyle) },
+        )
+    }
+}
+
+@Composable
+private fun SceneMediaCharacterSettingsContent(
+    state: SceneMediaUiState,
+    bookUrl: String?,
+    onIntent: (SceneMediaIntent) -> Unit,
+) {
+    val settings = state.settings
+    val book = bookUrl?.let(settings.bookSettings::get)
+    val useProfiles = book?.useCharacterProfiles ?: settings.useCharacterProfiles
+    var selectedProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    val profile = state.visualProfiles.firstOrNull { it.id == selectedProfile }
+    if (profile != null && bookUrl != null) {
+        SceneVisualProfileDialog(
+            profile = profile,
+            onDismiss = { selectedProfile = null },
+            onPrompt = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
+            onAppearance = { onIntent(SceneMediaIntent.EditVisualProfileAppearance(bookUrl, profile.id, it)) },
+            onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], values[2], values[3], values[4])) },
+            onResetState = { onIntent(SceneMediaIntent.ResetVisualProfileState(bookUrl, profile.id)) },
+            onReset = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) },
+        )
+    }
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_character_options)) {
+        SwitchSettingItem(
+            title = stringResource(R.string.scene_media_character_profiles),
+            checked = useProfiles,
+            onCheckedChange = { onIntent(SceneMediaIntent.UseCharacterProfiles(it)) },
+        )
+        SwitchSettingItem(
+            title = stringResource(R.string.scene_media_character_references),
+            checked = book?.useCharacterReferences ?: settings.useCharacterReferences,
+            enabled = useProfiles,
+            onCheckedChange = { onIntent(SceneMediaIntent.UseCharacterReferences(it)) },
+        )
+        SwitchSettingItem(
+            title = stringResource(R.string.scene_media_auto_visual_profiles),
+            description = stringResource(R.string.scene_media_auto_visual_profiles_desc),
+            checked = useProfiles && (book?.autoVisualProfiles ?: settings.autoVisualProfiles),
+            enabled = useProfiles,
+            onCheckedChange = { onIntent(SceneMediaIntent.AutoVisualProfiles(it)) },
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_character_prompt), book?.characterPrompt ?: settings.characterPrompt, onIntent,
+            onSave = { onIntent(SceneMediaIntent.CharacterPrompt(it)) },
+        )
+        AppText(stringResource(R.string.scene_media_prompt_layers_title), modifier = Modifier.padding(16.dp))
+        AppText(stringResource(R.string.scene_media_prompt_layers_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+    }
+    if (bookUrl != null) {
+        SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
+            if (state.currentChapterIndex != null) {
+                ClickableSettingItem(
+                    title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles
+                        else R.string.scene_media_generate_visual_profiles),
+                    description = stringResource(R.string.scene_media_generate_visual_profiles_desc),
+                    onClick = { if (!state.generatingVisualProfiles) onIntent(SceneMediaIntent.GenerateVisualProfiles) },
+                )
+                state.visualGenerationResult?.let { updated ->
+                    AppText(stringResource(if (updated) R.string.scene_media_visual_profiles_saved
+                        else R.string.scene_media_visual_profiles_no_changes), modifier = Modifier.padding(16.dp))
+                }
+            }
+            state.visualProfileError?.let { error ->
+                AppText(error, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+            }
+            if (state.visualProfiles.isEmpty()) {
+                AppText(stringResource(R.string.scene_media_visual_profiles_empty), modifier = Modifier.padding(16.dp))
+            }
+            state.visualProfiles.forEach { profile ->
+                key(profile.id) {
+                    SceneMediaPromptField(
+                        state, profile.name, profile.prompt, onIntent,
+                        description = listOf(
+                            if (profile.edited) stringResource(R.string.scene_media_visual_profile_edited)
+                            else stringResource(R.string.scene_media_visual_profile_source, profile.chapterIndex + 1),
+                            if (profile.assumptions.isNotBlank()) stringResource(R.string.scene_media_visual_assumptions, profile.assumptions) else "",
+                        ).filter(String::isNotBlank).joinToString("\n"),
+                        titleOnly = true,
+                        onReset = if (profile.edited) {
+                            { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) }
+                        } else null,
+                        onSave = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
+                        advanced = true,
+                        content = {
+                            ClickableSettingItem(
+                                title = stringResource(R.string.scene_media_visual_profiles),
+                                description = profile.observed.take(120),
+                                onClick = { selectedProfile = profile.id },
+                            )
+                            SceneMediaPromptField(
+                                state,
+                                stringResource(R.string.scene_media_edit_prompt_original),
+                                profile.manualPrompt ?: profile.prompt,
+                                onIntent,
+                                description = stringResource(R.string.scene_media_prompt_edit_desc) + "\n" + stringResource(R.string.scene_media_profile_override_desc),
+                                onSave = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
+                                advanced = true,
+                                onReset = if (profile.manualPrompt != null) {
+                                    { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) }
+                                } else null,
+                            )
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SceneVisualProfileDialog(
+    profile: SceneVisualProfileUi,
+    onDismiss: () -> Unit,
+    onPrompt: (String) -> Unit,
+    onAppearance: (String?) -> Unit,
+    onState: (List<String>) -> Unit,
+    onResetState: () -> Unit,
+    onReset: () -> Unit,
+) {
+    AppAlertDialog(
+        show = true,
+        title = stringResource(R.string.scene_media_visual_profiles),
+        onDismissRequest = onDismiss,
+        confirmText = stringResource(R.string.close),
+        onConfirm = onDismiss,
+        content = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                AppText(stringResource(R.string.scene_media_visual_profile_kind, profile.kind))
+                AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
+                AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))
+                AppText(stringResource(R.string.scene_media_visual_profile_assumptions, profile.assumptions))
+                SceneMediaProfileEditorField(
+                    R.string.scene_media_visual_profile_appearance,
+                    profile.manualAppearance.orEmpty(),
+                    onSave = { onAppearance(it.ifBlank { null }) },
+                )
+                val stateFields = listOf(
+                    R.string.scene_media_state_clothing to profile.currentClothing,
+                    R.string.scene_media_state_expression to profile.currentExpression,
+                    R.string.scene_media_state_weather to profile.currentWeather,
+                    R.string.scene_media_state_lighting to profile.currentLighting,
+                    R.string.scene_media_state_item to profile.currentItemState,
+                )
+                stateFields.forEachIndexed { index, (label, value) ->
+                    SceneMediaProfileEditorField(label, value) { updated ->
+                        val values = stateFields.map { it.second }.toMutableList().also { it[index] = updated }
+                        onState(values)
+                    }
+                }
+                AppText(stringResource(R.string.scene_media_visual_profile_state, profile.currentState))
+                AppText(stringResource(R.string.scene_media_visual_profile_edit_scope))
+                ScenePromptField(
+                    title = stringResource(R.string.scene_media_visual_profile_prompt),
+                    source = profile.prompt,
+                    translation = null,
+                    onTranslate = {},
+                    onSave = onPrompt,
+                    readOnly = false,
+                    advanced = false,
+                    content = null,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ClickableSettingItem(
+                        title = stringResource(R.string.scene_media_visual_profile_clear_state),
+                        onClick = onResetState,
+                    )
+                    ClickableSettingItem(
+                        title = stringResource(R.string.scene_media_visual_profile_prompt_reset),
+                        onClick = onReset,
+                    )
+                }
+            }
+        },
+    )
+}
+
+@Composable
+private fun SceneMediaProfileEditorField(
+    label: Int,
+    initial: String,
+    onSave: (String) -> Unit,
+) {
+    var editing by rememberSaveable(initial) { mutableStateOf(false) }
+    val draft = rememberTextFieldState(initialText = initial)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppText(stringResource(label), style = LegadoTheme.typography.titleSmall)
+        if (editing) {
+            AppTextField(
+                state = draft,
+                modifier = Modifier.fillMaxWidth(),
+                label = stringResource(label),
+                lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
+            )
+            Row {
+                ClickableSettingItem(title = stringResource(R.string.save), onClick = {
+                    onSave(draft.text.toString())
+                    editing = false
+                })
+                ClickableSettingItem(title = stringResource(R.string.cancel), onClick = { editing = false })
+            }
+        } else {
+            AppText(initial.ifBlank { stringResource(R.string.scene_media_prompt_empty) })
+            ClickableSettingItem(title = stringResource(R.string.scene_media_prompt_edit_original), onClick = { editing = true })
+        }
+    }
+}
+
+@Composable
+private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: (SceneMediaIntent) -> Unit) {
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_presets)) {
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
+            onSave = { onIntent(SceneMediaIntent.Style(it)) },
+        )
+        state.settings.presets.forEach { preset ->
+            SceneMediaPromptField(
+                state, preset.name, preset.text, onIntent,
+                onSave = { onIntent(SceneMediaIntent.UpdatePreset(preset.copy(text = it))) },
+            )
+        }
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_content_guard), state.settings.contentGuard, onIntent,
+            description = stringResource(R.string.scene_media_content_guard_desc),
+            onSave = { onIntent(SceneMediaIntent.ContentGuard(it)) },
+        )
+    }
+}
+
+@Composable
+private fun SceneMediaPresetSettings(
+    state: SceneMediaUiState,
+    preset: SceneMediaPresetEntry,
+    categoryLabel: String,
+    onIntent: (SceneMediaIntent) -> Unit,
+) {
+    var edit by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf(false) }
+    var delete by rememberSaveable { mutableStateOf(false) }
+    val presetName = preset.name.ifBlank { categoryLabel }
+    var translation by rememberSaveable { mutableStateOf(false) }
+}

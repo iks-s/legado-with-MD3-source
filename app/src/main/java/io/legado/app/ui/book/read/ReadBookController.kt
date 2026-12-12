@@ -419,6 +419,52 @@ class ReadBookController(
     private val screenOffRunnable by lazy { Runnable { keepScreenOn(false) } }
     private val _textMenuState = MutableStateFlow<TextMenuState?>(null)
     val textMenuState = _textMenuState.asStateFlow()
+    private val _chapterImagesSource = MutableStateFlow(
+        ReadBook.readerChapterInputWindow.current?.source
+    )
+    val chapterImagesSource = _chapterImagesSource.asStateFlow()
+
+    fun refreshChapterImagesSource() {
+        _chapterImagesSource.value = ReadBook.readerChapterInputWindow.current?.takeIf {
+            !isReaderSessionStale() && it.book.bookUrl == ReadBook.book?.bookUrl &&
+                it.chapter.index == ReadBook.durChapterIndex
+        }?.source
+    }
+
+    suspend fun loadChapterImage(image: io.legado.app.feature.reader.chapterimages.ReaderChapterImage): android.graphics.Bitmap? {
+        val book = ReadBook.book ?: return null
+        val bookSource = ReadBook.bookSource
+        val window = activity.window.decorView
+        val width = window.width.coerceAtLeast(1)
+        val height = window.height.coerceAtLeast(1)
+        // The list item owns this load. Page-window pruning must not cancel chapter-wide images.
+        return withContext(IO) {
+            try {
+                ImageProvider.cacheImage(book, image.source, bookSource)
+                ImageProvider.getImage(book, image.source, width, height)
+                    .takeUnless(android.graphics.Bitmap::isRecycled)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
+    fun openChapterImage(image: io.legado.app.feature.reader.chapterimages.ReaderChapterImage) {
+        if (image.action?.startsWith("legado-scene-video:") == true) {
+            handleComposeImageClick(ReaderElement.Image(
+                bounds = io.legado.app.feature.reader.core.model.ReaderRect(0f, 0f, 1f, 1f),
+                source = image.source, action = image.action,
+            ))
+        } else viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Photo(image.source)))
+    }
+
+    fun onChapterImageLongPress(image: io.legado.app.feature.reader.chapterimages.ReaderChapterImage, x: Float, y: Float) {
+        if (image.source.startsWith("legado-scene-poster:")) onSceneImageLongPress(x, y, image.source)
+        else onImageLongPress(x, y, image.source)
+    }
+
     private val _readerPageWindow = MutableStateFlow(ReaderPageWindow())
     val readerPageWindow = _readerPageWindow.asStateFlow()
     private val readerEntranceSettled = MutableStateFlow(false)
@@ -723,6 +769,11 @@ class ReadBookController(
 
     fun onComposeReaderElementLongPress(element: ReaderElement, x: Float, y: Float): Boolean {
         if (element !is ReaderElement.Image) return false
+        if (!element.semantic && element.action?.startsWith("legado-ai-comment:") == true) return false
+        if (element.source.startsWith("legado-scene-poster:")) {
+            onSceneImageLongPress(x, y, element.source)
+            return true
+        }
         onImageLongPress(x, y, element.source)
         return true
     }
@@ -776,6 +827,35 @@ class ReadBookController(
     }
 
     private fun handleComposeImageClick(image: ReaderElement.Image): Boolean {
+        val commentAnchor = image.action?.takeIf { !image.semantic && it.startsWith("legado-ai-comment:") }
+        if (commentAnchor != null) {
+            val anchor = commentAnchor.removePrefix("legado-ai-comment:")
+            val chapter = anchor.substringBefore(':').toIntOrNull() ?: return false
+            val offset = anchor.substringAfter(':', "").toIntOrNull() ?: return false
+            viewModel.onIntent(ReadBookIntent.OpenAiComment(chapterIndex = chapter, characterOffset = offset, discussionOnly = true))
+            return true
+        }
+        val sceneVideoAction = image.action?.takeIf { it.startsWith("legado-scene-video:") }
+        if (sceneVideoAction != null) {
+            val uri = org.koin.core.context.GlobalContext.get().get<io.legado.app.model.SceneMediaCoordinator>()
+                .videoUri(sceneVideoAction) ?: return true
+            try {
+                val shareUri = if (uri.scheme == "file") {
+                    androidx.core.content.FileProvider.getUriForFile(activity,
+                        "${activity.packageName}.fileProvider", java.io.File(requireNotNull(uri.path)))
+                } else uri
+                activity.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(shareUri, "video/mp4")
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    clipData = android.content.ClipData.newRawUri("Scene video", shareUri)
+                })
+            } catch (_: Exception) {
+                activity.toastOnUi(activity.getString(R.string.scene_media_open_video_error))
+            }
+            return true
+        }
+        // Generated scene stills are reading decorations; leave taps to the page-turn zones.
+        if (image.source.startsWith("legado-scene-poster:")) return false
         val now = System.currentTimeMillis()
         val debounce = now - composeImageClickAt < 300L
         composeImageClickAt = now
@@ -1224,6 +1304,7 @@ class ReadBookController(
     }
 
     private fun commitManualReaderPage(index: Int) {
+        viewModel.onIntent(ReadBookIntent.DismissChapterImages)
         val page = directReaderPages.getOrNull(index) ?: return
         // 提交页边界偏移而非首段 chapterPosition：段落跨页时首段起点落在上一页，
         // 会把持久化进度、朗读定位与 locate 全部拖回上一页末段。pageStart 与
@@ -1256,6 +1337,7 @@ class ReadBookController(
 
     override fun readerChapterInputChanged() {
         ReaderPerfTrace.marker("input.changed")
+        activity.lifecycleScope.launch { refreshChapterImagesSource() }
         // 全文搜索定位必须在章节输入发布的这一刻消费：openChapter 的 success 回调会清掉
         // pendingSearchNavigation，而下面的页面测量是 80ms 合并的，等到那时再读就只剩 null，
         // 表现为"跳到目标章首、不高亮搜索词"。
@@ -2005,7 +2087,11 @@ class ReadBookController(
     }
 
     @SuppressLint("WrongConstant")
-    override fun upSystemUiVisibility(isInMultiWindow: Boolean, toolBarHide: Boolean) {
+    override fun upSystemUiVisibility(
+        isInMultiWindow: Boolean,
+        toolBarHide: Boolean,
+        statusBarHide: Boolean,
+    ) {
         val window = activity.window
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.run {
@@ -2014,7 +2100,7 @@ class ReadBookController(
                 } else {
                     show(WindowInsets.Type.navigationBars())
                 }
-                if (toolBarHide && ReadBookConfig.hideStatusBar) {
+                if (statusBarHide && ReadBookConfig.hideStatusBar) {
                     hide(WindowInsets.Type.statusBars())
                 } else {
                     show(WindowInsets.Type.statusBars())
@@ -2035,7 +2121,7 @@ class ReadBookController(
                 flag = flag or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
             }
         }
-        if (ReadBookConfig.hideStatusBar && toolBarHide) {
+        if (ReadBookConfig.hideStatusBar && statusBarHide) {
             flag = flag or View.SYSTEM_UI_FLAG_FULLSCREEN
         }
         window.decorView.systemUiVisibility = flag
@@ -2053,10 +2139,33 @@ class ReadBookController(
 
     override fun upSystemUiVisibility() {
         val state = viewModel.uiState.value
-        upSystemUiVisibility(isInMultiWindowModeCompat, !state.menuVisible)
+        upSystemUiVisibility(isInMultiWindowModeCompat, !state.menuVisible, state.statusBarContentHidden)
     }
 
     val pageAnim: Int get() = ReadBook.pageAnim()
+
+    private fun onSceneImageLongPress(x: Float, y: Float, src: String) {
+        val anchor = activity.window.decorView
+        anchor.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        popupAction.setItems(
+            listOf(
+                SelectItem("保存到相册", "save"),
+                SelectItem("删除图片", "delete"),
+                SelectItem("重新生成", "regenerate"),
+                SelectItem(activity.getString(R.string.show), "show"),
+            )
+        )
+        popupAction.onActionClick = { action ->
+            when (action) {
+                "save" -> viewModel.saveSceneImage(src)
+                "delete" -> viewModel.deleteSceneImage(src)
+                "regenerate" -> viewModel.onIntent(ReadBookIntent.OpenSceneRegeneration(src))
+                "show" -> viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Photo(src)))
+            }
+            popupAction.dismiss()
+        }
+        popupAction.showAtLocation(anchor, Gravity.BOTTOM or Gravity.LEFT, x.toInt(), anchor.height - y.toInt())
+    }
 
     fun onImageLongPress(x: Float, y: Float, src: String) {
         val anchor = activity.window.decorView
@@ -2074,7 +2183,10 @@ class ReadBookController(
                 "show" -> viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Photo(src)))
                 "refresh" -> viewModel.refreshImage(src)
                 "save" -> viewModel.saveImage(src)
-                "menu" -> toggleMenu()
+                "menu" -> {
+                    viewModel.onIntent(ReadBookIntent.DismissChapterImages)
+                    toggleMenu()
+                }
             }
             popupAction.dismiss()
         }
@@ -2139,6 +2251,7 @@ class ReadBookController(
                     } else {
                         0
                     },
+                    browserHideStatusBar = ParagraphBubbleSource.isParagraphComment(src) && ReadBookConfig.hideStatusBar,
                 )
                 val book = ReadBook.book ?: return@launch
                 val chapter =
@@ -2230,6 +2343,30 @@ class ReadBookController(
                 return true
             }
 
+            R.id.menu_ai_comment -> {
+                composeSelectionBookmark(bodyOnly = true)?.let { selection ->
+                    viewModel.onIntent(ReadBookIntent.OpenAiComment(
+                        text = selection.bookText,
+                        chapterIndex = selection.chapterIndex,
+                        characterOffset = selection.chapterPos,
+                    ))
+                } ?: activity.toastOnUi(R.string.ai_text_clean_selection_error)
+                return true
+            }
+
+            R.id.menu_ai_paragraph_image -> {
+                val book = ReadBook.book
+                composeSelectionBookmark(bodyOnly = true)?.takeIf { book != null }?.let { selection ->
+                    viewModel.onIntent(ReadBookIntent.GenerateParagraphImage(
+                        bookUrl = checkNotNull(book).bookUrl,
+                        chapterIndex = selection.chapterIndex,
+                        characterOffset = selection.chapterPos,
+                    ))
+                    cancelSelect()
+                } ?: activity.toastOnUi(R.string.ai_text_clean_selection_error)
+                return true
+            }
+
             R.id.menu_ai_rewrite -> {
                 composeSelectionBookmark(bodyOnly = true)?.let { selection ->
                     viewModel.onIntent(
@@ -2316,6 +2453,8 @@ class ReadBookController(
             items.add(ActionMenuItem(R.id.menu_edit, activity.getString(R.string.edit)))
             items.add(ActionMenuItem(R.id.menu_ai_clean, activity.getString(R.string.ai_text_clean)))
             items.add(ActionMenuItem(R.id.menu_ai_rewrite, activity.getString(R.string.ai_text_rewrite)))
+            items.add(ActionMenuItem(R.id.menu_ai_comment, activity.getString(R.string.ai_comment_title)))
+            items.add(ActionMenuItem(R.id.menu_ai_paragraph_image, activity.getString(R.string.feature_reader_paragraph_image)))
             items.add(
                 ActionMenuItem(
                     R.id.menu_extend_selection,
@@ -2390,7 +2529,7 @@ class ReadBookController(
 
     private fun List<ActionMenuItem>.forSelection(includesTitle: Boolean): List<ActionMenuItem> =
         if (includesTitle) {
-            filterNot { it.id in setOf(R.id.menu_mark, R.id.menu_ai_clean, R.id.menu_ai_rewrite) }
+            filterNot { it.id in setOf(R.id.menu_mark, R.id.menu_ai_clean, R.id.menu_ai_rewrite, R.id.menu_ai_comment, R.id.menu_ai_paragraph_image) }
         } else {
             this
         }
@@ -2786,6 +2925,8 @@ class ReadBookController(
             ReadBookEffect.OpenTtsCache,
             is ReadBookEffect.OpenBookVoiceCasting,
             is ReadBookEffect.OpenAiChat,
+            is ReadBookEffect.OpenSceneMedia,
+            is ReadBookEffect.OpenAiComment,
             is ReadBookEffect.OpenReadAloudSubPage,
             is ReadBookEffect.OpenHighlightRuleImportPicker,
             is ReadBookEffect.OpenHighlightRuleExportPicker,
@@ -2930,14 +3071,14 @@ class ReadBookController(
 
             KeyEvent.KEYCODE_MEDIA_NEXT -> {
                 if (ReadBook.book != null) {
-                    ReadBook.moveToNextChapter(true)
+                    viewModel.onIntent(ReadBookIntent.NextChapter)
                 }
                 return true
             }
 
             KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
                 if (ReadBook.book != null) {
-                    ReadBook.moveToPrevChapter(upContent = true, toLast = false)
+                    viewModel.onIntent(ReadBookIntent.PrevChapter)
                 }
                 return true
             }
@@ -3018,6 +3159,7 @@ class ReadBookController(
         }
         val navigation = ReaderPageNavigator.move(directReaderPages, currentIndex, delta)
         if (delta == 0) return null
+        viewModel.onIntent(ReadBookIntent.DismissChapterImages)
         val fromChapterIndex = directReaderPages[currentIndex].id.chapterIndex
         if (selectionTarget != null) {
             val target = navigation.window.current
@@ -3532,6 +3674,7 @@ data class ActionMenuItem(
                 R.id.menu_edit -> "menu_edit"
                 R.id.menu_ai_clean -> "menu_ai_clean"
                 R.id.menu_ai_rewrite -> "menu_ai_rewrite"
+                R.id.menu_ai_paragraph_image -> "menu_ai_paragraph_image"
                 R.id.menu_extend_selection -> "menu_extend_selection"
                 R.id.menu_search_content -> "menu_search_content"
                 R.id.menu_insert_bgm_before -> "menu_insert_bgm_before"

@@ -74,6 +74,9 @@ interface AiChatDao {
     )
     suspend fun updateConversationReasoningLevel(conversationId: String, reasoningLevel: String, updatedAt: Long)
 
+    @Query("UPDATE ai_chat_conversations SET modelProfileId = :modelProfileId, updatedAt = :updatedAt WHERE id = :conversationId")
+    suspend fun updateConversationModel(conversationId: String, modelProfileId: String, updatedAt: Long)
+
     @Query("UPDATE ai_chat_conversations SET updatedAt = :updatedAt WHERE id = :conversationId")
     suspend fun touchConversation(conversationId: String, updatedAt: Long)
 

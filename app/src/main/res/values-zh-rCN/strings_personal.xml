@@ -1,0 +1,4 @@
+<resources>
+    <string name="feature_personal_app_name">阅读 S</string>
+    <string name="personal_update_manual">自用签名版不会检查上游更新；请使用相同签名构建并安装更新。</string>
+</resources>

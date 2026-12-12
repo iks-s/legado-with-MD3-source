@@ -12,6 +12,7 @@ import io.legado.app.model.analyzeRule.AnalyzeUrl.Companion.paramPattern
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookSource
 import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
+import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.help.book.BookHelp
@@ -145,6 +146,7 @@ object ImageProvider {
         bookSource: BookSource?
     ): File {
         return withContext(IO) {
+            SceneMediaRepository.posterFile(appCtx, src)?.let { return@withContext it }
             val vFile = BookHelp.getImage(book, src)
             val theme = ChapterCacheTheme.forImage(bookSource, src)
             if (theme != null) {
@@ -185,6 +187,10 @@ object ImageProvider {
 
     /** 显式刷新必须绕过 URL 查找复用；每份已更新原图的位图都需要重新解码。 */
     suspend fun refreshImage(book: Book, src: String, bookSource: BookSource?): Boolean = withContext(IO) {
+        SceneMediaRepository.posterFile(appCtx, src)?.let { file ->
+            bitmapLruCache.remove(file.absolutePath)
+            return@withContext file.isFile
+        }
         // 段评气泡是现算的位图，没有磁盘副本可刷新；丢掉 LRU 即视为刷新完成
         if (ParagraphBubbleRenderer.isBubbleSrc(src)) {
             bitmapLruCache.snapshot().keys
@@ -292,7 +298,7 @@ object ImageProvider {
             put(bubbleKey, bubbleBitmap)
             return bubbleBitmap
         }
-        val vFile = BookHelp.getImage(book, src)
+        val vFile = SceneMediaRepository.posterFile(appCtx, src) ?: BookHelp.getImage(book, src)
         if (!vFile.exists()) return errorBitmap
         //epub文件提供图片链接是相对链接，同时阅读多个epub文件，缓存命中错误
         //bitmapLruCache的key同一改成缓存文件的路径

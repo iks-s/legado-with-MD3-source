@@ -90,6 +90,11 @@ data class ReadAloudSettings(
      * `reasoning_content` and the analysis fails, so thinking must be opted into explicitly.
      */
     val speechAnalysisReasoningLevel: String = AiReasoningLevel.OFF.storageValue,
+    /** Director preprocessing is opt-in; consent applies only to the selected HTTP source IDs. */
+    val speechPerformanceEnabled: Boolean = false,
+    /** Empty uses the complete built-in director prompt. */
+    val speechPerformancePrompt: String = "",
+    val speechPerformanceHttpEngineIds: Set<String> = emptySet(),
     val useMultiSpeaker: Boolean = true,
     /**
      * 多角色分配：与 [useMultiSpeaker] 独立。开启后阅读器在对话开引号后渲染角色胶囊，

@@ -40,6 +40,7 @@ fun AiConfigRouteScreen(
     onNavigateToTranslation: () -> Unit,
     onNavigateToAiSummary: () -> Unit,
     onNavigateToAiPrompt: () -> Unit,
+    onNavigateToSceneMedia: () -> Unit,
     viewModel: AiConfigViewModel = koinViewModel()
 ) {
     AiConfigScreen(
@@ -51,7 +52,8 @@ fun AiConfigRouteScreen(
         onNavigateToModelEdit = onNavigateToModelEdit,
         onNavigateToTranslation = onNavigateToTranslation,
         onNavigateToAiSummary = onNavigateToAiSummary,
-        onNavigateToAiPrompt = onNavigateToAiPrompt
+        onNavigateToAiPrompt = onNavigateToAiPrompt,
+        onNavigateToSceneMedia = onNavigateToSceneMedia,
     )
 }
 
@@ -66,7 +68,8 @@ fun AiConfigScreen(
     onNavigateToModelEdit: (providerId: String?, modelProfileId: String?) -> Unit,
     onNavigateToTranslation: () -> Unit,
     onNavigateToAiSummary: () -> Unit,
-    onNavigateToAiPrompt: () -> Unit
+    onNavigateToAiPrompt: () -> Unit,
+    onNavigateToSceneMedia: () -> Unit,
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -157,6 +160,16 @@ fun AiConfigScreen(
                             onClick = onNavigateToAiPrompt
                         )
                     }
+                }
+            }
+
+            item {
+                SearchableSetting("ai.scene_media_management") {
+                    ClickableSettingItem(
+                        title = stringResource(R.string.scene_media_title),
+                        description = stringResource(R.string.scene_media_management_desc),
+                        onClick = onNavigateToSceneMedia,
+                    )
                 }
             }
 

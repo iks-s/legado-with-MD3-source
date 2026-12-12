@@ -160,7 +160,11 @@ object MainNavigator {
             }
 
             is MainRouteAiChat -> {
-                if (
+                if (currentRoute is MainRouteSceneMedia && route.scenePromptContext != null) {
+                    // Prompt adjustment is a child of the scene manager. Replace it so one back
+                    // returns to the book page that opened scene media, instead of settings.
+                    backStack[backStack.lastIndex] = route
+                } else if (
                     currentRoute == MainRouteSettingsAi ||
                     currentRoute == MainRouteHome ||
                     currentRoute is MainRouteReadBook ||
@@ -405,7 +409,9 @@ object MainNavigator {
             MainRouteCastCapsuleStyle,
             MainRouteRegexCastRule,
             MainRouteMultiRoleRecognition,
-            MainRouteSettingsBubble -> backStack.add(route)
+            MainRouteSettingsBubble,
+            is MainRouteSceneMedia,
+            is MainRouteAiComment -> backStack.add(route)
 
             MainRouteThirdPartyLicenses -> backStack.add(route)
 

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_performance_status_title">最近的朗读语气任务</string>
+    <string name="feature_performance_status_cue">最近的朗读语气任务 · 第 %1$d 段</string>
+    <string name="feature_performance_status_idle">等待朗读语气任务</string>
+    <string name="feature_performance_status_queued">正在排队，等待语气导演</string>
+    <string name="feature_performance_status_throttled">等待请求间隔</string>
+    <string name="feature_performance_status_requesting">正在请求 AI 语气指导</string>
+    <string name="feature_performance_status_validating">正在校验原文与表演标签</string>
+    <string name="feature_performance_status_ready">处理成功 · 表演标签已通过校验</string>
+    <string name="feature_performance_status_unchanged">处理成功 · AI 判断保持原文</string>
+    <string name="feature_performance_status_fallback">处理失败 · 已回退原文继续朗读</string>
+    <string name="feature_performance_status_skipped">已跳过 · 使用原文朗读</string>
+    <string name="feature_performance_status_cancelled">任务已取消</string>
+    <string name="feature_performance_status_cached">%1$s（缓存结果）</string>
+    <string name="feature_performance_status_boundary">这里显示最近一次当前段落的 AI 语气任务，不代表音频已合成或播放成功；预取和离线下载不会覆盖此状态。</string>
+    <string name="feature_performance_reason_disabled">朗读语气功能未启用。</string>
+    <string name="feature_performance_reason_voice">当前音色路由不支持这类 HTTP 表演标签。</string>
+    <string name="feature_performance_reason_permission">尚未允许此 HTTP 源接收表演标签。</string>
+    <string name="feature_performance_reason_text">空白、过长或含括号标签的原文会直接透传。</string>
+    <string name="feature_performance_reason_model">尚未配置语音分析模型或默认聊天模型。</string>
+    <string name="feature_performance_reason_request">AI 请求失败；回退结果也会缓存，避免重复请求。</string>
+    <string name="feature_performance_reason_timeout">AI 请求超过 20 秒，已超时。</string>
+    <string name="feature_performance_reason_invalid">AI 返回内容改动了原文或包含无效标签。</string>
+    <string name="readaloud_performance_sources_refresh_failed">无法刷新 HTTP 朗读源。</string>
+    <string name="feature_performance_retry">当前段落重试一次</string>
+    <string name="feature_performance_retry_failed">无法重试朗读语气任务。</string>
+</resources>

@@ -4,7 +4,6 @@ import io.legado.app.feature.settings.search.SearchableSetting
 import io.legado.app.feature.settings.search.SearchableSettingsList
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Restore
@@ -149,17 +148,65 @@ fun AiPromptConfigScreen(
                 dismissText = stringResource(R.string.cancel),
                 onDismiss = { onIntent(AiPromptConfigIntent.CloseDialog) },
                 content = {
-                    AppTextField(
-                        value = dialog.currentPrompt,
-                        onValueChange = { onIntent(AiPromptConfigIntent.UpdateDialogPrompt(it)) },
-                        singleLine = false,
-                        maxLines = 15,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 200.dp, max = 400.dp)
-                            .imePadding()
-                    )
+                    androidx.compose.foundation.layout.Column(
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (dialog.translating) stringResource(R.string.ai_prompt_translation_loading)
+                                else dialog.chineseTranslation.ifBlank { stringResource(R.string.ai_prompt_translation_missing) },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ClickableSettingItem(
+                            title = stringResource(R.string.ai_prompt_translate_display),
+                            onClick = { onIntent(AiPromptConfigIntent.TranslatePromptForDisplay(dialog.taskType)) },
+                        )
+                        AppTextField(
+                            value = dialog.aiInstruction,
+                            enabled = !dialog.refining,
+                            onValueChange = { onIntent(AiPromptConfigIntent.UpdateAiInstruction(it)) },
+                            label = stringResource(R.string.ai_prompt_ai_instruction),
+                            placeholderText = stringResource(R.string.ai_prompt_ai_instruction_hint),
+                            singleLine = false,
+                            maxLines = 3,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        ClickableSettingItem(
+                            title = stringResource(if (dialog.refining) R.string.ai_prompt_ai_working else R.string.ai_prompt_ai_refine),
+                            description = stringResource(R.string.ai_prompt_ai_refine_desc),
+                            onClick = { onIntent(AiPromptConfigIntent.RefinePromptWithAi(dialog.taskType)) },
+                        )
+                    }
                 }
+            )
+        }
+
+        is AiPromptConfigDialog.BatchRefine -> {
+            AppAlertDialog(
+                data = dialog,
+                onDismissRequest = { if (!dialog.running) onIntent(AiPromptConfigIntent.CloseDialog) },
+                title = stringResource(R.string.ai_prompt_batch_refine),
+                confirmText = stringResource(if (dialog.running) R.string.ai_prompt_ai_working else R.string.confirm),
+                confirmEnabled = !dialog.running && dialog.instruction.isNotBlank(),
+                onConfirm = { onIntent(AiPromptConfigIntent.RunBatchRefine) },
+                dismissText = stringResource(R.string.cancel),
+                onDismiss = { if (!dialog.running) onIntent(AiPromptConfigIntent.CloseDialog) },
+                content = {
+                    androidx.compose.foundation.layout.Column(
+                        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(stringResource(R.string.ai_prompt_batch_context_desc))
+                        AppTextField(
+                            value = dialog.instruction,
+                            enabled = !dialog.running,
+                            onValueChange = { onIntent(AiPromptConfigIntent.UpdateBatchInstruction(it)) },
+                            label = stringResource(R.string.ai_prompt_batch_instruction),
+                            placeholderText = stringResource(R.string.ai_prompt_batch_instruction_hint),
+                            singleLine = false,
+                            maxLines = 5,
+                            modifier = Modifier.fillMaxWidth().imePadding(),
+                        )
+                    }
+                },
             )
         }
 

@@ -1,0 +1,7 @@
+<resources>
+    <string name="cast_bgm_directory_import">导入文件夹</string>
+    <string name="cast_bgm_directory_importing">正在导入音乐文件夹…</string>
+    <string name="cast_bgm_directory_permission_failed">无法保留此文件夹的读取权限，请重新授权或选择其他文件夹。</string>
+    <string name="cast_bgm_directory_import_failed">无法读取文件夹或导入其中的音频，请检查文件夹是否可访问、存储空间是否充足。</string>
+    <string name="cast_bgm_directory_picker_unavailable">无法打开系统文件夹选择器。</string>
+</resources>

@@ -62,6 +62,19 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
         get() = if (ReadConfig.ttsFollowSys) 1f else (speechRateSetting + 5) / 10f
 
     private val readAloudSettingsGateway: ReadAloudSettingsGateway by inject()
+    private val performanceStatus: io.legado.app.domain.gateway.SpeechPerformanceStatusGateway by inject()
+    private var performanceStatusSession = 0L
+
+    private fun reportUnsupportedPerformance() {
+        performanceStatus.publish(performanceStatusSession,
+            io.legado.app.domain.model.readaloud.SpeechPerformanceProgress(
+                stage = io.legado.app.domain.model.readaloud.SpeechPerformanceStage.Skipped,
+                reason = if (readAloudSettingsGateway.currentSettings.speechPerformanceEnabled) {
+                    io.legado.app.domain.model.readaloud.SpeechPerformanceReason.UnsupportedVoice
+                } else io.legado.app.domain.model.readaloud.SpeechPerformanceReason.Disabled,
+                cueIndex = nowSpeak,
+            ))
+    }
     @Volatile
     private var speechRateSetting: Int = 5
 
@@ -125,16 +138,20 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
 
     override fun onCreate() {
         super.onCreate()
+        performanceStatusSession = performanceStatus.beginSession()
+        reportUnsupportedPerformance()
         speechRateSetting = readAloudSettingsGateway.currentSettings.ttsSpeechRate
         lifecycleScope.launch {
             readAloudSettingsGateway.settings.collect {
                 speechRateSetting = it.ttsSpeechRate
+                reportUnsupportedPerformance()
             }
         }
         initTts()
     }
 
     override fun onDestroy() {
+        performanceStatus.endSession(performanceStatusSession)
         super.onDestroy()
         clearTTS()
     }
@@ -222,6 +239,9 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
     @Synchronized
     override fun play() {
         if (!canStartPreparedPlayback) return
+        performanceStatus.endSession(performanceStatusSession)
+        performanceStatusSession = performanceStatus.beginSession()
+        reportUnsupportedPerformance()
         // 上一句自然播完、这里接下一句 —— 只有这一种情况可以让引擎自己接力
         val continuesCurrentSpeech = advancedFromUtteranceDone
         advancedFromUtteranceDone = false
@@ -230,18 +250,14 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             val route = systemVoiceForCurrentCue()
             val requiredEngine = route.engineId
             if (requiredEngine != activeEngine || textToSpeech == null) {
-                clearTTS()
-                playAfterTtsInit = true
-                initTts(requiredEngine)
+                restartTtsAfterCurrentSpeech(requiredEngine, continuesCurrentSpeech)
                 return
             }
             // 之前下发过角色语速、这一句起要跟随系统：引擎默认速率拿不回来，
             // 只能重建引擎恢复，宁可在这个边界留一次可闻空档
             if (needsEngineRateReset(nowSpeak, route)) {
                 AppLog.put("跟随系统语速，重建 TTS 引擎以清除残留的角色语速覆盖")
-                clearTTS()
-                playAfterTtsInit = true
-                initTts()
+                restartTtsAfterCurrentSpeech(requiredEngine, continuesCurrentSpeech)
                 return
             }
             // 换音色与改语速挪到 speakJob 里：那里先等引擎把上一句缓冲的音频放完，
@@ -501,6 +517,33 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             needParagraphInterval = ReadConfig.ttsParagraphInterval > 0
             advancedFromUtteranceDone = true
             play()
+        }
+    }
+
+    /** 自然续句需要先收尾再重建；手动跳转仍立即停止旧引擎。 */
+    private fun restartTtsAfterCurrentSpeech(engine: String, continuesCurrentSpeech: Boolean) {
+        val previousTts = textToSpeech
+        if (!continuesCurrentSpeech || previousTts == null) {
+            clearTTS()
+            playAfterTtsInit = true
+            initTts(engine)
+            return
+        }
+        val session = ++speakSession
+        speakJob?.cancel()
+        speakJob = execute {
+            awaitEngineIdle(previousTts, continuesCurrentSpeech = true)
+            ensureActive()
+            synchronized(this@TTSReadAloudService) {
+                // 等待期间可能已经暂停、跳段或切换了引擎，不能复活旧的播放请求。
+                if (session == speakSession && previousTts === textToSpeech) {
+                    clearTTS()
+                    playAfterTtsInit = true
+                    initTts(engine)
+                }
+            }
+        }.onError {
+            AppLog.putDebug("TTS引擎切换异常: ${it.localizedMessage}")
         }
     }
 
@@ -773,6 +816,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
 
     @Synchronized
     override fun playStop() {
+        performanceStatus.endSession(performanceStatusSession)
         speakSession++
         speakJob?.cancel()
         needParagraphInterval = false
@@ -845,6 +889,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             val cue = liveCueOf(s) ?: return@postTtsCallback
             // 预取会把后面几句一起排进引擎，它们的回调可能先到：只有轮到这一句才动进度
             if (cue != nowSpeak) return@postTtsCallback
+            reportUnsupportedPerformance()
             LogUtils.d(TAG, "onStart nowSpeak:$nowSpeak pageIndex:$pageIndex utteranceId:$s")
             utteranceStartPos = paragraphStartPos
             utteranceStartReadAloudNumber = readAloudNumber

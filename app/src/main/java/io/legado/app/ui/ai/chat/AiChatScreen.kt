@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,8 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -74,6 +77,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import android.content.ClipData
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
@@ -145,8 +153,11 @@ fun AiChatScreen(
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var initiallyPositionedConversationId by remember { mutableStateOf<String?>(null) }
     var errorDialogMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    var modelMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var showFullToolDescription by rememberSaveable { mutableStateOf(false) }
     val snackbarActionLabel = stringResource(R.string.details)
     val errorDialogTitle = stringResource(R.string.error_details)
+    val selectModelLabel = stringResource(R.string.ai_select_model)
     val currentConversation = state.conversations.firstOrNull {
         it.id == state.currentConversationId
     } ?: state.conversations.firstOrNull { it.isSelected }
@@ -538,7 +549,19 @@ fun AiChatScreen(
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Surface(
-                                modifier = Modifier.height(40.dp),
+                                modifier = Modifier
+                                     .height(40.dp)
+                                     .clip(RoundedCornerShape(50))
+                                     .clickable { modelMenuExpanded = true }
+                                     .semantics {
+                                         role = Role.Button
+                                          contentDescription = "$selectModelLabel: $modelName"
+                                          stateDescription = if (modelMenuExpanded) {
+                                              stringResource(R.string.ai_model_menu_open)
+                                          } else {
+                                              stringResource(R.string.ai_model_menu_closed)
+                                          }
+                                     },
                                 shape = RoundedCornerShape(50),
                                 color = LegadoTheme.colorScheme.surfaceContainerLow
                             ) {
@@ -565,7 +588,39 @@ fun AiChatScreen(
                                 }
                             }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DropdownMenu(
+                             expanded = modelMenuExpanded,
+                             onDismissRequest = { modelMenuExpanded = false }
+                         ) {
+                             if (state.models.isEmpty()) {
+                                 DropdownMenuItem(
+                                     text = {
+                                         AppText(text = stringResource(R.string.ai_model_not_configured))
+                                     },
+                                     onClick = { modelMenuExpanded = false },
+                                     enabled = false
+                                 )
+                             } else {
+                                 state.models.forEach { model ->
+                                     DropdownMenuItem(
+                                         text = {
+                                             AppText(
+                                                 text = if (model.providerName.isBlank()) {
+                                                     model.displayName
+                                                 } else {
+                                                     "${model.providerName} ${model.displayName}"
+                                                 }
+                                             )
+                                         },
+                                         onClick = {
+                                             modelMenuExpanded = false
+                                             onIntent(AiChatIntent.SelectModel(model.id))
+                                         }
+                                     )
+                                 }
+                             }
+                         }
+                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MediumTonalButton(
                                 onClick = { scope.launch { drawerState.open() } },
                                 icon = Icons.Default.Menu,
@@ -623,7 +678,14 @@ private fun PendingToolConfirmationCard(
                 text = confirmation.description,
                 style = LegadoTheme.typography.bodySmall,
                 color = LegadoTheme.colorScheme.onTertiaryContainer,
-                maxLines = 6
+                maxLines = if (showFullToolDescription) Int.MAX_VALUE else 6
+            )
+            SmallPlainButton(
+                onClick = { showFullToolDescription = !showFullToolDescription },
+                text = stringResource(
+                    if (showFullToolDescription) R.string.ai_tool_hide_details
+                    else R.string.ai_tool_show_details
+                )
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -631,11 +693,11 @@ private fun PendingToolConfirmationCard(
             ) {
                 SmallPlainButton(
                     onClick = onReject,
-                    text = stringResource(R.string.cancel)
+                    text = stringResource(R.string.ai_tool_reject)
                 )
                 SmallPlainButton(
                     onClick = onConfirm,
-                    text = stringResource(R.string.confirm)
+                    text = stringResource(R.string.ai_tool_execute)
                 )
             }
         }

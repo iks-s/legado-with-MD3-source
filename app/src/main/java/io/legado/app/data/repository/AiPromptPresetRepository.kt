@@ -14,6 +14,10 @@ class AiPromptPresetRepository(
         return dao.getEnabledByTaskType(taskType)
     }
 
+    override suspend fun getAllEnabled(): List<AiPromptPreset> = withContext(Dispatchers.IO) {
+        dao.getAllEnabled()
+    }
+
     override fun countByTaskTypeSync(taskType: String): Int {
         return dao.countByTaskTypeSync(taskType)
     }

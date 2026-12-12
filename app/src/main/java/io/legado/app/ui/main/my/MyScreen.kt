@@ -20,8 +20,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import io.legado.app.ui.widget.components.coui.appVerticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
@@ -163,10 +162,9 @@ fun MyScreen(
             }
         }
     ) { padding ->
-        Column(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .appVerticalScroll(rememberScrollState())
                 .padding(
                     adaptiveContentPadding(
                         top = padding.calculateTopPadding(),
@@ -174,23 +172,26 @@ fun MyScreen(
                     )
                 )
         ) {
-            SplicedColumnGroup(
-                title = ""
-            ) {
-                WebServiceSettingBlock(
-                    uiState = state,
-                    onToggleWebService = {
-                        onIntent(MyIntent.ToggleWebService)
-                    },
-                    onNavigate = onNavigate
-                )
+            item {
+                SplicedColumnGroup(
+                    title = ""
+                ) {
+                    WebServiceSettingBlock(
+                        uiState = state,
+                        onToggleWebService = {
+                            onIntent(MyIntent.ToggleWebService)
+                        },
+                        onNavigate = onNavigate
+                    )
+                }
             }
 
-            SplicedColumnGroup(
-                title = stringResource(R.string.rule_segment),
-            ) {
-                ClickableSettingItem(
-                    title = stringResource(R.string.book_source_manage),
+            item {
+                SplicedColumnGroup(
+                    title = stringResource(R.string.rule_segment),
+                ) {
+                    ClickableSettingItem(
+                        title = stringResource(R.string.book_source_manage),
                     description = stringResource(R.string.book_source_manage_desc),
                     imageVector = AppIcons.leadingOrNull(Icons.Default.Source),
                     onClick = {
@@ -222,13 +223,15 @@ fun MyScreen(
                     title = stringResource(R.string.highlight_tag_config),
                     imageVector = AppIcons.leadingOrNull(Icons.Default.Sell),
                     onClick = { onNavigate(PrefClickEvent.OpenHighlightTagRule) }
-                )
+                    )
+                }
             }
 
-            SplicedColumnGroup(
-                title = stringResource(R.string.other)
-            ) {
-                ClickableSettingItem(
+            item {
+                SplicedColumnGroup(
+                    title = stringResource(R.string.other)
+                ) {
+                    ClickableSettingItem(
                     title = stringResource(R.string.ai_chat),
                     imageVector = AppIcons.leadingOrNull(Icons.Default.AutoAwesome),
                     onClick = onNavigateToChat
@@ -277,9 +280,10 @@ fun MyScreen(
                     title = stringResource(R.string.exit),
                     imageVector = AppIcons.leadingOrNull(Icons.AutoMirrored.Filled.ExitToApp),
                     onClick = {
-                        onNavigate(PrefClickEvent.ExitApp)
+                            onNavigate(PrefClickEvent.ExitApp)
                     }
                 )
+                }
             }
         }
     }

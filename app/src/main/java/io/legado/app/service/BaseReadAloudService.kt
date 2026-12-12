@@ -2,6 +2,8 @@
 
 package io.legado.app.service
 
+import io.legado.app.service.readaloud.ReadAloudAutoCast
+import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -130,6 +132,7 @@ abstract class BaseReadAloudService : BaseService(),
 
         @Volatile
         private var stopRequested = false
+        private var stopAutomaticCast: (() -> Unit)? = null
 
         /** 让停止意图在服务异步销毁前即可被阅读器观察到，避免重排正文时重新启动朗读。 */
         @JvmStatic
@@ -137,6 +140,7 @@ abstract class BaseReadAloudService : BaseService(),
         fun requestStop(): Boolean {
             if (!isRun || stopRequested) return false
             stopRequested = true
+            stopAutomaticCast?.invoke()
             isRun = false
             pause = true
             return true
@@ -202,6 +206,10 @@ abstract class BaseReadAloudService : BaseService(),
         get(ReadAloudSettingsGateway::class.java)
     }
     protected val bookSession get() = ReadAloud.bookSession
+    private val automaticCast by lazy {
+        ReadAloudAutoCast(lifecycleScope, bookSession,
+            get(AiCastAssignUseCase::class.java), ::refreshCastInPlace)
+    }
 
     private val useWakeLock = ReadConfig.readAloudWakeLock
     private val wakeLock by lazy {
@@ -311,6 +319,7 @@ abstract class BaseReadAloudService : BaseService(),
         super.onCreate()
         isAlive = true
         stopRequested = false
+        stopAutomaticCast = automaticCast::stop
         isRun = true
         pause = false
         get<PlaybackCapsuleGateway>(PlaybackCapsuleGateway::class.java).setSessionAvailable(
@@ -365,6 +374,8 @@ abstract class BaseReadAloudService : BaseService(),
     }
 
     override fun onDestroy() {
+        automaticCast.stop()
+        stopAutomaticCast = null
         get<PlaybackCapsuleGateway>(PlaybackCapsuleGateway::class.java).setSessionAvailable(
             PlaybackCapsuleSource.ReadAloud,
             false
@@ -755,6 +766,7 @@ abstract class BaseReadAloudService : BaseService(),
         }
         isRun = true
         pause = false
+        automaticCast.setPlaying(true)
         needResumeOnAudioFocusGain = false
         needResumeOnCallStateIdle = false
         upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
@@ -769,6 +781,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     @CallSuper
     open fun pauseReadAloud(abandonFocus: Boolean = true) {
+        automaticCast.setPlaying(false)
         if (playAfterPreparation != null) playAfterPreparation = false
         readAloudBgm.pause()
         bookSession.upReadTime()
@@ -815,6 +828,7 @@ abstract class BaseReadAloudService : BaseService(),
 
     private fun resumeReadAloudInternal() {
         pause = false
+        automaticCast.setPlaying(true)
         needResumeOnAudioFocusGain = false
         needResumeOnCallStateIdle = false
         upReadAloudNotification()

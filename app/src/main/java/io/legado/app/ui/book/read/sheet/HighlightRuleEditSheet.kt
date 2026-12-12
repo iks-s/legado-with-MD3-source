@@ -104,6 +104,7 @@ import io.legado.app.ui.widget.components.SectionTitle
 import io.legado.app.ui.widget.components.card.NormalCard
 import io.legado.app.ui.widget.components.dialog.ColorPickerSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
+import io.legado.app.ui.widget.components.settingItem.TinyBgImageModeSettingItem
 import io.legado.app.ui.widget.components.modalBottomSheet.SheetAction
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyColorModeSettingItem
@@ -180,9 +181,13 @@ fun HighlightRuleEditSheet(
         rule
     ) { mutableStateOf(initial.underlineSvgPath.orEmpty()) }
     var bgImage by remember(show, rule) { mutableStateOf(initial.bgImage.orEmpty()) }
+    var bgImageNight by remember(show, rule) { mutableStateOf(initial.bgImageNight.orEmpty()) }
+    var editingNightBgImage by remember(show, rule) { mutableStateOf(false) }
     var bgImageFit by remember(show, rule) { mutableIntStateOf(initial.bgImageFit) }
     var bgImageScale by remember(show, rule) { mutableFloatStateOf(initial.bgImageScale) }
-    var hasBgImage by remember(show, rule) { mutableStateOf(initial.bgImage?.isNotBlank() == true) }
+    var hasBgImage by remember(show, rule) {
+        mutableStateOf(initial.bgImage?.isNotBlank() == true || initial.bgImageNight?.isNotBlank() == true)
+    }
 
     // Border state — 颜色为 null 就当没开；粗细与圆角只在颜色非空时参与绘制与保存。
     var hasBorder by remember(show, rule) { mutableStateOf(initial.borderColor != null) }
@@ -228,7 +233,9 @@ fun HighlightRuleEditSheet(
     }
 
     // Font state
-    var hasFont by remember(show, rule) { mutableStateOf(initial.fontPath?.isNotBlank() == true) }
+    var hasFont by remember(show, rule) {
+        mutableStateOf(initial.fontPath?.isNotBlank() == true)
+    }
     var fontPath by remember(show, rule) { mutableStateOf(initial.fontPath.orEmpty()) }
 
     // Color picker state：一栏一套颜色，四栏 × 深浅两套都在同一个取色器里选，
@@ -281,7 +288,7 @@ fun HighlightRuleEditSheet(
                         target.absolutePath
                     }
                 }.onSuccess { path ->
-                    bgImage = path
+                    if (editingNightBgImage) bgImageNight = path else bgImage = path
                 }.onFailure { throwable ->
                     context.toastOnUi(R.string.error)
                     AppLog.put("选择高亮背景图失败", throwable)
@@ -317,6 +324,7 @@ fun HighlightRuleEditSheet(
         underlineOffset = underlineOffset,
         underlineSvgPath = underlineSvgPath.ifBlank { null },
         bgImage = if (hasBgImage) bgImage.ifBlank { null } else null,
+        bgImageNight = if (hasBgImage) bgImageNight.ifBlank { null } else null,
         bgImageFit = bgImageFit,
         bgImageScale = bgImageScale,
         configName = if (configNames.isEmpty()) null else configNames.toList().toJsonArray(),
@@ -589,15 +597,22 @@ fun HighlightRuleEditSheet(
                     onCheckedChange = { hasBgImage = it },
                 )
                 AnimatedVisibility(visible = hasBgImage) {
-                    TinyClickableSettingItem(
+                    TinyBgImageModeSettingItem(
                         title = stringResource(R.string.highlight_bg_image),
-                        description = bgImage.ifBlank { null }?.let { File(it).name },
-                        onClick = {
+                        dayBgImage = bgImage.ifBlank { null },
+                        nightBgImage = bgImageNight.ifBlank { null },
+                        onClickImage = { isNight ->
+                            editingNightBgImage = isNight
                             imagePicker.launch(arrayOf("image/*"))
+                        },
+                        onClearImage = { isNight ->
+                            if (isNight) bgImageNight = "" else bgImage = ""
                         },
                     )
                 }
-                AnimatedVisibility(visible = hasBgImage && bgImage.isNotBlank()) {
+                AnimatedVisibility(
+                    visible = hasBgImage && (bgImage.isNotBlank() || bgImageNight.isNotBlank())
+                ) {
                     Column {
                         val fitEntries = arrayOf(
                             stringResource(R.string.bg_fit_tile),
@@ -932,7 +947,7 @@ fun HighlightRuleEditSheet(
     // Nine-patch editor
     NinePatchEditorDialog(
         show = showNinePatchEditor,
-        imagePath = bgImage,
+        imagePath = (if (previewNight) bgImageNight.ifBlank { bgImage } else bgImage).orEmpty(),
         initialLeft = npLeft,
         initialRight = npRight,
         initialTop = npTop,
@@ -984,8 +999,12 @@ fun HighlightRuleEditSheet(
         selectedFontPath = fontPath,
         onDismissRequest = { showFontSelect = false },
         onSelectFont = { fontPath = it.uri.toString(); showFontSelect = false },
-        onSelectSystemTypeface = { fontPath = ""; showFontSelect = false },
+        onSelectSystemTypeface = { index ->
+            fontPath = HighlightRule.fontPathForSystemTypeface(index)
+            showFontSelect = false
+        },
         onOpenFolderPicker = { fontFolderLauncher.launch(null) },
+        selectedSystemTypefaceIndex = HighlightRule.systemTypefaceIndex(fontPath),
         systemTypefaces = systemTypefaces,
     )
 }
@@ -1259,7 +1278,7 @@ private suspend fun buildReaderPreviewLayout(
             paragraphSpacingPx = lineMetrics.heightPx * config.paragraphSpacing / 10f,
         ),
     ).firstOrNull() ?: return null
-    val background = rule.bgImage?.takeIf { it.isNotBlank() }
+    val background = rule.backgroundImageFor(isNightTheme)?.takeIf { it.isNotBlank() }
         ?.let(ReaderTextBackgroundLoader::load)
     return ReaderPreviewLayout(page, background)
 }

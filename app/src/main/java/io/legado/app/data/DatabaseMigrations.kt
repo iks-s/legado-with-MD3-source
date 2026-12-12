@@ -22,7 +22,44 @@ object DatabaseMigrations {
             migration_39_40, migration_40_41, migration_41_42, migration_42_43,
             migration_82_83, migration_98_99, migration_99_100,
             migration_102_103, migration_123_124, migration_124_125, migration_127_128,
+            migration_136_138, migration_137_138,
         )
+    }
+
+    // Personal and upstream releases both used 136 with different columns. Inspect the
+    // stored schema instead of assuming either identity; Room validates the merged result.
+    private val migration_136_138 = object : Migration(136, 138) {
+        override fun migrate(db: SupportSQLiteDatabase) = mergePersonalAndUpstreamSchema(db)
+    }
+
+    private val migration_137_138 = object : Migration(137, 138) {
+        override fun migrate(db: SupportSQLiteDatabase) = mergePersonalAndUpstreamSchema(db)
+    }
+
+    private fun mergePersonalAndUpstreamSchema(db: SupportSQLiteDatabase) {
+        fun columns(table: String): Set<String> = db.query("PRAGMA table_info(`$table`)").use { cursor ->
+            val nameIndex = cursor.getColumnIndexOrThrow("name")
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(nameIndex)) }
+        }
+        val bookColumns = columns("books")
+        if ("seriesId" !in bookColumns) {
+            db.execSQL("ALTER TABLE `books` ADD COLUMN `seriesId` TEXT")
+        }
+        if ("seriesOrder" !in bookColumns) {
+            db.execSQL("ALTER TABLE `books` ADD COLUMN `seriesOrder` INTEGER NOT NULL DEFAULT 0")
+        }
+        if ("bgImageNight" !in columns("highlightRules")) {
+            db.execSQL("ALTER TABLE `highlightRules` ADD COLUMN `bgImageNight` TEXT")
+        }
+        val characterColumns = columns("book_character_profiles")
+        listOf("visualGender", "age", "appearance", "clothing", "animePrototype", "sceneItemPrompt")
+            .filterNot(characterColumns::contains)
+            .forEach { column ->
+                db.execSQL(
+                    "ALTER TABLE `book_character_profiles` ADD COLUMN `$column` TEXT NOT NULL DEFAULT ''"
+                )
+            }
+        db.execSQL("CREATE TABLE IF NOT EXISTS `book_series` (`name` TEXT NOT NULL, `cover` TEXT, PRIMARY KEY(`name`))")
     }
 
     /**

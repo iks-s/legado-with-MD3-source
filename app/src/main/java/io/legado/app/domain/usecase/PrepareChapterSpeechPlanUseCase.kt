@@ -6,6 +6,7 @@ import io.legado.app.domain.model.readaloud.ContentSplitPolicy
 import io.legado.app.domain.model.readaloud.SpeechAnalysisMode
 import io.legado.app.domain.model.readaloud.SpeechPlanItem
 import io.legado.app.help.readaloud.segment.RuleBasedSpeechSegmenter
+import kotlinx.coroutines.CancellationException
 
 /**
  * Builds the persisted speech plan used by a read-aloud session.
@@ -37,8 +38,13 @@ class PrepareChapterSpeechPlanUseCase(
         val resolverVersion = if (requestedMode == SpeechAnalysisMode.Rule) {
             ruleVersion
         } else {
-            runCatching { refineSpeechWithAi.resolverVersion(bookUrl, requestedMode, policy) }
-                .getOrDefault(ruleVersion)
+            try {
+                refineSpeechWithAi.resolverVersion(bookUrl, requestedMode, policy)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                ruleVersion
+            }
         }
         val effectiveMode = if (isRuleResolverVersion(resolverVersion, policy)) {
             SpeechAnalysisMode.Rule
@@ -59,7 +65,7 @@ class PrepareChapterSpeechPlanUseCase(
         val resolved = if (effectiveMode == SpeechAnalysisMode.Rule) {
             locallyResolved
         } else {
-            runCatching {
+            try {
                 refineSpeechWithAi(
                     analysisResult = locallyResolved,
                     paragraphs = paragraphs,
@@ -67,7 +73,11 @@ class PrepareChapterSpeechPlanUseCase(
                     reasoningLevel = analysisReasoningLevel,
                     policy = policy,
                 )
-            }.getOrDefault(locallyResolved)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                locallyResolved
+            }
         }
         return buildSpeechPlan(
             bookUrl = bookUrl,

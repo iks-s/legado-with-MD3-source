@@ -13,7 +13,8 @@ data class AiPromptTaskItem(
     val nameResId: Int,
     val descResId: Int,
     val defaultPrompt: String,
-    val currentPrompt: String
+    val currentPrompt: String,
+    val selectedForBatch: Boolean = false,
 )
 
 @Stable
@@ -25,7 +26,19 @@ data class AiPromptConfigUiState(
 
 @Stable
 sealed interface AiPromptConfigDialog {
-    data class EditPrompt(val taskType: String, val currentPrompt: String) : AiPromptConfigDialog
+    data class BatchRefine(
+        val instruction: String = "",
+        val running: Boolean = false,
+    ) : AiPromptConfigDialog
+
+    data class EditPrompt(
+        val taskType: String,
+        val currentPrompt: String,
+        val aiInstruction: String = "",
+        val chineseTranslation: String = "",
+        val translating: Boolean = false,
+        val refining: Boolean = false,
+    ) : AiPromptConfigDialog
     data object RestoreAllConfirm : AiPromptConfigDialog
 }
 
@@ -34,6 +47,13 @@ sealed interface AiPromptConfigIntent {
         AiPromptConfigIntent
 
     data class UpdateDialogPrompt(val prompt: String) : AiPromptConfigIntent
+    data class UpdateAiInstruction(val instruction: String) : AiPromptConfigIntent
+    data class RefinePromptWithAi(val taskType: String) : AiPromptConfigIntent
+    data class TranslatePromptForDisplay(val taskType: String) : AiPromptConfigIntent
+    data class ToggleBatchSelection(val taskType: String) : AiPromptConfigIntent
+    data object OpenBatchRefineDialog : AiPromptConfigIntent
+    data class UpdateBatchInstruction(val instruction: String) : AiPromptConfigIntent
+    data object RunBatchRefine : AiPromptConfigIntent
     data object CloseDialog : AiPromptConfigIntent
     data class SavePrompt(val taskType: String, val prompt: String) : AiPromptConfigIntent
     data class ResetPrompt(val taskType: String) : AiPromptConfigIntent

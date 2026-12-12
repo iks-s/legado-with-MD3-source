@@ -51,6 +51,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import io.legado.app.R
+import io.legado.app.feature.readaloud.casting.LeadCharacterEditorPanel
+import io.legado.app.feature.readaloud.casting.LeadCharacterOptionUi
+import kotlinx.collections.immutable.ImmutableList
+import kotlinx.collections.immutable.persistentListOf
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.ui.book.knowledge.CharacterAvatarCropDialog
 import io.legado.app.ui.book.knowledge.CharacterAvatarSourceSheet
@@ -256,6 +260,8 @@ private fun VoiceCastingList(
                     bookUrl = state.bookUrl,
                     item = item,
                     voices = state.voices,
+                    characterOptions = state.characterOptions,
+                    savingLead = state.savingLead,
                     onIntent = onIntent,
                     onOpenCharacterDetail = onOpenCharacterDetail,
                     editing = editingId == item.subjectId,
@@ -447,6 +453,8 @@ private fun VoiceCastingCard(
     onChanged: () -> Unit = onToggleEdit,
     dragModifier: Modifier = Modifier,
     dragging: Boolean = false,
+    characterOptions: ImmutableList<LeadCharacterOptionUi> = persistentListOf(),
+    savingLead: Boolean = false,
 ) {
     val title = subjectTitle(item.kind, item.name)
     val voiceName = shortenVoiceName(item.voiceName)
@@ -503,6 +511,8 @@ private fun VoiceCastingCard(
                         AppIcon(
                             imageVector = when (item.kind) {
                                 CastingSubjectKind.Narrator -> Icons.AutoMirrored.Filled.MenuBook
+                                CastingSubjectKind.MaleLead,
+                                CastingSubjectKind.FemaleLead -> Icons.Default.RecordVoiceOver
                                 CastingSubjectKind.Character -> Icons.Default.Person
                                 else -> Icons.Default.RecordVoiceOver
                             },
@@ -597,11 +607,22 @@ private fun VoiceCastingCard(
                     onCancel = onToggleEdit,
                 )
             } else {
+                if (item.kind == CastingSubjectKind.MaleLead || item.kind == CastingSubjectKind.FemaleLead) {
+                    LeadCharacterEditorPanel(
+                        characterId = item.leadCharacterId,
+                        name = item.name,
+                        options = characterOptions,
+                        saving = savingLead,
+                        onSave = { id, name ->
+                            onIntent(BookVoiceCastingIntent.SetLeadCharacter(item.subjectType, id, name))
+                        },
+                    )
+                }
                 CastNarratorEditorPanel(
                     item = item,
                     voices = voices,
                     onSave = { voiceId ->
-                        onIntent(BookVoiceCastingIntent.SetNarratorVoice(voiceId))
+                        onIntent(BookVoiceCastingIntent.SetSpecialVoice(item.subjectType, voiceId))
                         onChanged()
                     },
                     onCancel = onToggleEdit,
@@ -628,6 +649,8 @@ private fun shortenVoiceName(name: String): String {
 @Composable
 private fun subjectTitle(kind: CastingSubjectKind, name: String): String = when (kind) {
     CastingSubjectKind.Narrator -> stringResource(R.string.voice_role_narrator)
+    CastingSubjectKind.MaleLead -> stringResource(R.string.voice_role_male_lead)
+    CastingSubjectKind.FemaleLead -> stringResource(R.string.voice_role_female_lead)
     CastingSubjectKind.UnknownMale -> stringResource(R.string.voice_role_unknown_male)
     CastingSubjectKind.UnknownFemale -> stringResource(R.string.voice_role_unknown_female)
     CastingSubjectKind.Unknown -> stringResource(R.string.voice_role_unknown)

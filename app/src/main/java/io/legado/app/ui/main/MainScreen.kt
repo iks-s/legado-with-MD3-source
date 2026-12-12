@@ -381,7 +381,10 @@ fun MainScreen(
         } else null
     } else null
     val miuixPageBackdrop = if (engine == ComposeEngine.Miuix && useLiquidGlass) {
-        rememberMiuixLayerBackdrop(backgroundColor = floatingBarSurfaceColor)
+        rememberMiuixLayerBackdrop {
+            drawRect(floatingBarSurfaceColor)
+            drawContent()
+        }
     } else null
     val floatingBarBackdrop = if (engine == ComposeEngine.Material && useLiquidGlass) {
         rememberLayerBackdrop {
@@ -785,7 +788,9 @@ fun MainScreen(
                                 }
                             ),
                         userScrollEnabled = true,
-                        beyondViewportPageCount = 4
+                        // Pager retains saveable state by destination without composing every tab.
+                        key = { destinations[it].route },
+                        beyondViewportPageCount = 0
                     ) { page ->
                         val destination = destinations.getOrNull(page) ?: return@HorizontalPager
                         val pageLifecycleOwner = rememberMainPageLifecycleOwner(
@@ -1137,7 +1142,7 @@ private fun rememberMainPageLifecycleOwner(isActive: Boolean): LifecycleOwner {
     return owner
 }
 
-private class MainPageLifecycleOwner : LifecycleOwner {
+internal class MainPageLifecycleOwner : LifecycleOwner {
 
     private val registry = LifecycleRegistry(this)
 
@@ -1149,7 +1154,7 @@ private class MainPageLifecycleOwner : LifecycleOwner {
             parentState == Lifecycle.State.INITIALIZED -> Lifecycle.State.INITIALIZED
             parentState == Lifecycle.State.CREATED -> Lifecycle.State.CREATED
             isActive -> parentState
-            else -> Lifecycle.State.STARTED
+            else -> Lifecycle.State.CREATED
         }
     }
 

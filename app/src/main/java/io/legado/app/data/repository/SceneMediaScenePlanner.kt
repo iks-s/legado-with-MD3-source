@@ -1,0 +1,134 @@
+package io.legado.app.data.repository
+
+import io.legado.app.data.repository.ai.SceneMediaIssue
+import io.legado.app.data.repository.ai.SceneMediaLocalException
+import io.legado.app.domain.model.SceneMediaPlan
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+internal const val SCENE_COMPOSITION_RULES = """
+Agnes 3.0 prompt-writing contract: the prompt field must be a self-contained, detailed English image prompt. Write in this exact order: camera and composition; foreground/midground/background; exact character count and confirmed identities; left/right/center positions and depth; body orientation and complete pose including hands, feet and weight; confirmed age, gender and physical traits; facial expression and gaze; weather, time, lighting and atmosphere; then clothing, props and environment. Use short concrete sentences and explicit spatial relations. Never invent an uncertain person, gender, age, feature, pose, prop, weather detail or relationship; omit unknown details. Do not use vague wording, pronouns without an antecedent, or generic phrases such as "dynamic scene" or "some people".
+"""
+
+/** Selection priorities are independent of the user's composition/style instructions. */
+internal const val SCENE_SELECTION_RULES = io.legado.app.domain.model.DEFAULT_SCENE_SELECTION_PROMPT
+
+@Serializable
+private data class SceneCandidates(val scenes: List<SceneCandidate>)
+
+@Serializable
+private data class SceneCandidate(
+    val anchor: String = "",
+    val characters: List<String> = emptyList(),
+    val prompt: String,
+    val narrativeImpact: Int = 0,
+    val visualClarity: Int = 0,
+)
+
+private val sceneCandidateJson = Json { ignoreUnknownKeys = true }
+
+/** Anchor bounds; longer quotes are cut, shorter paraphrases fall back to a shared run. */
+private const val MAX_ANCHOR_CHARS = 100
+private const val MIN_SEED_CHARS = 12
+
+/** Verify against original text before ranking; an invented high-scoring scene is never accepted. */
+internal fun decodeSceneMediaPlans(
+    response: String,
+    chapter: String,
+    limit: Int,
+    allowShortAnchors: Boolean = false,
+): List<SceneMediaPlan> {
+    val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val scenes = sceneCandidateJson.decodeFromString<SceneCandidates>(body).scenes
+    fun normalize(value: String) = value.filter(Char::isLetterOrDigit).map(Char::lowercaseChar).joinToString("")
+    val normalizedChapter = normalize(chapter)
+    val positions = chapter.indices.filter { chapter[it].isLetterOrDigit() }
+    val minAnchor = if (allowShortAnchors) 1 else 4
+    fun exactAt(offset: Int, length: Int): String? {
+        if (length <= 0 || offset !in positions.indices) return null
+        val end = offset + length - 1
+        if (end !in positions.indices) return null
+        val exact = chapter.substring(positions[offset], positions[end] + 1)
+        return exact.takeIf { it.length <= MAX_ANCHOR_CHARS && '\n' !in it }
+    }
+    /** Models often wrap an otherwise valid quote in quotes or trailing ellipses. */
+    fun variants(value: String): List<String> {
+        val trimmed = value.trim()
+        return buildList {
+            add(trimmed)
+            add(trimmed.trim('"', '\'', '“', '”', '「', '」', '『', '』', '`', ' '))
+            add(trimmed.trimEnd('…', '.', '。', '、', '，', ',', ';', '；', ':', '：', ' '))
+            add(trimmed.trim('"', '\'', '“', '”', '「', '」', '『', '』', '`', ' ')
+                .trimEnd('…', '.', '。', '、', '，', ',', ';', '；', ':', '：', ' '))
+        }.filter(String::isNotBlank).distinct()
+    }
+    /**
+     * Last-resort recovery: locate any shared run of original text and return the longest one.
+     * This is what keeps a paraphrased anchor from failing the whole chapter.
+     */
+    fun sharedSpan(value: String): String? {
+        val normalized = normalize(value)
+        if (normalized.length < MIN_SEED_CHARS) return null
+        var best: String? = null
+        for (start in 0..(normalized.length - MIN_SEED_CHARS)) {
+            val seed = normalized.substring(start, start + MIN_SEED_CHARS)
+            val offset = normalizedChapter.indexOf(seed)
+            if (offset < 0) continue
+            var length = MIN_SEED_CHARS
+            while (length < MAX_ANCHOR_CHARS && start + length < normalized.length &&
+                offset + length < normalizedChapter.length &&
+                normalized[start + length] == normalizedChapter[offset + length]) length++
+            val exact = exactAt(offset, length) ?: continue
+            val exactNormalized = normalize(exact)
+            if (normalizedChapter.indexOf(exactNormalized, offset + 1) >= 0) continue
+            if (exact.length > (best?.length ?: 0)) best = exact
+        }
+        return best
+    }
+    fun verifiedAnchor(value: String): String? {
+        for (candidate in variants(value)) {
+            if (candidate.length < minAnchor) continue
+            if (candidate.length <= MAX_ANCHOR_CHARS && '\n' !in candidate) {
+                val start = chapter.indexOf(candidate)
+                // Repeated evidence cannot identify which occurrence the model intended.
+                if (start >= 0 && chapter.indexOf(candidate, start + 1) < 0) return candidate
+            }
+            val normalized = normalize(candidate)
+            if (normalized.length < minAnchor) continue
+            val start = normalizedChapter.indexOf(normalized)
+            if (start >= 0 && normalizedChapter.indexOf(normalized, start + 1) < 0) {
+                exactAt(start, normalized.length)?.let { return it }
+            }
+        }
+        return sharedSpan(value)
+    }
+    fun promptAnchor(prompt: String): String? = sharedSpan(prompt)
+    val valid = scenes.mapNotNull { scene ->
+        val prompt = scene.prompt.trim().take(1800)
+        if (prompt.isBlank()) return@mapNotNull null
+        val anchor = verifiedAnchor(scene.anchor) ?: promptAnchor(prompt) ?: return@mapNotNull null
+        scene.copy(anchor = anchor, prompt = prompt, characters = scene.characters.take(8),
+            narrativeImpact = scene.narrativeImpact.coerceIn(0, 10), visualClarity = scene.visualClarity.coerceIn(0, 10))
+    }.distinctBy { it.anchor }
+    // Preserve legacy unscored output and explicit paragraph selection. Automatic scored output
+    // must not spend an image slot on an undrawable scene just because its region is otherwise empty.
+    val scored = valid.any { it.narrativeImpact > 0 || it.visualClarity > 0 }
+    val drawable = if (scored && !allowShortAnchors) valid.filter { it.visualClarity >= 5 } else valid
+    val ranked = if (scored) drawable.sortedWith(
+        compareByDescending<SceneCandidate> { it.visualClarity >= 5 }
+            .thenByDescending { it.narrativeImpact }.thenByDescending { it.visualClarity },
+    ) else drawable
+    val bucketCount = limit.coerceIn(1, 3)
+    // Use the verified anchor START, never its end or the model's response order.
+    // A missing region stays empty rather than consuming another region's paid image slot.
+    val selected = ranked.distinctBy { scene ->
+        (chapter.indexOf(scene.anchor).toLong() * bucketCount / chapter.length.coerceAtLeast(1)).toInt()
+    }
+    val plans = selected.map { scene ->
+        SceneMediaPlan(scene.anchor, scene.characters, scene.prompt, chapter.indexOf(scene.anchor) + scene.anchor.length)
+    }.sortedBy { chapter.indexOf(it.anchor) }
+    if (plans.isEmpty()) throw SceneMediaLocalException(
+        if (valid.isEmpty() && scenes.any { it.prompt.isNotBlank() }) SceneMediaIssue.SCENE_ANCHOR else SceneMediaIssue.SCENE_EMPTY,
+    )
+    return plans
+}

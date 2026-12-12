@@ -3161,6 +3161,9 @@
     <string name="hyper_os4_components">HyperOS 4 風格元件</string>
     <string name="hyper_os4_components_summary">在 Miuix 主題下使用玻璃頂欄、標籤頁與下拉選單。需要 Android 13 與系統模糊支援。</string>
     <string name="paragraph_comment_height_percent">%1$d%%</string>
+    <string name="reader_chapter_images">章節圖片</string>
+    <string name="reader_chapter_images_empty">本章沒有圖片</string>
+    <string name="reader_chapter_image_number">第 %1$d 張圖片，共 %2$d 張</string>
     <!-- 書架折疊收納（同系列多卷） -->
     <string name="bookshelf_series_count">%1$d 卷</string>
     <string name="bookshelf_series_create">收納為系列</string>

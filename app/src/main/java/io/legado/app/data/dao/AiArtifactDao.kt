@@ -78,4 +78,7 @@ interface AiArtifactDao {
 
     @Query("delete from ai_artifacts where bookUrl = :bookUrl and taskType = :taskType")
     suspend fun deleteBookArtifacts(bookUrl: String, taskType: String)
+
+    @Query("delete from ai_artifacts where bookUrl = :bookUrl")
+    suspend fun deleteAllBookArtifacts(bookUrl: String)
 }

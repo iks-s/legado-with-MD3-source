@@ -1,6 +1,7 @@
 package io.legado.app.ui.book.readaloud.casting
 
 import androidx.compose.runtime.Stable
+import io.legado.app.feature.readaloud.casting.LeadCharacterOptionUi
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -10,6 +11,8 @@ data class BookVoiceCastingUiState(
     val isLoading: Boolean = true,
     val items: ImmutableList<VoiceCastingItemUi> = persistentListOf(),
     val voices: ImmutableList<VoiceOptionUi> = persistentListOf(),
+    val characterOptions: ImmutableList<LeadCharacterOptionUi> = persistentListOf(),
+    val savingLead: Boolean = false,
     /** 排版配置名：角色气泡弹层里「应用排版」那一节的候选，与高亮规则编辑弹层同一份来源。 */
     val configNames: ImmutableList<String> = persistentListOf(),
 )
@@ -20,6 +23,8 @@ data class VoiceCastingItemUi(
     val subjectId: String,
     val kind: CastingSubjectKind,
     val name: String,
+    /** Lead rows point to the existing profile identity, never a separate name preference. */
+    val leadCharacterId: String? = null,
     val description: String = "",
     /**
      * 档案里的角色键原值（`male_lead` 这一类英文常量），配音页按它决定整张卡的档次外观。
@@ -61,6 +66,8 @@ data class VoiceOptionUi(
 
 enum class CastingSubjectKind {
     Narrator,
+    MaleLead,
+    FemaleLead,
     UnknownMale,
     UnknownFemale,
     Unknown,
@@ -70,8 +77,14 @@ enum class CastingSubjectKind {
 sealed interface BookVoiceCastingIntent {
     data object Refresh : BookVoiceCastingIntent
 
-    /** 旁白行展开编辑后保存的音色；空串 = 取消绑定，回到朗读引擎自己的默认发音人。 */
-    data class SetNarratorVoice(val voiceId: String) : BookVoiceCastingIntent
+    /** 特殊主体行展开编辑后保存的音色；空串 = 取消绑定。 */
+    data class SetSpecialVoice(val subjectType: String, val voiceId: String) : BookVoiceCastingIntent
+
+    data class SetLeadCharacter(
+        val subjectType: String,
+        val characterId: String?,
+        val name: String,
+    ) : BookVoiceCastingIntent
 
     /** 人物拖动排序：松手时把当前显示顺序（角色 id）整表写回。 */
     data class SaveCharacterOrder(val characterIds: List<String>) : BookVoiceCastingIntent

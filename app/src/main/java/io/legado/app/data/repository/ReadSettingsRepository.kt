@@ -178,6 +178,9 @@ class ReadSettingsRepository(
     suspend fun setPreDownloadNum(value: Int) =
         settingsRepository.putInt(PreferKey.preDownloadNum, value)
 
+    suspend fun setCacheRetainBeforeChapter(value: Int) =
+        settingsRepository.putInt(PreferKey.cacheRetainBeforeChapter, value.coerceIn(0, 50))
+
     suspend fun setPageKeys(prevKeys: String, nextKeys: String) {
         settingsRepository.putStrings(
             mapOf(
@@ -433,6 +436,7 @@ class ReadSettingsRepository(
                     .takeIf { it in ReadSettings.paragraphCommentHeightOptions } ?: 0,
             preDownloadNum = compatDsValue(Keys.PreDownloadNum, 10),
             preDownloadNumPrev = compatDsValue(Keys.PreDownloadNumPrev, 0),
+            cacheRetainBeforeChapter = compatDsValue(Keys.CacheRetainBeforeChapter, 0).coerceIn(0, 50),
             prevKeys = compatDsValue(Keys.PrevKeys, ""),
             nextKeys = compatDsValue(Keys.NextKeys, ""),
             tocUiUseReplace = compatDsValue(Keys.TocUiUseReplace, false),
@@ -563,6 +567,7 @@ class ReadSettingsRepository(
             intPreferencesKey(PreferKey.paragraphCommentHeightPercent)
         val PreDownloadNum = intPreferencesKey(PreferKey.preDownloadNum)
         val PreDownloadNumPrev = intPreferencesKey(PreferKey.preDownloadNumPrev)
+        val CacheRetainBeforeChapter = intPreferencesKey(PreferKey.cacheRetainBeforeChapter)
         val PrevKeys = stringPreferencesKey(PreferKey.prevKeys)
         val NextKeys = stringPreferencesKey(PreferKey.nextKeys)
         val TocUiUseReplace = booleanPreferencesKey(PreferKey.tocUiUseReplace)
@@ -703,6 +708,7 @@ internal fun ReadSettings.toGatewayPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.paragraphCommentHeightPercent to paragraphCommentHeightPercent,
     PreferKey.preDownloadNum to preDownloadNum,
     PreferKey.preDownloadNumPrev to preDownloadNumPrev,
+    PreferKey.cacheRetainBeforeChapter to cacheRetainBeforeChapter,
     PreferKey.prevKeys to prevKeys,
     PreferKey.nextKeys to nextKeys,
     PreferKey.tocUiUseReplace to tocUiUseReplace,

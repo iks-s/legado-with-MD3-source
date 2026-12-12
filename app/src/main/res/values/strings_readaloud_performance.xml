@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_readaloud_performance_title">AI dialogue performance</string>
+    <string name="feature_readaloud_performance_summary">Off by default. Uses the speech analysis AI model (or the default chat model) before synthesis. Only permitted HTTP sources receive performance tags. Invalid output or AI failure uses the original text. System TTS always reads the original.</string>
+    <string name="feature_readaloud_performance_edit_prompt">View and edit director prompt</string>
+    <string name="feature_readaloud_performance_prompt_summary">Expand to edit or extend the complete built-in prompt. Text preservation and tag validation always apply.</string>
+    <string name="feature_readaloud_performance_prompt">Director prompt</string>
+    <string name="feature_readaloud_performance_restore">Restore built-in default</string>
+    <string name="feature_readaloud_performance_http_permission">Permit tag-capable HTTP sources</string>
+    <string name="feature_readaloud_performance_http_summary">Expand and explicitly permit each source that supports these performance tags, such as a compatible Fish Audio rule.</string>
+    <string name="feature_readaloud_performance_http_consent">I confirm this HTTP source supports performance tags and permit sending tagged text to it.</string>
+    <string name="feature_readaloud_performance_http_empty">No HTTP TTS sources configured. Add a compatible source in Engines and voices.</string>
+    <string name="feature_readaloud_lead_name">Actual character name</string>
+    <string name="feature_readaloud_lead_name_unset">Choose or enter the actual character name</string>
+    <string name="feature_readaloud_lead_name_summary">Choose a character profile or edit its name while keeping its identity and history. The previous name remains an alias. Choosing a different lead makes the previous lead a supporting character.</string>
+    <string name="feature_readaloud_lead_new_character">New character</string>
+    <string name="feature_readaloud_lead_save_name">Save character</string>
+    <string name="feature_readaloud_lead_name_invalid">Enter a valid unique character name, or choose the existing profile from the list.</string>
+    <string name="feature_readaloud_audio_contents">Contents</string>
+    <string name="feature_readaloud_audio_cover">Cover</string>
+    <string name="feature_readaloud_audio_lrc">Lyrics (LRC)</string>
+    <string name="feature_readaloud_audio_lrc_empty">This audio chapter has no timed LRC lyrics. Lyrics are supplied by the audiobook source.\n\nFor floating read-aloud text, open Read-aloud settings → General → Floating text and capsule, and grant overlay permission.</string>
+    <string name="feature_readaloud_floating_text_entry">Floating text and capsule</string>
+    <string name="feature_readaloud_floating_text_summary">Show the read-aloud capsule. With overlay permission, expand it outside the app to view the current spoken text. Audiobook LRC lyrics are available in the audio player.</string>
+</resources>

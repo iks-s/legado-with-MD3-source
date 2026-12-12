@@ -7,6 +7,7 @@ object AiCapability {
     const val REASONING = "reasoning"
     const val VISION = "vision"
     const val STREAMING = "streaming"
+    const val VIDEO_GENERATION = "video_generation"
     const val IMAGE_GENERATION = "image_generation"
     const val IMAGE_EDITING = "image_editing"
 }
@@ -24,7 +25,11 @@ object AiProtocol {
     const val XAI_IMAGES = "xai_images"
     const val SILICONFLOW_IMAGES = "siliconflow_images"
 
-    val imageProtocols = setOf(OPENAI_IMAGES, GEMINI_IMAGES, GEMINI_IMAGES_LEGACY,
+    const val AGNES_IMAGES = "agnes_images"
+    const val AGNES_VIDEOS = "agnes_videos"
+    val videoProtocols = setOf(AGNES_VIDEOS)
+
+    val imageProtocols = setOf(AGNES_IMAGES, OPENAI_IMAGES, GEMINI_IMAGES, GEMINI_IMAGES_LEGACY,
         SEEDREAM_IMAGES, DASHSCOPE_IMAGES, XAI_IMAGES, SILICONFLOW_IMAGES)
 }
 
@@ -85,6 +90,12 @@ object AiMessageRole {
 
 object AiProviderPresets {
     val items = listOf(
+        AiProviderPreset("agnes_images", "Agnes Images", AiProtocol.AGNES_IMAGES,
+            "https://apihub.agnes-ai.com/v1", "", "Agnes Image 2.5 Flash", "agnes-image-2.5-flash"),
+        AiProviderPreset("agnes_video_flash", "Agnes Video 2.5 Flash", AiProtocol.AGNES_VIDEOS,
+            "https://apihub.agnes-ai.com/v1", "", "Agnes Video 2.5 Flash", "agnes-video-2.5-flash"),
+        AiProviderPreset("agnes_video", "Agnes Video 2.5", AiProtocol.AGNES_VIDEOS,
+            "https://apihub.agnes-ai.com/v1", "", "Agnes Video 2.5", "agnes-video-2.5"),
         AiProviderPreset("openai_images", "OpenAI Images", AiProtocol.OPENAI_IMAGES,
             "https://api.openai.com/v1", "https://api.openai.com/v1/models", "GPT Image", "gpt-image-2.5-sunburst"),
         AiProviderPreset("gemini_images", "Google Gemini Images", AiProtocol.GEMINI_IMAGES,
@@ -141,8 +152,8 @@ object AiProviderPresets {
             protocol = AiProtocol.OPENAI_CHAT_COMPLETIONS,
             baseUrl = "https://api.xiaomimimo.com/v1",
             modelsUrl = "https://api.xiaomimimo.com/v1/models",
-            modelName = "MiMo V2.6 Flash",
-            modelId = "mimo-v2.6-flash"
+            modelName = "MiMo V2.5 Pro",
+            modelId = "mimo-v2.5-pro"
         ),
         AiProviderPreset(
             id = "xiaomi_mimo_anthropic",
@@ -150,8 +161,8 @@ object AiProviderPresets {
             protocol = AiProtocol.ANTHROPIC_MESSAGES,
             baseUrl = "https://api.xiaomimimo.com/anthropic",
             modelsUrl = "https://api.xiaomimimo.com/v1/models",
-            modelName = "MiMo V2.6 Pro",
-            modelId = "mimo-v2.6-pro"
+            modelName = "MiMo V2.5 Pro",
+            modelId = "mimo-v2.5-pro"
         ),
         AiProviderPreset(
             id = "anthropic",

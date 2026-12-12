@@ -136,7 +136,9 @@ class AiProfileRepository(
             maxOutputTokens = draft.maxOutputTokens,
             capabilities = draft.capabilities?.plus(AiImageModels.EXPLICIT_CAPABILITIES)?.joinToString(",")
                 ?: existingModel?.takeIf { it.modelId == draft.modelId }?.capabilities
-                ?: if (existingProvider.protocol in AiProtocol.imageProtocols && AiImageModels.inferCapabilities(draft.modelId) == null)
+                ?: if (existingProvider.protocol in AiProtocol.videoProtocols)
+                    io.legado.app.domain.model.AiCapability.VIDEO_GENERATION
+                else if (existingProvider.protocol in AiProtocol.imageProtocols && AiImageModels.inferCapabilities(draft.modelId) == null)
                     (AiImageModels.outputCapabilities + io.legado.app.domain.model.AiCapability.VISION).joinToString(",")
                 else mergeCapabilities(existingModel?.capabilities, draft.modelId),
             defaultParamsJson = GSON.toJson(params),
@@ -155,7 +157,14 @@ class AiProfileRepository(
     ): List<AiModelProfile> = withContext(Dispatchers.IO) {
         val provider = aiProfileDao.getProvider(providerId) ?: error("Provider is required")
         val now = System.currentTimeMillis()
-        models.distinctBy { it.id }.filter { provider.protocol !in AiProtocol.imageProtocols || AiImageModels.inferCapabilities(it.id) != null }.map { availableModel ->
+        models.distinctBy { it.id }.filter {
+            val inferred = AiImageModels.inferCapabilities(it.id).orEmpty()
+            when (provider.protocol) {
+                in AiProtocol.videoProtocols -> io.legado.app.domain.model.AiCapability.VIDEO_GENERATION in inferred
+                in AiProtocol.imageProtocols -> inferred.any { capability -> capability in AiImageModels.outputCapabilities }
+                else -> true
+            }
+        }.map { availableModel ->
             val modelProfileId = stableModelId(providerId, availableModel.id)
             val existingModel = aiProfileDao.getModel(modelProfileId)
             AiModelProfile(

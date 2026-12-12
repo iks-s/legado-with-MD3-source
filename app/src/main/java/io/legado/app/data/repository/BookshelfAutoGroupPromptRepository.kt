@@ -10,7 +10,7 @@ class BookshelfAutoGroupPromptRepository(
 ) : BookshelfAutoGroupPromptGateway {
 
     override fun getPromptText() = BookshelfAutoGroupPromptText(
-        defaultSystemPrompt = context.getString(R.string.ai_prompt_default_bookshelf_auto_group),
+        defaultSystemPrompt = context.getString(R.string.ai_prompt_source_bookshelf_auto_group),
         mandatoryRules = context.getString(R.string.ai_auto_group_prompt_mandatory_rules),
         generateTask = context.getString(R.string.ai_auto_group_prompt_generate_task),
         reviseTask = context.getString(R.string.ai_auto_group_prompt_revise_task),

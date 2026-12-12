@@ -20,6 +20,7 @@ import io.legado.app.data.repository.BookRepository
 import io.legado.app.data.repository.BookSourceRepository
 import io.legado.app.data.repository.BookmarkRepository
 import io.legado.app.data.repository.ReadSettingsRepository
+import io.legado.app.domain.gateway.AiCommentGateway
 import io.legado.app.domain.gateway.BookMarkingGateway
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.model.TextProcessAnchor
@@ -36,6 +37,7 @@ import io.legado.app.help.readaloud.playback.ReadAloudAudioStore
 import io.legado.app.model.CacheBook
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
+import io.legado.app.model.SceneMediaCoordinator
 import io.legado.app.model.cache.CacheBookDownloadState
 import io.legado.app.model.localBook.EpubFile
 import io.legado.app.model.localBook.LocalBook
@@ -104,6 +106,8 @@ data class TocItemUi(
     val wordCount: String?,
     val hasCastAssignment: Boolean,
     val audioDownloadState: TocAudioDownloadState = TocAudioDownloadState.None,
+    val hasGeneratedImage: Boolean = false,
+    val hasAiComment: Boolean = false,
 ) : SelectableItem<Int>
 
 @Immutable
@@ -197,6 +201,8 @@ data class TocDomainItem(
     val downloadState: DownloadState,
     val hasCastAssignment: Boolean = false,
     val audioDownloadState: TocAudioDownloadState = TocAudioDownloadState.None,
+    val hasGeneratedImage: Boolean = false,
+    val hasAiComment: Boolean = false,
 )
 
 private data class DownloadContext(
@@ -270,6 +276,8 @@ class TocViewModel(
     private val bookMarkingGateway: BookMarkingGateway,
     private val readSettingsRepository: ReadSettingsRepository,
     private val otherSettingsGateway: OtherSettingsGateway,
+    private val sceneMediaCoordinator: SceneMediaCoordinator,
+    private val aiCommentGateway: AiCommentGateway,
 ) : BaseRuleViewModel<TocItemUi, TocDomainItem, Int, TocActionState>(
     application,
     initialState = TocActionState()
@@ -529,11 +537,20 @@ class TocViewModel(
     private var titleCacheJob: Job? = null
     private var lastTitleCacheKey: TitleCacheKey? = null
 
-    /** 目录行右侧那两枚状态图标的数据源：本章分配过角色 / 本章下载过听书音频。 */
+    /** 目录行右侧状态图标的数据源：角色分配、场景图片、AI 段评和听书音频。 */
     private data class TocStatusFlags(
         val assigned: Set<Int> = emptySet(),
         val audioDownloads: Map<Int, TocAudioDownloadState> = emptyMap(),
-    )
+        val generatedImageChapters: Set<Int> = emptySet(),
+        val commentedChapters: Set<Int> = emptySet(),
+        val bookUrl: String? = null,
+    ) {
+        fun hasGeneratedImage(chapter: BookChapter): Boolean =
+            chapter.bookUrl == bookUrl && chapter.index in generatedImageChapters
+
+        fun hasAiComment(chapter: BookChapter): Boolean =
+            chapter.bookUrl == bookUrl && chapter.index in commentedChapters
+    }
 
     private val statusFlagsFlow: Flow<TocStatusFlags> = bookUrlFlow
         .filterNotNull()
@@ -541,10 +558,15 @@ class TocViewModel(
             combine(
                 CastAssignmentStore.flowAssignedChapters(url),
                 ReadAloudAudioStore.flowDownloadRecords(url),
-            ) { assigned, downloaded ->
+                sceneMediaCoordinator.observeGeneratedImageChapters(url).onStart { emit(emptySet()) },
+                aiCommentGateway.observeCommentedChapters(url).onStart { emit(emptySet()) },
+            ) { assigned, downloaded, generatedImages, commentedChapters ->
                 TocStatusFlags(
                     assigned = assigned.toSet(),
                     audioDownloads = downloaded.associate { it.chapterIndex to it.toTocAudioDownloadState() },
+                    generatedImageChapters = generatedImages,
+                    commentedChapters = commentedChapters,
+                    bookUrl = url,
                 )
             }
         }
@@ -619,6 +641,8 @@ class TocViewModel(
                     downloadState = DownloadState.LOCAL,
                     hasCastAssignment = chapter.index in statusFlags.assigned,
                     audioDownloadState = statusFlags.audioDownloads[chapter.index] ?: TocAudioDownloadState.None,
+                    hasGeneratedImage = statusFlags.hasGeneratedImage(chapter),
+                    hasAiComment = statusFlags.hasAiComment(chapter),
                 )
             }
         }
@@ -640,11 +664,13 @@ class TocViewModel(
                 chineseConverterType = config.chineseConverterType,
             )
             TocDomainItem(
-                chapter,
-                titleState.titles[chapter.index] ?: baseTitle,
-                downloadState,
-                statusFlags.assigned.contains(chapter.index),
-                statusFlags.audioDownloads[chapter.index] ?: TocAudioDownloadState.None,
+                chapter = chapter,
+                displayTitle = titleState.titles[chapter.index] ?: baseTitle,
+                downloadState = downloadState,
+                hasCastAssignment = chapter.index in statusFlags.assigned,
+                audioDownloadState = statusFlags.audioDownloads[chapter.index] ?: TocAudioDownloadState.None,
+                hasGeneratedImage = statusFlags.hasGeneratedImage(chapter),
+                hasAiComment = statusFlags.hasAiComment(chapter),
             )
         }
 
@@ -725,6 +751,8 @@ class TocViewModel(
             wordCount = wordCountText,
             hasCastAssignment = hasCastAssignment,
             audioDownloadState = audioDownloadState,
+            hasGeneratedImage = hasGeneratedImage,
+            hasAiComment = hasAiComment,
         )
     }
 

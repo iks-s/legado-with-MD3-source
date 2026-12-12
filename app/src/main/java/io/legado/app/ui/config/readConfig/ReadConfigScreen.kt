@@ -562,6 +562,22 @@ fun ReadConfigScreen(
                         )
                     }
 
+                    Setting(ReadSetting.CacheRetainBeforeChapter) {
+                        SliderSettingItem(
+                            title = stringResource(ReadSetting.CacheRetainBeforeChapter.titleRes),
+                            description = stringResource(
+                                R.string.cache_retain_before_chapter_desc,
+                                settings.cacheRetainBeforeChapter,
+                            ),
+                            value = settings.cacheRetainBeforeChapter.toFloat(),
+                            defaultValue = 0f,
+                            valueRange = 0f..50f,
+                            onValueChange = {
+                                onIntent(ReadConfigIntent.CacheRetainBeforeChapterChanged(it.toInt()))
+                            },
+                        )
+                    }
+
                 }
             }
         }

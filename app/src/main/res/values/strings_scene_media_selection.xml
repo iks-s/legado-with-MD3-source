@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_reader_paragraph_image">段落生图</string>
+    <string name="feature_reader_paragraph_image_model">请先在场景媒体设置中选择生图模型</string>
+    <string name="feature_reader_paragraph_image_initializing">场景媒体尚未初始化，请稍后重试</string>
+    <string name="feature_reader_paragraph_image_open_book">请先打开所选段落所在书籍</string>
+    <string name="feature_reader_paragraph_image_busy">已有手动场景任务正在进行，请稍后重试</string>
+    <string name="feature_reader_paragraph_image_unavailable">所选段落的章节不可用</string>
+    <string name="feature_reader_paragraph_image_deleted">此选段任务已删除</string>
+    <string name="feature_reader_paragraph_image_complete">此段落已生成图片</string>
+    <string name="feature_reader_paragraph_image_retry">此段落的生成曾失败或中断，请在场景生成管理中确认重试</string>
+    <string name="feature_reader_paragraph_image_generating">正在生成所选段落图片</string>
+    <string name="feature_reader_paragraph_image_failed">图片生成失败，请在场景生成管理中确认重试</string>
+    <string name="scene_media_selection_prompt">自动选景提示词</string>
+    <string name="scene_media_selection_prompt_desc">仅用于自动章节选景，可编辑或清空；不影响手动段落生图。原文锚点与每个章节分区最多一图的规则始终生效。</string>
+</resources>

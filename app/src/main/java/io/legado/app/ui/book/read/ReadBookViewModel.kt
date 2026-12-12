@@ -156,6 +156,7 @@ class ReadBookViewModel(
     private val bookRepository: BookRepository,
     private val readRecordRepository: ReadRecordRepository,
     private val readerSession: ReaderSession,
+    private val sceneMediaCoordinator: io.legado.app.model.SceneMediaCoordinator,
     orphanRecoveryGateway: io.legado.app.domain.gateway.OrphanCacheRecoveryGateway,
 ) : BaseViewModel(application) {
     // --- MVI State ---
@@ -317,6 +318,9 @@ class ReadBookViewModel(
         }
     }
 
+    /** 翻页即补分角色：朗读时让路给服务侧 ReadAloudAutoCast。 */
+    private val readerAutoCast by lazy { ReaderAutoCast(viewModelScope, aiCastAssignUseCase) }
+
     private val aiDelegate by lazy { ReadAiDelegate(
         context = context,
         scope = viewModelScope,
@@ -327,6 +331,7 @@ class ReadBookViewModel(
         saveBookContentProcessUseCase = saveBookContentProcessUseCase,
         aiArtifactGateway = aiArtifactGateway,
         aiPromptPresetGateway = aiPromptPresetGateway,
+        sceneMediaCoordinator = sceneMediaCoordinator,
     ) }
 
     val aiState get() = aiDelegate.uiState
@@ -664,6 +669,7 @@ class ReadBookViewModel(
         collectReadStyle()
         readingProgressSyncDelegate.start()
         replaceRuleDelegate.start()
+        readerAutoCast.start()
     }
 
     /** Starts non-renderer features only after navigation/shared-bounds animation is idle. */
@@ -777,15 +783,22 @@ class ReadBookViewModel(
             }
             is ReadBookIntent.CheckSwitchDayNight -> styleDelegate.checkSwitchDayNight(intent.lux)
             is ReadBookIntent.DismissReminder -> styleDelegate.dismissReminder()
-            is ReadBookIntent.NextPage -> ReadBook.moveToNextPage()
-            is ReadBookIntent.PrevPage -> ReadBook.moveToPrevPage()
-            is ReadBookIntent.NextChapter -> ReadBook.moveToNextChapter(upContent = true)
-            is ReadBookIntent.PrevChapter -> ReadBook.moveToPrevChapter(upContent = true, toLast = false)
+            // Paging is "tapping outside" the inline comment window: it closes first, then the page turns.
+            is ReadBookIntent.NextPage -> { dismissAiCommentForPageTurn(); ReadBook.moveToNextPage() }
+            is ReadBookIntent.PrevPage -> { dismissAiCommentForPageTurn(); ReadBook.moveToPrevPage() }
+            is ReadBookIntent.SkipToPage -> { dismissAiCommentForPageTurn(); ReadBook.skipToPage(intent.pageIndex) }
+            is ReadBookIntent.NextChapter -> {
+                dismissAiCommentForPageTurn()
+                ReadBook.moveToNextChapter(upContent = true)
+            }
+            is ReadBookIntent.PrevChapter -> {
+                dismissAiCommentForPageTurn()
+                ReadBook.moveToPrevChapter(upContent = true, toLast = false)
+            }
             is ReadBookIntent.OpenChapter -> {
                 ReadBook.saveReadingAnchorBeforeChapterJump(intent.index, intent.pos)
                 openChapter(intent.index, intent.pos)
             }
-            is ReadBookIntent.SkipToPage -> ReadBook.skipToPage(intent.pageIndex)
             is ReadBookIntent.ToggleMenu -> {
                 if (_uiState.value.menuVisible) {
                     _uiState.update {
@@ -926,6 +939,18 @@ class ReadBookViewModel(
             }
             is ReadBookIntent.ToggleTranslation -> toggleTranslation()
             ReadBookIntent.OpenAiChat -> aiDelegate.openAiChat(_effects::tryEmit)
+            ReadBookIntent.OpenSceneMedia -> aiDelegate.openSceneMedia(_effects::tryEmit)
+            ReadBookIntent.OpenChapterImages -> ReadBook.book?.let { book ->
+                _uiState.update { it.copy(menuState = ReadBookMenuState()).withSheet(
+                    ReadBookSheet.ChapterImages(book.bookUrl, ReadBook.durChapterIndex)
+                ) }
+            }
+            ReadBookIntent.DismissChapterImages -> _uiState.update { it.withoutChapterImages() }
+            is ReadBookIntent.OpenAiComment -> aiDelegate.openAiComment(intent, _effects::tryEmit)
+            is ReadBookIntent.GenerateParagraphImage -> aiDelegate.generateParagraphImage(intent)
+            is ReadBookIntent.ConfirmParagraphImage -> aiDelegate.confirmParagraphImage(intent)
+            is ReadBookIntent.OpenSceneRegeneration -> aiDelegate.openSceneRegeneration(intent.source)
+            is ReadBookIntent.ConfirmSceneRegeneration -> aiDelegate.confirmSceneRegeneration(intent)
             is ReadBookIntent.OpenChapterSummary -> aiDelegate.openChapterSummary()
             is ReadBookIntent.OpenAiCurrentChapterRewrite -> aiDelegate.openAiCurrentChapterRewrite()
             is ReadBookIntent.RetryChapterSummary -> aiDelegate.retryChapterSummary()
@@ -2445,6 +2470,26 @@ class ReadBookViewModel(
         }
     }
 
+    fun saveSceneImage(src: String?) {
+        val source = src ?: return
+        execute {
+            val path = sceneMediaCoordinator.sceneAssetPath(source)
+                ?: throw NoStackTraceException("图片不存在")
+            val success = ImageSaveUtils.saveImageToGallery(context, java.io.File(path).readBytes(), "Legado")
+            if (!success) throw NoStackTraceException("保存到相册失败")
+        }.onError {
+            _effects.tryEmit(ReadBookEffect.ShowToast("保存图片失败: ${it.localizedMessage}"))
+        }.onSuccess {
+            _effects.tryEmit(ReadBookEffect.ShowToast("已保存到相册"))
+        }
+    }
+
+    fun deleteSceneImage(src: String?) {
+        src ?: return
+        sceneMediaCoordinator.deleteSceneAsset(src)
+        _effects.tryEmit(ReadBookEffect.ShowToast("图片已删除"))
+    }
+
     fun saveImage(src: String?) {
         src ?: return
         val book = ReadBook.book ?: return
@@ -2678,6 +2723,12 @@ class ReadBookViewModel(
         } else {
             execute { loadDelegate.initBook(book) }
         }
+    }
+
+    /** 段评是窗口式浮层：翻页等于点窗口外面，先收起它再翻页。 */
+    private fun dismissAiCommentForPageTurn() {
+        if (_uiState.value.activeSheet is ReadBookSheet.AiComment) dismissActiveSheet()
+        _uiState.update { it.withoutChapterImages() }
     }
 
     /** 关闭浮层前通知各业务域，再恢复被编辑面板收起的菜单。 */

@@ -1,0 +1,211 @@
+package io.legado.app.domain.model
+
+import androidx.compose.runtime.Stable
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class SceneMediaKind { IMAGE, VIDEO }
+
+@Serializable
+enum class SceneMediaPreset { DIRECTOR, ILLUSTRATION }
+
+@Serializable
+enum class SceneMediaPlacement { SCENE, START, END }
+
+@Serializable
+enum class SceneMediaPresetCategory {
+    COMIC_STORYBOARD, REALISTIC_ACTION, DIRECTOR, CHARACTER, PROMPT, STYLE, NEGATIVE_RULE,
+}
+
+@Serializable
+enum class SceneMediaPromptTarget { ALL, MALE, FEMALE }
+
+@Stable
+@Serializable
+data class SceneMediaPresetEntry(
+    val id: String,
+    val category: SceneMediaPresetCategory,
+    val name: String = "",
+    val text: String = "",
+    val enabled: Boolean = true,
+    @OptIn(ExperimentalSerializationApi::class)
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val target: SceneMediaPromptTarget = SceneMediaPromptTarget.ALL,
+) {
+    /** Scope is part of the instruction, never evidence for inventing a character or gender. */
+    fun referenceRule(): String = when (target) {
+        SceneMediaPromptTarget.ALL -> "${category.name.replace('_', ' ')}: $text"
+        SceneMediaPromptTarget.MALE -> "Apply only to explicitly confirmed male characters already present in this scene; omit for all other or unknown genders, and never add a person to satisfy this rule: $text"
+        SceneMediaPromptTarget.FEMALE -> "Apply only to explicitly confirmed female characters already present in this scene; omit for all other or unknown genders, and never add a person to satisfy this rule: $text"
+    }
+}
+
+/** Null fields inherit the global setting; an empty string explicitly clears the text. */
+@Stable
+@Serializable
+data class SceneMediaBookSettings(
+    val style: String? = null,
+    val useCharacterProfiles: Boolean? = null,
+    val useCharacterReferences: Boolean? = null,
+    val characterPrompt: String? = null,
+    val autoVisualProfiles: Boolean? = null,
+)
+
+@OptIn(ExperimentalSerializationApi::class)
+@Stable
+@Serializable
+data class SceneMediaSettings(
+    val enabled: Boolean = false,
+    val lookahead: Int = 5,
+    val modelId: String = "",
+    val textModelId: String = "",
+    val kind: SceneMediaKind = SceneMediaKind.IMAGE,
+    val preset: SceneMediaPreset = SceneMediaPreset.DIRECTOR,
+    val placement: SceneMediaPlacement = SceneMediaPlacement.SCENE,
+    val sceneLimit: Int = 1,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val sceneSelectionPrompt: String = DEFAULT_SCENE_SELECTION_PROMPT,
+    val style: String = "",
+    val negativePrompt: String = "",
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val presets: List<SceneMediaPresetEntry> = emptyList(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val bookSettings: Map<String, SceneMediaBookSettings> = emptyMap(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val useCharacterProfiles: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val useCharacterReferences: Boolean = true,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val characterPrompt: String = "",
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val autoVisualProfiles: Boolean = true,
+    /**
+     * Content limits appended to every image prompt. Defaults to the protective wording that
+     * used to be hard-coded; editable so it can be tightened or removed by the user.
+     */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val contentGuard: String = DEFAULT_CONTENT_GUARD,
+    /** Reader-only presentation controls; excluded from generation identity. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val displayWidthFraction: Float = 1f,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val displayCornerRadiusDp: Float = 0f,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val displayFullPage: Boolean = false,
+    /** Requested output ratio sent to providers that support it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val imageAspectRatio: String = "1:1",
+    /** Explicit pixel dimensions; blank preserves the provider/model default. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val imageSize: String = "",
+    /** Fixed seed for repeatable regeneration when the provider supports it. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val imageSeed: Long? = null,
+) {
+    internal fun normalized() = copy(
+        lookahead = lookahead.coerceIn(1, 20),
+        sceneLimit = sceneLimit.coerceIn(1, 3),
+        sceneSelectionPrompt = if (sceneSelectionPrompt == DEFAULT_SCENE_SELECTION_PROMPT) sceneSelectionPrompt
+            else sceneSelectionPrompt.trim().take(8000),
+        modelId = modelId.trim(),
+        textModelId = textModelId.trim(),
+        style = style.trim().take(1000),
+        negativePrompt = negativePrompt.trim().take(1000),
+        characterPrompt = characterPrompt.trim().take(1000),
+        contentGuard = contentGuard.trim().take(1000),
+        displayWidthFraction = displayWidthFraction.coerceIn(0.25f, 1f),
+        displayCornerRadiusDp = displayCornerRadiusDp.coerceIn(0f, 48f),
+        imageAspectRatio = imageAspectRatio.takeIf { it in setOf("1:1", "3:4", "4:3", "9:16", "16:9") } ?: "1:1",
+        // Keep invalid stored values visible so validation can reject them before paid work.
+        imageSize = normalizeImageSize(imageSize) ?: imageSize.trim(),
+        imageSeed = imageSeed?.coerceAtLeast(0L),
+        presets = presets.map { it.copy(name = it.name.trim().take(100), text = it.text.trim().take(1000)) },
+        bookSettings = bookSettings.mapValues { (_, value) ->
+            value.copy(
+                style = value.style?.trim()?.take(1000),
+                characterPrompt = value.characterPrompt?.trim()?.take(1000),
+            )
+        }.filter { (bookUrl, value) -> bookUrl.isNotBlank() && value != SceneMediaBookSettings() },
+    )
+
+    /** Resolve one book's generation options without carrying any saved book overrides. */
+    fun effectiveForBook(bookUrl: String): SceneMediaSettings = effective(bookSettings[bookUrl])
+
+    private fun effective(book: SceneMediaBookSettings?) = copy(
+        style = book?.style ?: style,
+        useCharacterProfiles = book?.useCharacterProfiles ?: useCharacterProfiles,
+        useCharacterReferences = book?.useCharacterReferences ?: useCharacterReferences,
+        characterPrompt = book?.characterPrompt ?: characterPrompt,
+        autoVisualProfiles = book?.autoVisualProfiles ?: autoVisualProfiles,
+        presets = presets.filter { it.enabled && it.text.isNotBlank() },
+        bookSettings = emptyMap(),
+    )
+
+    internal fun generationSettings(bookUrl: String? = null): SceneMediaSettings {
+        val effective = effective(bookUrl?.let(bookSettings::get))
+        return effective.copy(
+            enabled = false,
+            lookahead = 5,
+            placement = SceneMediaPlacement.SCENE,
+            // Names and IDs are editor metadata; preserve the order of the actual instructions.
+            presets = effective.presets.map { it.copy(id = "", name = "") },
+            useCharacterReferences = !effective.useCharacterProfiles || effective.useCharacterReferences,
+            characterPrompt = if (effective.useCharacterProfiles) effective.characterPrompt else "",
+            // Discovery affects new analyses, not the identity of previously paid chapter media.
+            autoVisualProfiles = true,
+            displayWidthFraction = 1f,
+            displayCornerRadiusDp = 0f,
+            displayFullPage = false,
+            imageAspectRatio = effective.imageAspectRatio,
+            imageSize = normalizeImageSize(effective.imageSize) ?: effective.imageSize.trim(),
+            imageSeed = effective.imageSeed,
+        )
+    }
+}
+
+@Stable
+data class SceneMediaStatus(
+    val busy: Boolean = false,
+    val bookUrl: String? = null,
+    val chapterIndex: Int? = null,
+    val message: String? = null,
+    val error: String? = null,
+    val completedCount: Int = 0,
+)
+
+@Stable
+data class SceneMediaImageTestResult(
+    val generationHttpStatus: Int?,
+    val downloadHttpStatus: Int?,
+    val width: Int,
+    val height: Int,
+    val byteCount: Int,
+    val mimeType: String,
+)
+
+/** Semantic UTF-16 paragraph offset and original text, retained for explicit task retries. */
+@Serializable
+data class SceneMediaParagraph(val start: Int, val text: String)
+
+internal fun SceneMediaSettings.forParagraphImage(bookUrl: String): SceneMediaSettings =
+    effectiveForBook(bookUrl).copy(kind = SceneMediaKind.IMAGE, sceneLimit = 1, placement = SceneMediaPlacement.SCENE,
+        sceneSelectionPrompt = DEFAULT_SCENE_SELECTION_PROMPT)
+
+@Serializable
+internal data class SceneMediaPlan(
+    val anchor: String = "",
+    val characters: List<String> = emptyList(),
+    val prompt: String,
+    val anchorOffset: Int = -1,
+)
+
+/**
+ * Default image content limits. Kept as data (not a hard-coded prompt fragment) because the user
+ * edits it; an empty string disables it entirely.
+ */
+const val DEFAULT_CONTENT_GUARD: String =
+    "No gore, dismembered or mutilated bodies, exposed organs, torture, or injured children. " +
+        "No explicit sexual content; suggest intimacy with light, distance, breath and fabric. " +
+        "No text, captions, signatures or watermarks inside the picture."

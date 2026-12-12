@@ -190,6 +190,19 @@ class App : Application(), SingletonImageLoader.Factory {
         // LocalConfig.versionCode，这里只做只读判断，数据导入仍在内部异步执行。
         DefaultData.upVersion()
         Coroutine.async {
+            val coordinator = get<io.legado.app.model.SceneMediaCoordinator>()
+            coordinator.start(this)
+            coordinator.revision.collect {
+                withContext(Main) { io.legado.app.model.ReadBook.refreshSceneMedia() }
+            }
+        }
+        Coroutine.async {
+            get<io.legado.app.model.AiCommentCoordinator>().start(this)
+            get<io.legado.app.domain.gateway.AiCommentGateway>().chapterCommentsRevision.collect {
+                withContext(Main) { io.legado.app.model.ReadBook.refreshSceneMedia() }
+            }
+        }
+        Coroutine.async {
             get<BackupSettingsGateway>().settings
                 .map {
                     listOf(it.webDavUrl, it.webDavDir, it.webDavAccount, it.webDavPassword)

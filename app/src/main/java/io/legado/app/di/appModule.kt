@@ -215,6 +215,8 @@ import io.legado.app.domain.usecase.IdentifyBookCharactersUseCase
 import io.legado.app.domain.usecase.ImportBookshelfUseCase
 import io.legado.app.domain.usecase.PrepareChapterSpeechPlanUseCase
 import io.legado.app.domain.usecase.RefineSpeechWithAiUseCase
+import io.legado.app.domain.usecase.PrepareSpeechPerformanceUseCase
+import io.legado.app.feature.readaloud.performance.ReadAloudPerformanceSettingsViewModel
 import io.legado.app.domain.usecase.RefreshTocUseCase
 import io.legado.app.domain.usecase.RelocateMarkingTargetUseCase
 import io.legado.app.domain.usecase.RemoveBookGroupAssignmentUseCase
@@ -489,6 +491,11 @@ val appModule = module {
     singleOf(::ResolveLocalSpeakersUseCase)
     singleOf(::PrepareChapterSpeechPlanUseCase)
     singleOf(::RefineSpeechWithAiUseCase)
+    single<io.legado.app.domain.gateway.SpeechPerformanceStatusGateway> {
+        io.legado.app.data.repository.SpeechPerformanceStatusRepository()
+    }
+    singleOf(::PrepareSpeechPerformanceUseCase)
+    viewModelOf(::ReadAloudPerformanceSettingsViewModel)
     singleOf(::SyncReadAloudVoicesUseCase)
     singleOf(::SyncHttpTtsCatalogUseCase)
     singleOf(::CacheBookChaptersUseCase)
@@ -523,6 +530,22 @@ val appModule = module {
     single<AiMemoryGateway> { AiMemoryRepository(get()) }
     single<AiPromptPresetGateway> { AiPromptPresetRepository(get()) }
     single<AiTextGateway> { AiTextRepositoryImpl() }
+    single<io.legado.app.domain.gateway.AiVideoGateway> { io.legado.app.data.repository.ai.AiVideoRepository() }
+    single<io.legado.app.domain.gateway.SceneMediaSettingsGateway> { io.legado.app.data.repository.SceneMediaSettingsRepository(get()) }
+    single { io.legado.app.data.repository.SceneMediaRepository(get(), get(), get(), get(), get(), get(), get(), get()) }
+    single { io.legado.app.model.SceneMediaCoordinator(get(), get(), get()) }
+    single<io.legado.app.domain.gateway.AiCommentGateway> { io.legado.app.data.repository.AiCommentRepository(get(), get(), get()) }
+    single { io.legado.app.model.AiCommentCoordinator(get()) }
+    viewModel { io.legado.app.feature.aicomment.AiCommentViewModel(get()) }
+    viewModel {
+        io.legado.app.feature.illustration.SceneMediaViewModel(
+            get<io.legado.app.data.repository.SceneMediaRepository>(),
+            get<io.legado.app.domain.gateway.SceneMediaSettingsGateway>(),
+            get<io.legado.app.model.SceneMediaCoordinator>(),
+            get<io.legado.app.domain.gateway.AiProfileGateway>(),
+            get<io.legado.app.domain.gateway.AiTextGateway>(),
+        )
+    }
     single<AiToolGateway> {
         AiToolRepository(
             get(),
@@ -532,13 +555,15 @@ val appModule = module {
             get(),
             get(),
             get(),
-            get()
+            get(),
+            get<io.legado.app.domain.gateway.SceneMediaSettingsGateway>(),
+            get<io.legado.app.data.repository.SceneMediaRepository>()
         )
     }
     single<AppStartupGateway> { AppStartupRepository(get()) }
     single<BackupRestoreGateway> { BackupRestoreRepository() }
     single<BookCacheDownloadGateway> { CacheBookDownloadRepository(get()) }
-    single<BookCacheCleanupGateway> { BookCacheCleanupRepository(get()) }
+    single<BookCacheCleanupGateway> { BookCacheCleanupRepository(get(), get(), get()) }
     single { BookCacheMaintenanceRepository(get(), get()) }
     single<BookCacheMaintenanceGateway> { get<BookCacheMaintenanceRepository>() }
     single<OrphanCacheRecoveryGateway> { OrphanCacheRecoveryRepository(get(), get(), get(), privateAccess = get()) }
@@ -855,6 +880,7 @@ val appModule = module {
             bookRepository = get(),
             readRecordRepository = get(),
             readerSession = get(),
+            sceneMediaCoordinator = get(),
             orphanRecoveryGateway = get(),
         )
     }

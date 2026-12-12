@@ -444,6 +444,65 @@ private fun ReadBookSheetContent(
         sheet?.let { onIntent(ReadBookIntent.DismissSheetIfTop(it)) }
     }
 
+    visibleState.findSheet<ReadBookSheet.ParagraphImage>()?.let { request ->
+        io.legado.app.feature.illustration.SceneParagraphImageDialog(
+            presets = request.presets,
+            onDismiss = dismissSheet(request),
+            onGenerate = { selected, _ ->
+                onIntent(ReadBookIntent.ConfirmParagraphImage(request.bookUrl, request.chapterIndex, request.paragraph, selected))
+            },
+        )
+    }
+
+    visibleState.findSheet<ReadBookSheet.RegenerateImage>()?.let { request ->
+        androidx.compose.runtime.key(request) {
+            io.legado.app.feature.illustration.SceneParagraphImageDialog(
+                presets = request.presets,
+                regeneration = true,
+                onDismiss = dismissSheet(request),
+                onGenerate = { selected, note ->
+                    onIntent(ReadBookIntent.ConfirmSceneRegeneration(request.source, note, selected))
+                },
+            )
+        }
+    }
+
+    // Inline, non-modal discussion panel: the upper reader remains visible and interactive.
+    val aiComment = visibleState.findSheet<ReadBookSheet.AiComment>()
+    if (aiComment != null) {
+        // The route owns back dispatch for all reader overlays.
+        io.legado.app.feature.aicomment.AiCommentPanel(
+            onDismissOutside = dismissSheet(aiComment),
+            onSwipeDown = dismissSheet(aiComment),
+        ) {
+            val target = aiComment.target
+            io.legado.app.feature.aicomment.AiCommentRoute(
+                bookUrl = target.bookUrl,
+                bookName = target.bookName,
+                chapterIndex = target.chapterIndex,
+                paragraphIndex = target.paragraphIndex,
+                characterOffset = target.characterOffset,
+                paragraphText = target.paragraphText,
+                discussionOnly = aiComment.discussionOnly,
+                // 设置模式：整页配置（含自动生成开关），关掉后仍能从菜单再进。
+                embedded = !aiComment.settings,
+                // Closing this window must also stop generating and drop inserted markers.
+                closeStopsAuto = !aiComment.settings,
+                onBack = dismissSheet(aiComment),
+                onOpenSettings = {
+                    onIntent(
+                        ReadBookIntent.OpenAiComment(
+                            chapterIndex = target.chapterIndex,
+                            characterOffset = target.characterOffset,
+                            text = target.paragraphText,
+                            settings = true,
+                        )
+                    )
+                },
+            )
+        }
+    }
+
     // 多角色分配弹层（点击正文角色胶囊打开）
     if (state.activeSheet is ReadBookSheet.RoleCast) {
         io.legado.app.ui.book.read.sheet.ReadAloudCastSheet(

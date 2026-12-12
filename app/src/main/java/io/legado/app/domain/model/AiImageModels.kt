@@ -9,6 +9,8 @@ object AiImageModels {
     fun inferCapabilities(modelId: String): Set<String>? {
         val id = modelId.lowercase()
         return when {
+            id.startsWith("agnes-video-") -> setOf(AiCapability.VIDEO_GENERATION)
+            id.startsWith("agnes-image-") -> outputCapabilities + AiCapability.VISION
             "qwen-image-edit" in id -> setOf(AiCapability.IMAGE_EDITING, AiCapability.VISION)
             "gpt-image" in id || "seedream" in id || "grok-imagine-image" in id ||
                 ("gemini" in id && ("image" in id || "nano-banana" in id)) ||
@@ -26,7 +28,13 @@ object AiImageModels {
         }
 
     fun isTextModel(protocol: String, modelId: String, stored: String): Boolean =
-        protocol !in AiProtocol.imageProtocols && inferCapabilities(modelId) == null && capabilities(modelId, stored).none { it in outputCapabilities }
+        protocol !in AiProtocol.imageProtocols && protocol !in AiProtocol.videoProtocols && inferCapabilities(modelId) == null && capabilities(modelId, stored).none { it in outputCapabilities || it == AiCapability.VIDEO_GENERATION }
+
+    fun supportsOutput(protocol: String, capabilities: Set<String>): Boolean =
+        editProtocol(protocol) != null && capabilities.any { it in outputCapabilities }
+
+    fun supportsEditing(protocol: String, capabilities: Set<String>): Boolean =
+        editProtocol(protocol) != null && AiCapability.IMAGE_EDITING in capabilities
 
     fun editProtocol(protocol: String): String? = when (protocol) {
         in AiProtocol.imageProtocols -> protocol
@@ -40,10 +48,20 @@ data class AiImageRequest(
     val prompt: String,
     val image: AiImageInput? = null,
     val endpointPath: String? = null,
+    val aspectRatio: String = "1:1",
+    val seed: Long? = null,
+    val imageSize: String = "",
 ) {
     override fun toString() = "AiImageRequest(model=${model.id}, editing=${image != null})"
 }
 
-class AiImageResult(val bytes: ByteArray) {
-    override fun toString() = "AiImageResult(${bytes.size} bytes)"
+class AiImageResult(
+    val bytes: ByteArray,
+    val generationHttpStatus: Int? = null,
+    val downloadHttpStatus: Int? = null,
+    val mimeType: String? = null,
+    /** Actual seed returned by the service; never inferred from the request. */
+    val seed: Long? = null,
+) {
+    override fun toString() = "AiImageResult(${bytes.size} bytes, generationHttpStatus=$generationHttpStatus, downloadHttpStatus=$downloadHttpStatus, mimeType=$mimeType)"
 }

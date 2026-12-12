@@ -67,7 +67,8 @@ fun ConfigNavScreen(
                 bottom = 120.dp
             )
         ) {
-            item {
+            // Bound first composition to smaller groups instead of inflating all settings at once.
+            item(key = "reading") {
                 SplicedColumnGroup {
                     ClickableSettingItem(
                         title = stringResource(R.string.theme_setting),
@@ -90,6 +91,10 @@ fun ConfigNavScreen(
                         description = stringResource(R.string.multi_role_rule_summary),
                         onClick = onNavigateToReadAloud
                     )
+                }
+            }
+            item(key = "media-storage") {
+                SplicedColumnGroup {
                     ClickableSettingItem(
                         title = stringResource(R.string.cover_config),
                         onClick = onNavigateToCover
@@ -107,6 +112,10 @@ fun ConfigNavScreen(
                         title = stringResource(R.string.backup_restore),
                         onClick = onNavigateToBackup
                     )
+                }
+            }
+            item(key = "services-privacy") {
+                SplicedColumnGroup {
                     ClickableSettingItem(
                         title = stringResource(R.string.ai_config),
                         onClick = onNavigateToAi

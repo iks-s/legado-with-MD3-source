@@ -79,6 +79,8 @@ data class HighlightRule(
     var borderColorNight: Int? = null,
     /** 深色模式下划线/删除线颜色：null = 跟随 [underlineColor]。 */
     var underlineColorNight: Int? = null,
+    /** 夜间背景图；为空时回落到 [bgImage]，兼容旧规则。 */
+    var bgImageNight: String? = null,
 ) {
 
     /**
@@ -104,6 +106,10 @@ data class HighlightRule(
         )
     }
 
+    fun backgroundImageFor(isNightTheme: Boolean): String? =
+        if (isNightTheme) bgImageNight?.takeIf { it.isNotBlank() } ?: bgImage
+        else bgImage
+
     fun styleSummary(): String {
         val parts = ArrayList<String>(4)
         parts.add(targetScopeLabel())
@@ -127,15 +133,14 @@ data class HighlightRule(
                     .orEmpty()
             )
         }
-        if (!bgImage.isNullOrBlank()) {
-            parts.add(
-                when (bgImageFit) {
-                    1 -> "背景图(拉伸)"
-                    2 -> "背景图(裁剪)"
-                    3 -> "背景图(九宫格)"
-                    else -> "背景图(平铺)"
-                }
-            )
+        if (!bgImage.isNullOrBlank() || !bgImageNight.isNullOrBlank()) {
+            val mode = when (bgImageFit) {
+                1 -> "背景图(拉伸)"
+                2 -> "背景图(裁剪)"
+                3 -> "背景图(九宫格)"
+                else -> "背景图(平铺)"
+            }
+            parts.add(mode + if (!bgImageNight.isNullOrBlank()) " / 夜间独立" else "")
         }
         if (letterSpacingBefore > 0f || letterSpacingAfter > 0f) {
             parts.add("命中字距 ${letterSpacingBefore.toInt()} / ${letterSpacingAfter.toInt()}dp")
@@ -217,6 +222,36 @@ data class HighlightRule(
          * 与用户填的正则命没命中无关（见 `LegacyReaderStyleRangeMapper.rangesForLiteralRange`）。
          */
         const val SAMPLE_HIT_TEXT = "我是李四。"
+
+        /**
+         * System font choices use the existing fontPath column so old databases need no schema
+         * migration. Empty/null remains the default (inherit the reader body font).
+         */
+        const val SYSTEM_FONT_PREFIX = "system:"
+        const val SYSTEM_FONT_SERIF = "${SYSTEM_FONT_PREFIX}serif"
+        const val SYSTEM_FONT_MONOSPACE = "${SYSTEM_FONT_PREFIX}monospace"
+
+        fun fontPathForSystemTypeface(index: Int): String = when (index) {
+            1 -> SYSTEM_FONT_SERIF
+            2 -> SYSTEM_FONT_MONOSPACE
+            else -> ""
+        }
+
+        fun systemTypefaceIndex(path: String?): Int? = when (path) {
+            SYSTEM_FONT_SERIF -> 1
+            SYSTEM_FONT_MONOSPACE -> 2
+            "" -> 0
+            else -> null
+        }
+
+        fun systemFontFamily(path: String?): String? = when (path) {
+            SYSTEM_FONT_SERIF -> "serif"
+            SYSTEM_FONT_MONOSPACE -> "monospace"
+            else -> null
+        }
+
+        fun isSystemFontReference(path: String): Boolean =
+            path == SYSTEM_FONT_SERIF || path == SYSTEM_FONT_MONOSPACE
 
         fun Int.toHexColor(): String = String.format("#%08X", this)
     }

@@ -1,0 +1,202 @@
+package io.legado.app.domain.model
+
+import kotlinx.serialization.Serializable
+import java.util.Locale
+
+@Serializable
+internal data class SceneVisualProfile(
+    val id: String,
+    val name: String,
+    val aliases: List<String>,
+    val firstChapter: Int,
+    val firstOffset: Int,
+    val evidence: String,
+    val evidenceEnd: Int = firstOffset,
+    val observed: String = "",
+    val assumptions: String = "",
+    val enrichment: SceneVisualObservation? = null,
+    /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
+    val dynamicStates: List<SceneVisualState> = emptyList(),
+    val manualPrompt: String? = null,
+    /** User-authored stable appearance, separate from discovered evidence and assumptions. */
+    val manualAppearance: String? = null,
+    /** User-authored scene state for the profile's first/current chapter, without changing evidence history. */
+    val manualState: SceneVisualState? = null,
+    /** Character profiles drive casting; item profiles keep recurring props, pets and effects stable. */
+    val kind: String = KIND_CHARACTER,
+    /** Clothing described for this scene; kept stable across scenes unless the plot changes it. */
+    val wardrobe: String = "",
+    /** Evidence-backed permanent changes only; ordinary AI guesses are ignored. */
+    val stableUpdates: List<SceneVisualObservation> = emptyList(),
+) {
+    fun visibleAt(chapter: Int, offset: Int = Int.MAX_VALUE) =
+        firstChapter < chapter || (firstChapter == chapter && firstOffset <= offset)
+
+    fun matchesAt(name: String, chapter: Int, offset: Int): Boolean =
+        sceneVisualName(this.name) == sceneVisualName(name) ||
+            ((firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) &&
+                aliases.any { sceneVisualName(it) == sceneVisualName(name) })
+
+    fun promptAt(chapter: Int, offset: Int = Int.MAX_VALUE): String = manualPrompt ?: run {
+        val applicable = dynamicStates.filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
+        fun <T> latest(value: (SceneVisualState) -> T): T? = applicable.asSequence()
+            .filter { value(it).toString().isNotBlank() }
+            .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
+            ?.let(value)
+        val stateText = listOfNotNull(
+            latest { it.clothing }?.let { "clothing: $it" },
+            latest { it.expression }?.let { "expression: $it" },
+            latest { it.weather }?.let { "weather: $it" },
+            latest { it.lighting }?.let { "lighting: $it" },
+            latest { it.itemState }?.let { "state: $it" },
+        ).joinToString("; ")
+        listOfNotNull(
+            manualAppearance?.takeIf(String::isNotBlank),
+            observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
+            stableUpdates.asSequence()
+                .filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
+                .maxWithOrNull(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })?.text,
+            enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
+            stateText.takeIf(String::isNotBlank),
+            manualState?.promptText()?.takeIf(String::isNotBlank),
+            // Legacy wardrobe remains a default until a chapter state supplies clothing.
+            wardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
+            assumptions.takeIf(String::isNotBlank),
+        ).joinToString("; ")
+    }
+}
+
+@Serializable
+internal data class SceneVisualObservation(val text: String, val chapter: Int, val offset: Int, val evidence: String)
+
+@Serializable
+internal data class SceneVisualState(
+    val chapter: Int,
+    val offset: Int,
+    val evidence: String,
+    val clothing: String = "",
+    val expression: String = "",
+    val weather: String = "",
+    val lighting: String = "",
+    val itemState: String = "",
+) {
+    fun promptText(): String = listOfNotNull(
+        clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
+        expression.takeIf(String::isNotBlank)?.let { "expression: $it" },
+        weather.takeIf(String::isNotBlank)?.let { "weather: $it" },
+        lighting.takeIf(String::isNotBlank)?.let { "lighting: $it" },
+        itemState.takeIf(String::isNotBlank)?.let { "state: $it" },
+    ).joinToString("; ")
+}
+
+@Serializable
+internal data class SceneVisualCandidate(
+    val name: String = "",
+    val aliases: List<String> = emptyList(),
+    val evidence: String = "",
+    val observed: String = "",
+    val assumptions: String = "",
+    val kind: String = KIND_CHARACTER,
+    val wardrobe: String = "",
+    val clothing: String = "",
+    val expression: String = "",
+    val weather: String = "",
+    val lighting: String = "",
+    val itemState: String = "",
+    val explicitStableUpdate: Boolean = false,
+)
+
+internal const val KIND_CHARACTER = "character"
+internal const val KIND_ITEM = "item"
+
+internal const val SCENE_VISUAL_LIMIT = 120
+internal const val SCENE_VISUAL_BATCH = 6
+private const val MAX_SCENE_VISUAL_STATES = 32
+private val sceneNamePattern = Regex("[\\p{L}\\p{M}][\\p{L}\\p{M}\\p{N} .·'’\\-]{0,47}")
+private val wordName = Regex("[A-Za-z0-9 .’'\\-]+")
+private val sceneWhitespace = Regex("\\s+")
+
+internal fun sceneVisualName(value: String): String = value.trim().replace(sceneWhitespace, " ").lowercase(Locale.ROOT)
+
+internal fun sceneVisualMention(name: String, text: String): Boolean {
+    if (name.isBlank()) return false
+    return if (wordName.matches(name)) Regex("(?<![\\p{L}\\p{N}_])${Regex.escape(name)}(?![\\p{L}\\p{N}_])", RegexOption.IGNORE_CASE)
+        .containsMatchIn(text) else text.contains(name, ignoreCase = true)
+}
+
+internal fun SceneVisualProfile.matches(name: String): Boolean =
+    (listOf(this.name) + aliases).any { sceneVisualName(it) == sceneVisualName(name) }
+
+/** Never infer identity by fuzzy name, pronoun, or ungrounded alias; ambiguous matches are ignored. */
+internal fun mergeSceneVisualProfiles(
+    previous: List<SceneVisualProfile>, candidates: List<SceneVisualCandidate>,
+    chapter: Int, content: String, newId: () -> String,
+): List<SceneVisualProfile> {
+    val profiles = previous.toMutableList()
+    for (candidate in candidates.take(SCENE_VISUAL_BATCH)) {
+        val name = candidate.name.trim()
+        if (!sceneNamePattern.matches(name)) continue
+        val evidence = candidate.evidence.trim()
+        if (evidence.length !in 4..180 || !sceneVisualMention(name, evidence)) continue
+        val start = content.indexOf(evidence)
+        if (start < 0 || content.indexOf(evidence, start + 1) >= 0) continue
+        val end = start + evidence.length
+        val observed = candidate.observed.trim().take(320)
+        val assumptions = candidate.assumptions.trim().take(320)
+        val dynamicState = SceneVisualState(
+            chapter = chapter,
+            offset = end,
+            evidence = evidence,
+            clothing = (candidate.clothing.ifBlank { candidate.wardrobe }).trim().take(160),
+            expression = candidate.expression.trim().take(160),
+            weather = candidate.weather.trim().take(160),
+            lighting = candidate.lighting.trim().take(160),
+            itemState = candidate.itemState.trim().take(160),
+        )
+        val hasDynamicState = dynamicState.promptText().isNotBlank()
+        if (observed.isBlank() && assumptions.isBlank() && !hasDynamicState) continue
+        val aliases = candidate.aliases.take(8).map(String::trim).filter {
+            sceneNamePattern.matches(it) && sceneVisualName(it) != sceneVisualName(name) && sceneVisualMention(it, evidence)
+        }.distinctBy(::sceneVisualName).take(4)
+        val matches = profiles.withIndex().filter { (_, profile) ->
+            profile.matches(name) || aliases.any(profile::matches)
+        }
+        if (matches.size > 1) continue
+        val existing = matches.singleOrNull()
+        if (existing != null) {
+            val profile = existing.value
+            if (!profile.visibleAt(chapter, end) || profile.manualPrompt != null) continue
+            val enrichment = if (profile.observed.isBlank() && observed.isNotBlank() && profile.enrichment == null) {
+                SceneVisualObservation(observed, chapter, end, evidence)
+            } else profile.enrichment
+            val states = if (hasDynamicState) {
+                (profile.dynamicStates.filterNot { it.chapter == chapter && it.offset == end } + dynamicState)
+                    .sortedWith(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
+                    .takeLast(MAX_SCENE_VISUAL_STATES)
+            } else profile.dynamicStates
+            val stableUpdates = if (candidate.explicitStableUpdate && observed.isNotBlank()) {
+                (profile.stableUpdates.filterNot { it.chapter == chapter && it.offset == end } +
+                    SceneVisualObservation(observed, chapter, end, evidence))
+                    .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
+                    .takeLast(MAX_SCENE_VISUAL_STATES)
+            } else profile.stableUpdates
+            if (enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates) {
+                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates)
+            }
+            continue
+        }
+        if (profiles.size >= SCENE_VISUAL_LIMIT) continue
+        val kind = if (candidate.kind.trim().lowercase(Locale.ROOT) == KIND_ITEM) KIND_ITEM else KIND_CHARACTER
+        profiles += SceneVisualProfile(
+            newId(), name, aliases, chapter, start, evidence, end,
+            observed = observed,
+            assumptions = assumptions,
+            dynamicStates = listOf(dynamicState).takeIf { hasDynamicState }.orEmpty(),
+            stableUpdates = listOf(SceneVisualObservation(observed, chapter, end, evidence))
+                .takeIf { candidate.explicitStableUpdate && observed.isNotBlank() }.orEmpty(),
+            kind = kind,
+            wardrobe = candidate.wardrobe.trim().take(160),
+        )
+    }
+    return profiles
+}

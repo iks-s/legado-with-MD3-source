@@ -703,6 +703,12 @@ fun AiCastDialogSheet(
                     }
                 }
 
+                if (!sceneOnly) {
+                    AiCastSection {
+                        io.legado.app.feature.readaloud.cast.AiCastAutoSettingsRoute()
+                    }
+                }
+
                 // 运行选项
                 AiCastSection {
                     TinySwitchSettingItem(

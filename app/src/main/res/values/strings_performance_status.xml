@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="feature_performance_status_title">Latest dialogue performance task</string>
+    <string name="feature_performance_status_cue">Latest dialogue performance task · paragraph %1$d</string>
+    <string name="feature_performance_status_idle">Waiting for a read-aloud dialogue task</string>
+    <string name="feature_performance_status_queued">Queued for the dialogue director</string>
+    <string name="feature_performance_status_throttled">Waiting for the request interval</string>
+    <string name="feature_performance_status_requesting">Requesting AI performance directions</string>
+    <string name="feature_performance_status_validating">Checking text preservation and tags</string>
+    <string name="feature_performance_status_ready">Succeeded · performance tags validated</string>
+    <string name="feature_performance_status_unchanged">Succeeded · AI kept the original text</string>
+    <string name="feature_performance_status_fallback">Failed · continuing with the original text</string>
+    <string name="feature_performance_status_skipped">Skipped · using the original text</string>
+    <string name="feature_performance_status_cancelled">Cancelled</string>
+    <string name="feature_performance_status_cached">%1$s (cached result)</string>
+    <string name="feature_performance_status_boundary">This is the latest active-cue AI task, not audio synthesis or playback completion. Prefetch and offline downloads do not replace this status.</string>
+    <string name="feature_performance_reason_disabled">Dialogue performance is switched off.</string>
+    <string name="feature_performance_reason_voice">This voice route does not support these HTTP performance tags.</string>
+    <string name="feature_performance_reason_permission">This HTTP source has not been permitted to receive performance tags.</string>
+    <string name="feature_performance_reason_text">Blank, long or bracketed source text is passed through unchanged.</string>
+    <string name="feature_performance_reason_model">No speech analysis or default chat model is configured.</string>
+    <string name="feature_performance_reason_request">The AI request failed. Cached fallback results avoid repeated requests.</string>
+    <string name="feature_performance_reason_timeout">The AI request timed out after 20 seconds.</string>
+    <string name="feature_performance_reason_invalid">The response changed the source text or contained invalid tags.</string>
+    <string name="readaloud_performance_sources_refresh_failed">Could not refresh HTTP TTS sources.</string>
+    <string name="feature_performance_retry">Retry once for the current paragraph</string>
+    <string name="feature_performance_retry_failed">Could not retry the dialogue performance task.</string>
+</resources>

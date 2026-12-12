@@ -100,7 +100,9 @@ class PlaybackCapsuleGatewayAdapter(
                 1
             )).coerceIn(0f, 1f),
             chapterTitle = session.playback.chapterTitle,
-            chapterIndex = session.playback.chapterIndex
+            chapterIndex = session.playback.chapterIndex,
+            currentText = session.playback.text,
+            speakerName = session.playback.characterName,
         )
     }
 

@@ -9,6 +9,9 @@ import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.gateway.ReadStyleGateway
 import io.legado.app.domain.model.readaloud.BookVoiceBinding
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
+import io.legado.app.domain.usecase.AssignSpeechLeadCharacterUseCase
+import io.legado.app.feature.readaloud.casting.LeadCharacterOptionUi
+import io.legado.app.feature.reader.core.cast.CastMarkers
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.ui.book.knowledge.deleteCharacterAvatar
@@ -50,6 +53,7 @@ class BookVoiceCastingViewModel(
     /** 音色 → 引擎显示名，进页面/刷新时取一次，给旁白的音色候选当副标题。 */
     private var engineNames: Map<String, String> = emptyMap()
     private var loadJob: Job? = null
+    private val assignLeadCharacter = AssignSpeechLeadCharacterUseCase(bookKnowledgeGateway)
 
     init {
         load()
@@ -58,7 +62,8 @@ class BookVoiceCastingViewModel(
     fun onIntent(intent: BookVoiceCastingIntent) {
         when (intent) {
             BookVoiceCastingIntent.Refresh -> load()
-            is BookVoiceCastingIntent.SetNarratorVoice -> setNarratorVoice(intent.voiceId)
+            is BookVoiceCastingIntent.SetSpecialVoice -> setSpecialVoice(intent.subjectType, intent.voiceId)
+            is BookVoiceCastingIntent.SetLeadCharacter -> setLeadCharacter(intent)
             is BookVoiceCastingIntent.SaveCharacterOrder -> saveCharacterOrder(intent.characterIds)
             is BookVoiceCastingIntent.SetAvatar -> setAvatar(intent.characterId, intent.avatarUri)
         }
@@ -111,6 +116,8 @@ class BookVoiceCastingViewModel(
         // 只列旁白：不列「未知男/未知女/未知」三条兜底行——旁白这里只需要选一个音色
         val specialItems = listOf(
             specialItem(BookVoiceBinding.SUBJECT_NARRATOR, CastingSubjectKind.Narrator),
+            specialItem(BookVoiceBinding.SUBJECT_MALE_LEAD, CastingSubjectKind.MaleLead),
+            specialItem(BookVoiceBinding.SUBJECT_FEMALE_LEAD, CastingSubjectKind.FemaleLead),
         )
         val characterItems = (
             profiles.map { profile -> castingItem(profile, castRows[profile.id]) } +
@@ -151,6 +158,9 @@ class BookVoiceCastingViewModel(
                 isLoading = false,
                 items = items.toImmutableList(),
                 voices = voiceOptions.toImmutableList(),
+                characterOptions = profiles.map { profile ->
+                    LeadCharacterOptionUi(profile.id, profile.name)
+                }.toImmutableList(),
                 configNames = styleGateway.currentState.items
                     .map { config -> config.name }
                     .filter { it.isNotBlank() }
@@ -159,12 +169,52 @@ class BookVoiceCastingViewModel(
         }
     }
 
-    private fun specialItem(subject: String, kind: CastingSubjectKind) = VoiceCastingItemUi(
-        subjectType = subject,
-        subjectId = subject,
-        kind = kind,
-        name = "",
-    )
+    private fun specialItem(subject: String, kind: CastingSubjectKind): VoiceCastingItemUi {
+        val profile = profiles.firstOrNull { it.role == subject }
+        return VoiceCastingItemUi(
+            subjectType = subject,
+            subjectId = subject,
+            kind = kind,
+            name = profile?.name.orEmpty(),
+            leadCharacterId = profile?.id,
+            description = if (kind == CastingSubjectKind.MaleLead || kind == CastingSubjectKind.FemaleLead) {
+                profile?.name ?: appCtx.getString(R.string.feature_readaloud_lead_name_unset)
+            } else "",
+        )
+    }
+
+    private fun setLeadCharacter(intent: BookVoiceCastingIntent.SetLeadCharacter) {
+        if (_uiState.value.savingLead || intent.subjectType !in setOf(
+                BookVoiceBinding.SUBJECT_MALE_LEAD, BookVoiceBinding.SUBJECT_FEMALE_LEAD,
+            )) return
+        val name = intent.name.trim()
+        if (!CastMarkers.isValidName(name) || name.isEmpty() || profiles.any {
+                it.name == name && intent.characterId != null && it.id != intent.characterId
+            }) {
+            _effects.tryEmit(BookVoiceCastingEffect.ShowToast(
+                appCtx.getString(R.string.feature_readaloud_lead_name_invalid),
+            ))
+            return
+        }
+        _uiState.update { it.copy(savingLead = true) }
+        viewModelScope.launch {
+            try {
+                assignLeadCharacter(bookUrl, intent.subjectType, intent.characterId, name)
+                withContext(Dispatchers.IO) {
+                    // The existing mirror updates all assigned markers by the SAME profile ID.
+                    BookCastStore.rowsForBook(bookUrl)
+                    BookCastStore.reloadReaderChapter(bookUrl)
+                }
+                load()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                showSaveError(error)
+            } finally {
+                _uiState.update { it.copy(savingLead = false) }
+            }
+        }
+    }
 
     /**
      * 一张角色卡。[profile] 为空 = 这个人只有配音角色行（档案被停用/删掉，或两套 id 对不上），
@@ -198,8 +248,13 @@ class BookVoiceCastingViewModel(
      * 旁白的音色绑定。旁白不是角色，没有名字/声音池/变声器可存，只有这一条绑定：
      * 空 voiceId 就是删掉绑定，朗读侧回落到朗读引擎自己的默认发音人。
      */
-    private fun setNarratorVoice(voiceId: String) {
-        val subject = BookVoiceBinding.SUBJECT_NARRATOR
+    private fun setSpecialVoice(subject: String, voiceId: String) {
+        if (subject !in setOf(
+                BookVoiceBinding.SUBJECT_NARRATOR,
+                BookVoiceBinding.SUBJECT_MALE_LEAD,
+                BookVoiceBinding.SUBJECT_FEMALE_LEAD,
+            )
+        ) return
         val binding = bindings.firstOrNull {
             it.subjectType == subject && it.subjectId == subject
         }

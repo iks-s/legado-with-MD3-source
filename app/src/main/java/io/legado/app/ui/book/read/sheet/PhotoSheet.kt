@@ -61,6 +61,7 @@ fun PhotoSheet(
         onDismissRequest = onDismissRequest,
         title = stringResource(R.string.photo),
     ) {
+        androidx.compose.runtime.key(src, sourceOrigin) {
         AndroidView(
             factory = { ctx ->
                 PhotoView(ctx).apply {
@@ -70,9 +71,8 @@ fun PhotoSheet(
                         setImageBitmap(bitmap)
                     } else {
                         // Try to load from local file
-                        val file = ReadBook.book?.let { book ->
-                            BookHelp.getImage(book, src)
-                        }
+                        val file = io.legado.app.data.repository.SceneMediaRepository.posterFile(ctx, src)
+                            ?: ReadBook.book?.let { book -> BookHelp.getImage(book, src) }
                         if (file?.exists() == true) {
                             ImageLoader.load(ctx, file)
                                 .error(R.drawable.image_loading_error)
@@ -110,5 +110,6 @@ fun PhotoSheet(
                 .fillMaxSize()
                 .padding(vertical = 8.dp),
         )
+        }
     }
 }
