@@ -168,6 +168,24 @@ data class SceneMediaSettings(
     }
 }
 
+@Serializable
+data class ScenePromptRuleSuggestion(
+    val category: String,
+    val name: String,
+    val text: String,
+    val enabled: Boolean = true,
+    val target: String = "ALL",
+)
+
+@Serializable
+data class ScenePromptAdjustment(
+    val positivePrompt: String? = null,
+    val negativePrompt: String? = null,
+    val style: String? = null,
+    val rationale: String = "",
+    val rules: List<ScenePromptRuleSuggestion> = emptyList(),
+)
+
 @Stable
 data class SceneMediaStatus(
     val busy: Boolean = false,

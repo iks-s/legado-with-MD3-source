@@ -3285,6 +3285,9 @@
     <string name="ai_cast_extra_chapters">追加章节数</string>
     <string name="ai_cast_extra_summary">本章之后接着分配（0 = 仅本章）</string>
     <string name="ai_cast_range_mode">指定范围</string>
+    <string name="ai_cast_assignment_mode">分配内容</string>
+    <string name="ai_cast_assignment_dialogue_only">仅分配对白；其他段落按旁白</string>
+    <string name="ai_cast_assignment_all_paragraphs">分配所有段落；让 AI 判断旁白或角色</string>
     <string name="ai_cast_chapter_failed">第 %1$d 章《%2$s》：%3$s</string>
     <string name="ai_cast_run_failed">%1$d 章分配失败</string>
     <string name="ai_cast_resume_from">从第 %1$d 章继续</string>

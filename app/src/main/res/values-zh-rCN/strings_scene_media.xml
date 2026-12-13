@@ -24,6 +24,12 @@
     <string name="scene_media_placement_desc">对应场景在原文锚点之后展示；章节开头可能提前展示本章情节。</string>
     <string name="scene_media_style">统一画风与附加规则</string>
     <string name="scene_media_positive">正面提示词</string>
+    <string name="scene_media_analyze_prompts">AI 分析并调整提示词</string>
+    <string name="scene_media_analyze_prompts_desc">使用所选文本模型提出正面、负面提示词、画风和可复用规则；保存前会先让你确认。</string>
+    <string name="scene_media_analyze_prompts_loading">正在分析提示词…</string>
+    <string name="scene_media_analyze_prompts_result">AI 提示词建议</string>
+    <string name="scene_media_analyze_prompts_confirm">应用建议</string>
+    <string name="scene_media_analyze_prompts_reject">放弃建议</string>
     <string name="scene_media_positive_desc">会加在 AI 生成的场景提示词前。请根据模型使用自然语言或逗号分隔的标签串。</string>
     <string name="scene_media_style_desc">例如：水墨、电影光影、保持人物服装与发型；自动引用本书人物档案和参考图。</string>
     <string name="scene_media_negative">负面提示词</string>

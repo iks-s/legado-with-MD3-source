@@ -1124,6 +1124,7 @@ sealed interface ReadBookIntent {
         val assignScene: Boolean = false,
         /** 跑角色那一趟。纯场景入口给 false：只配乐，不动角色分配。 */
         val rolesPass: Boolean = true,
+        val assignmentMode: io.legado.app.help.readaloud.cast.RoleAssignmentMode = io.legado.app.help.readaloud.cast.RoleAssignmentMode.DialogueOnly,
         /** 范围终点（含，0 基）；-1 = 由 [count] 推出。 */
         val endChapter: Int = -1,
         /** 只重跑这些章（失败/跳过的章）；非空时忽略范围三兄弟。 */

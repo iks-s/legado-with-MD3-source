@@ -35,6 +35,8 @@ import kotlinx.coroutines.sync.withLock
 import io.legado.app.model.cache.CacheDownloadRepository
 
 /** AI 分配执行过程中可实时展示的流式片段（供悬浮窗显示，不参与解析）。 */
+enum class RoleAssignmentMode { DialogueOnly, AllParagraphs }
+
 sealed interface AiCastStream {
     /** 新的一章开始请求，UI 侧据此清空上一章的流式文本。 */
     data class ChapterStart(val chapterTitle: String) : AiCastStream
@@ -86,6 +88,8 @@ class AiCastAssignUseCase(
         /** 只重跑这些章（失败重试）；非空时忽略 [startChapter] / [chapterCount] / [endChapter]。 */
         onlyChapters: List<Int> = emptyList(),
         automatic: Boolean = false,
+        rolesPass: Boolean = true,
+        assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
         onProgress: suspend (Int, String, Int, Int, String?) -> Unit,
         onStream: suspend (AiCastStream) -> Unit = { },
     ): Result<Int> = assignmentMutex.withLock {
@@ -98,9 +102,13 @@ class AiCastAssignUseCase(
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { VoicePoolStore.enabledPoolNames() }
         val preset = withContext(Dispatchers.IO) { AiCastPresetStore.resolvePreset(presetId) }
+        val modeInstruction = when (assignmentMode) {
+            RoleAssignmentMode.DialogueOnly -> "Only dialogue anchors are assignable. Every non-dialogue paragraph remains narration and is not returned."
+            RoleAssignmentMode.AllParagraphs -> "Every paragraph anchor may be assigned. Return narration for ordinary paragraphs using name \"旁白\"; return a character name only when the paragraph is clearly that character's speech or thought."
+        }
         val systemPrompt = AiCastPresetStore.buildSystemPrompt(
             requirement = preset?.instruction ?: AiCastPresetStore.DEFAULT_REQUIREMENT,
-            temporaryInstruction = temporaryInstruction,
+            temporaryInstruction = listOf(temporaryInstruction, modeInstruction).filter(String::isNotBlank).joinToString("\n"),
         )
         val failed = ArrayList<Int>()
         var assignedChapters = 0
@@ -121,6 +129,8 @@ class AiCastAssignUseCase(
             val error = runCatching {
                 assignChapter(
                     book, toc, index, reassign, pools, systemPrompt, reasoningLevel, automatic, onStream,
+                    rolesPass = rolesPass,
+                    assignmentMode = assignmentMode,
                 )
             }.exceptionOrNull()
             // 取消不算失败：这一章没跑完，靠上面写下的 resumeChapter 续跑就够了
@@ -184,6 +194,8 @@ class AiCastAssignUseCase(
         systemPrompt: String,
         reasoningLevel: AiReasoningLevel,
         automatic: Boolean,
+        rolesPass: Boolean = true,
+        assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
         onStream: suspend (AiCastStream) -> Unit,
     ) = withContext(Dispatchers.IO) {
         // isValidName 走标记语法，先装载用户配置的符号
@@ -227,7 +239,7 @@ class AiCastAssignUseCase(
             appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, chapterIndex)
                 .mapTo(hashSetOf()) { it.quoteOrdinal }
         } else emptySet()
-        val windows = buildWindows(paragraphs, anchors).mapNotNull { window ->
+        val windows = buildWindows(paragraphs, anchors, assignmentMode).mapNotNull { window ->
             window.pending.filterNot { it in assignedOrdinals }.takeIf { it.isNotEmpty() }
                 ?.let { CastWindow(window.excerpt, it) }
         }
@@ -405,7 +417,9 @@ class AiCastAssignUseCase(
             currentCoroutineContext().ensureActive()
             val answer = byOrdinal[ordinal] ?: continue
             val raw = answer.name.trim()
-            if (raw.isEmpty() || !CastMarkers.isValidName(raw) || isPlaceholderName(raw)) continue
+            if (ordinal < 0) continue
+            if (raw.isEmpty() || (raw == "旁白" && answer.i >= 0)) continue
+            if (!CastMarkers.isValidName(raw) || isPlaceholderName(raw)) continue
             val name = raw.take(24)
             // 池只给全新角色挑；已有角色一律原样复用，否则同一个人会被换出一堆音色
             val pool = resolvePool(answer.pool, pools, known)
@@ -537,15 +551,21 @@ class AiCastAssignUseCase(
     private fun buildWindows(
         paragraphs: List<String>,
         anchors: List<List<Pair<Int, Int>>>,
+        assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
     ): List<CastWindow> {
         val lines = ArrayList<String>()
         val lineOrdinals = ArrayList<List<Int>>()
         for ((paragraphIndex, hits) in anchors.withIndex()) {
             val paragraph = paragraphs[paragraphIndex]
             if (paragraph.isBlank()) continue
-            if (hits.isEmpty()) {
+            if (hits.isEmpty() && assignmentMode == RoleAssignmentMode.DialogueOnly) {
                 lines += paragraph.trim()
                 lineOrdinals += emptyList<Int>()
+                continue
+            }
+            if (hits.isEmpty()) {
+                lines += "${ANCHOR_OPEN}${-(paragraphIndex + 1)}${ANCHOR_CLOSE}${paragraph.trim()}"
+                lineOrdinals += listOf(-(paragraphIndex + 1))
                 continue
             }
             val startByPos = hits.associate { it.second to it.first }

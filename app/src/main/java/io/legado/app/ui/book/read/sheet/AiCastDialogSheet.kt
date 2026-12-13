@@ -44,6 +44,7 @@ import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.model.AiReasoningLevel
 import io.legado.app.domain.model.AiTaskType
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
+import io.legado.app.help.readaloud.cast.RoleAssignmentMode
 import io.legado.app.help.readaloud.cast.AiCastPresetUi
 import io.legado.app.help.readaloud.cast.AiCastProgress
 import io.legado.app.help.readaloud.cast.CastMemoryMirror
@@ -119,6 +120,7 @@ fun AiCastDialogSheet(
     var dialogueCount by remember(chapterIndex) { mutableIntStateOf(-1) }
     var sceneCount by remember(chapterIndex) { mutableIntStateOf(-1) }
     var reassign by remember { mutableStateOf(false) }
+    var roleAssignmentMode by remember { mutableStateOf(RoleAssignmentMode.DialogueOnly) }
     // 思考过程永远回显，只是默认收起（见 thinkingOpen）；这一行才是真的决定模型想多久
     var reasoningLevel by remember { mutableStateOf(AiReasoningLevel.AUTO) }
     var assignScene by remember { mutableStateOf(sceneOnly) }
@@ -274,6 +276,7 @@ fun AiCastDialogSheet(
                     reasoningLevel = reasoningLevel,
                     assignScene = assignScene || sceneOnly,
                     rolesPass = !sceneOnly,
+                    assignmentMode = roleAssignmentMode,
                 ),
             )
         }
@@ -780,6 +783,27 @@ fun AiCastDialogSheet(
                             color = LegadoTheme.colorScheme.onSurfaceVariant,
                         )
                     }
+                    AppText(
+                        text = stringResource(R.string.ai_cast_assignment_mode),
+                        style = LegadoTheme.typography.bodyLarge,
+                    )
+                    Row(
+                        modifier = Modifier.horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ToggleChip(
+                            label = stringResource(R.string.ai_cast_assignment_dialogue_only),
+                            selected = roleAssignmentMode == RoleAssignmentMode.DialogueOnly,
+                            enabled = !running,
+                            onToggle = { roleAssignmentMode = RoleAssignmentMode.DialogueOnly },
+                        )
+                        ToggleChip(
+                            label = stringResource(R.string.ai_cast_assignment_all_paragraphs),
+                            selected = roleAssignmentMode == RoleAssignmentMode.AllParagraphs,
+                            enabled = !running,
+                            onToggle = { roleAssignmentMode = RoleAssignmentMode.AllParagraphs },
+                        )
+                    }
                     // 分配范围两种模式：「当前章 + 追加 N 章」或「指定起止章」。
                     // 选中的那一种真的决定发出去的是哪些章（见 startCast / castChapterPlan）。
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -961,7 +985,7 @@ private fun AiCastSection(
     NormalCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 20.dp,
-        containerColor = LegadoTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LegadoTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1058,7 +1082,7 @@ private fun AiCastPresetManagePage(
             NormalCard(
                 modifier = Modifier.fillMaxWidth(),
                 cornerRadius = 20.dp,
-                containerColor = LegadoTheme.colorScheme.surfaceContainerHigh,
+                containerColor = LegadoTheme.colorScheme.surface,
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -1217,7 +1241,7 @@ private fun AiCastPresetRow(
     NormalCard(
         modifier = Modifier.fillMaxWidth(),
         cornerRadius = 16.dp,
-        containerColor = LegadoTheme.colorScheme.surfaceContainerHigh,
+        containerColor = LegadoTheme.colorScheme.surface,
     ) {
         Row(
             modifier = Modifier

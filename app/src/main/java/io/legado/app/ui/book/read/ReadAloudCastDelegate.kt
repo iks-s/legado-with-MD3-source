@@ -168,6 +168,8 @@ class ReadAloudCastDelegate(
                     // 推理强度与「显示思考过程」各自独立：强度只由悬浮窗那一行的
                     // reasoningLevel 决定，开关仅控制是否展示思考内容。
                     reasoningLevel = request.reasoningLevel,
+                    rolesPass = request.rolesPass,
+                    assignmentMode = request.assignmentMode,
                     endChapter = request.endChapter,
                     onlyChapters = request.onlyChapters,
                     onProgress = { index, title, done, total, error ->

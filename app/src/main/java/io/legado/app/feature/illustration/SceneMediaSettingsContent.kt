@@ -141,6 +141,12 @@ private fun SceneMediaBasicSettingsContent(
             description = if (availableMediaModels.isEmpty()) stringResource(R.string.scene_media_empty_models) else stringResource(R.string.scene_media_model_desc),
             onValueChange = { onIntent(SceneMediaIntent.Model(it)) },
         )
+        ClickableSettingItem(
+            title = stringResource(if (state.promptAdjustmentLoading) R.string.scene_media_analyze_prompts_loading else R.string.scene_media_analyze_prompts),
+            description = stringResource(R.string.scene_media_analyze_prompts_desc),
+            enabled = state.currentBookUrl != null && state.currentChapterIndex != null && !state.promptAdjustmentLoading,
+            onClick = { if (!state.promptAdjustmentLoading) onIntent(SceneMediaIntent.AnalyzePromptAdjustment) },
+        )
         DropdownListSettingItem(
             title = stringResource(R.string.scene_media_text_model),
             selectedValue = settings.textModelId,
@@ -176,6 +182,25 @@ private fun SceneMediaBasicSettingsContent(
                 )
             }
         }
+    }
+    state.promptAdjustmentError?.let { AppText(it, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(16.dp)) }
+    state.promptAdjustment?.let { proposal ->
+        AppAlertDialog(
+            show = true,
+            title = stringResource(R.string.scene_media_analyze_prompts_result),
+            text = listOfNotNull(
+                proposal.positivePrompt?.let { "Positive: $it" },
+                proposal.negativePrompt?.let { "Negative: $it" },
+                proposal.style?.let { "Style: $it" },
+                proposal.rationale.takeIf(String::isNotBlank)?.let { "Why: $it" },
+                proposal.rules.takeIf { it.isNotEmpty() }?.let { "Rules: ${it.joinToString { rule -> rule.name }}" },
+            ).joinToString("\n\n"),
+            confirmText = stringResource(R.string.scene_media_analyze_prompts_confirm),
+            dismissText = stringResource(R.string.scene_media_analyze_prompts_reject),
+            onDismissRequest = { onIntent(SceneMediaIntent.RejectPromptAdjustment) },
+            onDismiss = { onIntent(SceneMediaIntent.RejectPromptAdjustment) },
+            onConfirm = { onIntent(SceneMediaIntent.ConfirmPromptAdjustment) },
+        )
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_generation_group)) {
         SwitchSettingItem(

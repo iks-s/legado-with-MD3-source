@@ -581,6 +581,7 @@ private fun SheetActionButton(action: SheetAction) {
                 selected = action.selected,
                 icon = action.icon,
                 text = action.text,
+                containerColor = LegadoTheme.colorScheme.surfaceContainer,
                 contentDescription = action.contentDescription,
             )
         } else {
@@ -591,6 +592,7 @@ private fun SheetActionButton(action: SheetAction) {
                 selected = action.selected,
                 icon = action.icon,
                 text = action.text,
+                containerColor = LegadoTheme.colorScheme.surfaceContainer,
                 contentDescription = action.contentDescription,
             )
         }

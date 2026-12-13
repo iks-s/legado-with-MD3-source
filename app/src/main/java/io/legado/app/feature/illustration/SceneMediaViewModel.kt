@@ -89,6 +89,9 @@ data class SceneMediaUiState(
     val imageTestResult: SceneMediaImageTestUiResult? = null,
     val imageTestError: String? = null,
     val visualProfileError: String? = null,
+    val promptAdjustmentLoading: Boolean = false,
+    val promptAdjustment: ScenePromptAdjustment? = null,
+    val promptAdjustmentError: String? = null,
     val translatingPrompts: Boolean = false,
     val translatingPrompt: String? = null,
     val promptTranslations: Map<String, String> = emptyMap(),
@@ -118,6 +121,9 @@ sealed interface SceneMediaIntent {
     data class CharacterPrompt(val value: String) : SceneMediaIntent
     data class AutoVisualProfiles(val value: Boolean) : SceneMediaIntent
     data object GenerateVisualProfiles : SceneMediaIntent
+    data object AnalyzePromptAdjustment : SceneMediaIntent
+    data object ConfirmPromptAdjustment : SceneMediaIntent
+    data object RejectPromptAdjustment : SceneMediaIntent
     data object GenerateWorldStyle : SceneMediaIntent
     data class WorldStyle(val value: String) : SceneMediaIntent
     data class EditVisualProfile(val bookUrl: String, val id: String, val prompt: String?) : SceneMediaIntent
@@ -238,6 +244,9 @@ class SceneMediaViewModel(
             is SceneMediaIntent.WorldStyle -> updateWorldStyle(intent.value)
             SceneMediaIntent.GenerateWorldStyle -> generateWorldStyle()
             SceneMediaIntent.GenerateVisualProfiles -> generateVisualProfiles()
+            SceneMediaIntent.AnalyzePromptAdjustment -> analyzePromptAdjustment()
+            SceneMediaIntent.ConfirmPromptAdjustment -> confirmPromptAdjustment()
+            SceneMediaIntent.RejectPromptAdjustment -> _uiState.update { it.copy(promptAdjustment = null) }
             is SceneMediaIntent.UpdatePreset -> updateSettings { copy(presets = presets.map { if (it.id == intent.value.id) intent.value else it }) }
             is SceneMediaIntent.TogglePreset -> updateSettings { copy(presets = presets.map { if (it.id == intent.id) it.copy(enabled = intent.enabled) else it }) }
             is SceneMediaIntent.DeletePreset -> updateSettings { copy(presets = presets.filterNot { it.id == intent.id }) }
@@ -362,6 +371,47 @@ class SceneMediaViewModel(
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 _uiState.update { it.copy(visualProfileError = safeSceneMediaFailure("Save visual profile", error)) }
             }
+        }
+    }
+
+    private fun analyzePromptAdjustment() {
+        val bookUrl = targetBook.value.url ?: return
+        val chapter = targetBook.value.chapterIndex ?: return
+        if (_uiState.value.promptAdjustmentLoading) return
+        _uiState.update { it.copy(promptAdjustmentLoading = true, promptAdjustmentError = null) }
+        viewModelScope.launch {
+            try {
+                val proposal = repository.analyzePromptAdjustment(bookUrl, chapter)
+                _uiState.update { it.copy(promptAdjustmentLoading = false, promptAdjustment = proposal) }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(promptAdjustmentLoading = false, promptAdjustmentError = safeSceneMediaFailure("Analyze image prompts", error)) }
+            }
+        }
+    }
+
+    private fun confirmPromptAdjustment() {
+        val proposal = _uiState.value.promptAdjustment ?: return
+        viewModelScope.launch {
+            sceneMediaSettingsGateway.update { current ->
+                current.copy(
+                    positivePrompt = proposal.positivePrompt ?: current.positivePrompt,
+                    negativePrompt = proposal.negativePrompt ?: current.negativePrompt,
+                    style = proposal.style ?: current.style,
+                    presets = current.presets + proposal.rules.mapNotNull { rule ->
+                        runCatching {
+                            SceneMediaPresetEntry(
+                                id = java.util.UUID.randomUUID().toString(),
+                                category = SceneMediaPresetCategory.valueOf(rule.category),
+                                name = rule.name.take(100),
+                                text = rule.text.take(1000),
+                                enabled = rule.enabled,
+                                target = SceneMediaPromptTarget.valueOf(rule.target),
+                            )
+                        }.getOrNull()
+                    },
+                )
+            }
+            _uiState.update { it.copy(settings = sceneMediaSettingsGateway.settings.value, promptAdjustment = null) }
         }
     }
 

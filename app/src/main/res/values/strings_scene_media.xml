@@ -24,6 +24,12 @@
     <string name="scene_media_placement_desc">Scene placement appears after its text anchor. Chapter start may reveal events later in the current chapter.</string>
     <string name="scene_media_style">Shared style and additional rules</string>
     <string name="scene_media_positive">Positive prompt</string>
+    <string name="scene_media_analyze_prompts">AI analyze and adjust prompts</string>
+    <string name="scene_media_analyze_prompts_desc">Uses the selected text model to propose positive/negative prompts, style and reusable rules. Review before saving.</string>
+    <string name="scene_media_analyze_prompts_loading">Analyzing prompts…</string>
+    <string name="scene_media_analyze_prompts_result">AI prompt proposal</string>
+    <string name="scene_media_analyze_prompts_confirm">Apply proposal</string>
+    <string name="scene_media_analyze_prompts_reject">Discard proposal</string>
     <string name="scene_media_positive_desc">Added before the generated scene prompt. Use natural language or comma-separated tags according to your image model.</string>
     <string name="scene_media_style_desc">For example: ink painting, cinematic lighting, consistent clothing and hair. Uses this book’s character profiles and available reference images.</string>
     <string name="scene_media_negative">Negative prompt</string>

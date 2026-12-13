@@ -3298,6 +3298,9 @@
     <string name="ai_cast_extra_chapters">Extra chapters</string>
     <string name="ai_cast_extra_summary">Assign after this chapter (0 = this chapter only)</string>
     <string name="ai_cast_range_mode">Chapter range</string>
+    <string name="ai_cast_assignment_mode">Assignment scope</string>
+    <string name="ai_cast_assignment_dialogue_only">Dialogue only; other paragraphs use narration</string>
+    <string name="ai_cast_assignment_all_paragraphs">All paragraphs; let AI assign narration or characters</string>
     <string name="ai_cast_chapter_failed">Chapter %1$d %2$s: %3$s</string>
     <string name="ai_cast_run_failed">%1$d chapter(s) failed</string>
     <string name="ai_cast_resume_from">Continue from chapter %1$d</string>

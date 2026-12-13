@@ -1230,6 +1230,35 @@ class SceneMediaRepository(
             createWorldStyle(book, chapter, content)
         }
 
+    internal suspend fun analyzePromptAdjustment(bookUrl: String, chapterIndex: Int): io.legado.app.domain.model.ScenePromptAdjustment = withSceneRequest {
+        withContext(Dispatchers.IO) {
+            val book = checkNotNull(books.getBook(bookUrl)) { "book unavailable" }
+            val chapter = checkNotNull(books.getChapter(bookUrl, chapterIndex)) { "chapter unavailable" }
+            val content = chapterText(book, null, chapter).take(MAX_INPUT_CHARS)
+            val options = settings.settings.value.effectiveForBook(bookUrl)
+            val model = if (options.textModelId.isBlank()) profiles.getTaskPreset(AiTaskType.CHAT)?.model
+                else profiles.getModelConfig(options.textModelId)
+            checkNotNull(model) { "no text model" }
+            require(AiImageModels.isTextModel(model.provider.protocol, model.modelId, model.capabilities.joinToString(",")))
+            awaitRequestSlot()
+            val response = text.generate(AiGenerateRequest(
+                model = model,
+                messages = listOf(
+                    AiMessage("system", "Analyze the supplied fiction chapter and current scene-image settings. Return JSON only with nullable positivePrompt, negativePrompt, style, rationale, and rules[]. Do not invent plot facts. Keep positive prompts as natural language or comma-separated tags according to the current prompt style. Rules must be short and reusable."),
+                    AiMessage("user", json.encodeToString(mapOf(
+                        "book" to book.name,
+                        "chapter" to chapter.title,
+                        "content" to content,
+                        "current" to mapOf("positivePrompt" to options.positivePrompt, "negativePrompt" to options.negativePrompt, "style" to options.style, "rules" to options.presets),
+                    ))),
+                ),
+                params = model.defaultParams.copy(maxOutputTokens = 1600),
+                timeoutMillis = 90_000,
+            )).getOrThrow().text.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+            json.decodeFromString<io.legado.app.domain.model.ScenePromptAdjustment>(response)
+        }
+    }
+
     /** Save the reader's own wording; it is no longer marked as AI generated. */
     internal suspend fun editWorldStyle(bookUrl: String, text: String): SceneMediaWorldStyle =
         withContext(Dispatchers.IO) {
