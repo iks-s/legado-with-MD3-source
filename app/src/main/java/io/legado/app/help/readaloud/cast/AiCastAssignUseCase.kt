@@ -128,9 +128,17 @@ class AiCastAssignUseCase(
             if (!automatic) persistRunState(book.bookUrl, plan, index, failed)
             val error = runCatching {
                 assignChapter(
-                    book, toc, index, reassign, pools, systemPrompt, reasoningLevel, automatic, onStream,
+                    book = book,
+                    toc = toc,
+                    chapterIndex = index,
+                    reassign = reassign,
+                    pools = pools,
+                    systemPrompt = systemPrompt,
+                    reasoningLevel = reasoningLevel,
+                    automatic = automatic,
                     rolesPass = rolesPass,
                     assignmentMode = assignmentMode,
+                    onStream = onStream,
                 )
             }.exceptionOrNull()
             // 取消不算失败：这一章没跑完，靠上面写下的 resumeChapter 续跑就够了

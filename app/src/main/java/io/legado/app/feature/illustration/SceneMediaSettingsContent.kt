@@ -144,7 +144,6 @@ private fun SceneMediaBasicSettingsContent(
         ClickableSettingItem(
             title = stringResource(if (state.promptAdjustmentLoading) R.string.scene_media_analyze_prompts_loading else R.string.scene_media_analyze_prompts),
             description = stringResource(R.string.scene_media_analyze_prompts_desc),
-            enabled = state.currentBookUrl != null && state.currentChapterIndex != null && !state.promptAdjustmentLoading,
             onClick = { if (!state.promptAdjustmentLoading) onIntent(SceneMediaIntent.AnalyzePromptAdjustment) },
         )
         DropdownListSettingItem(
