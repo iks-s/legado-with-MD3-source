@@ -262,7 +262,7 @@ class SceneMediaViewModel(
             _uiState.update { state ->
                 state.copy(visualProfiles = profiles.map { profile ->
                     val currentState = profile.dynamicStates.filter { it.chapter < chapter || it.chapter == chapter && it.offset <= Int.MAX_VALUE }
-                        .maxWithOrNull(compareBy { it.chapter }.thenBy { it.offset })
+                        .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
                     SceneVisualProfileUi(
                         id = profile.id,
                         name = profile.name,
