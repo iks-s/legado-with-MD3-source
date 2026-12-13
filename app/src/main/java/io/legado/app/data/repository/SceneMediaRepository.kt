@@ -263,6 +263,9 @@ class SceneMediaRepository(
         val chapterIndex: Int = -1,
         val chapterTitle: String = "",
         val updatedAt: Long = 0L,
+        val startedAt: Long = 0L,
+        val finishedAt: Long = 0L,
+        val stage: String = "",
         val generationSettings: SceneMediaSettings? = null,
         // Manual regeneration changes actual options without changing the paid task identity.
         val identityGenerationSettings: SceneMediaSettings? = null,
@@ -299,6 +302,9 @@ class SceneMediaRepository(
         val retryable: Boolean,
         val assets: List<SceneMediaAssetRecord>,
         val updatedAt: Long,
+        val startedAt: Long = 0L,
+        val finishedAt: Long = 0L,
+        val stage: String = "",
         val prompts: List<String> = emptyList(),
         val analysisRequest: String = "",
         val analysisReasoning: String = "",
@@ -442,7 +448,7 @@ class SceneMediaRepository(
                             asset.kind == SceneMediaKind.VIDEO && assetIdPattern.matches(asset.id) && it.isFile && it.length() > 0L
                         }?.let(Uri::fromFile)?.toString()
                         SceneMediaAssetRecord(asset.id, asset.kind, image, videoSource, asset.prompt, asset.seed)
-                    }, task.updatedAt,
+                    }, task.updatedAt, task.startedAt, task.finishedAt, task.stage,
                     // Keep blank entries so a cleared prompt stays addressable and indices are stable.
                     prompts = task.assets.map { it.prompt } + listOfNotNull(task.pending?.prompt),
                     analysisRequest = task.analysisRequest,
@@ -748,6 +754,9 @@ class SceneMediaRepository(
                     generationSettings = options.generationSettings().copy(autoVisualProfiles = options.autoVisualProfiles),
                     paragraph = paragraph,
                     inFlight = true,
+                    startedAt = if (stored.startedAt > 0L && stored.inFlight) stored.startedAt else System.currentTimeMillis(),
+                    finishedAt = 0L,
+                    stage = "准备任务",
                     analysisRequest = "",
                     analysisReasoning = "",
                     analysisResponse = "",
@@ -758,7 +767,8 @@ class SceneMediaRepository(
         }
         if (!entered) return task
         fun pauseBeforeRequest(): Task {
-            task = task.copy(inFlight = false, updatedAt = System.currentTimeMillis()).also { save(key, it) }
+            val now = System.currentTimeMillis()
+            task = task.copy(inFlight = false, finishedAt = now, stage = "已暂停", updatedAt = now).also { save(key, it) }
             return task
         }
         var stage = "检查生成配置"
@@ -848,6 +858,7 @@ class SceneMediaRepository(
                             if (sampled) sampleSceneMediaChapter(content, options.sceneLimit) else emptyList<SceneMediaChapterSegment>()))
                         put("userProfiles", roster.joinToString("\n"))
                         put("visualProfiles", visualRoster.joinToString("\n"))
+                        put("visualTimeline", visuals.flatMap { it.timeline }.takeLast(32).joinToString("\n") { entry -> "chapter ${entry.chapter}: ${entry.summary}; changes: ${entry.stateChanges}" })
                         if (paragraph == null) {
                             put("previousChapterTail", cachedNeighbourText(book, chapter.index - 1).takeLast(1500))
                             put("nextChapterHead", cachedNeighbourText(book, chapter.index + 1).take(1500))
@@ -1522,7 +1533,7 @@ class SceneMediaRepository(
             Build visualProfiles for up to 6 named characters present in this chapter, even with no existing profiles.
             For each: {"name":"exact chapter name","kind":"character","aliases":["only confirmed same-person names present in evidence"],"evidence":"unique exact chapter excerpt, 4-180 chars including name","observed":"English, image-ready stable facts explicitly shown by that excerpt only","assumptions":"English, stable design choices only where unspecified: face, hair, apparent age, height/build and distinguishing features","clothing":"English, clothing actually worn at this evidence position, or empty when unchanged/not stated","expression":"English expression or pose only when shown, otherwise empty","weather":"English weather/environment condition only when shown, otherwise empty","lighting":"English lighting/time-of-day only when shown, otherwise empty","itemState":"English current condition/state for an item, otherwise empty","explicitStableUpdate":false}. If the plot explicitly shows a permanent change to face, hair, height or build, set explicitStableUpdate true; otherwise it must remain false.
             Also describe up to 4 recurring non-human subjects that a drawing must keep stable with kind:item and the same dynamic fields. Describe pets and animals by species, size, fur/feather pattern and markings; weapons by shape, length, material, hilt or blade details; props and effects by colour, shape and glow. Skip one-off background clutter.
-            Keep observed and assumptions at most 320 characters each and dynamic fields at most 160 characters each. Use the first on-page appearance as evidence when possible. Do not infer plot, relationships, concealed identities, off-page knowledge, or future events. Do not reinterpret established or user-specified traits. Face, hair, height and build are static: never change them because a later response guesses differently. Dynamic fields describe only this evidence position; if a field is not changed or stated, return empty so the previous chapter value is inherited. User profiles override generated visuals. Keep scene prompts free of newly inferred character traits; these are appended separately by evidence position. Return visualProfiles:[] when there is nothing grounded.
+            Keep observed and assumptions at most 320 characters each, dynamic fields at most 160 characters each, and timelineSummary/stateChanges at most 600 characters each. Use the first on-page appearance as evidence when possible. Do not infer plot, relationships, concealed identities, off-page knowledge, or future events. Do not reinterpret established or user-specified traits. Face, hair, age appearance, height and build are stable visual fields: preserve them unless the chapter provides direct evidence of a real change. Analyze chapter chronology and state transitions explicitly: dreams, disguises, masks, costumes, injuries, transformations, waking/falling asleep, time skips and changes of identity are chapter state, not permanent appearance. For example, a masked dream scene must not make the waking office worker permanently wear the mask; record the dream and waking state separately. Return timelineSummary and stateChanges when the chapter changes what is currently visible. User profiles override generated visuals. Keep scene prompts free of newly inferred character traits; these are appended separately by evidence position. Return visualProfiles:[] when there is nothing grounded.
         """
         const val MAX_INPUT_CHARS = 20_000
         private const val MAX_ANALYSIS_TRANSCRIPT_CHARS = 12_000

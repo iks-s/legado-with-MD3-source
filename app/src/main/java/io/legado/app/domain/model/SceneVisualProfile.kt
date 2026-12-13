@@ -17,6 +17,8 @@ internal data class SceneVisualProfile(
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
+    /** Chapter-level plot and character-state timeline summaries used to explain changes such as removing a mask. */
+    val timeline: List<SceneVisualTimelineEntry> = emptyList(),
     val manualPrompt: String? = null,
     /** User-authored stable appearance, separate from discovered evidence and assumptions. */
     val manualAppearance: String? = null,
@@ -62,9 +64,23 @@ internal data class SceneVisualProfile(
             // Legacy wardrobe remains a default until a chapter state supplies clothing.
             wardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),
+            timeline.filter { it.chapter <= chapter }.takeLast(3).flatMap { entry ->
+                listOfNotNull(
+                    entry.summary.takeIf(String::isNotBlank)?.let { "chapter ${entry.chapter} plot: $it" },
+                    entry.stateChanges.takeIf(String::isNotBlank)?.let { "chapter ${entry.chapter} state changes: $it" },
+                )
+            }.takeIf { it.isNotEmpty() }?.joinToString("; "),
         ).joinToString("; ")
     }
 }
+
+@Serializable
+internal data class SceneVisualTimelineEntry(
+    val chapter: Int,
+    val summary: String,
+    val evidence: String = "",
+    val stateChanges: String = "",
+)
 
 @Serializable
 internal data class SceneVisualObservation(val text: String, val chapter: Int, val offset: Int, val evidence: String)
@@ -103,6 +119,8 @@ internal data class SceneVisualCandidate(
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
+    val timelineSummary: String = "",
+    val stateChanges: String = "",
     val explicitStableUpdate: Boolean = false,
 )
 
@@ -166,6 +184,14 @@ internal fun mergeSceneVisualProfiles(
         if (existing != null) {
             val profile = existing.value
             if (!profile.visibleAt(chapter, end) || profile.manualPrompt != null) continue
+            val timeline = if (candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank()) {
+                (profile.timeline.filterNot { it.chapter == chapter } + SceneVisualTimelineEntry(
+                    chapter = chapter,
+                    summary = candidate.timelineSummary.trim().take(600),
+                    evidence = evidence,
+                    stateChanges = candidate.stateChanges.trim().take(600),
+                )).takeLast(MAX_SCENE_VISUAL_STATES)
+            } else profile.timeline
             val enrichment = if (profile.observed.isBlank() && observed.isNotBlank() && profile.enrichment == null) {
                 SceneVisualObservation(observed, chapter, end, evidence)
             } else profile.enrichment
@@ -180,16 +206,23 @@ internal fun mergeSceneVisualProfiles(
                     .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
-            if (enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates) {
-                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates)
+            if (enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
+                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline)
             }
             continue
         }
         if (profiles.size >= SCENE_VISUAL_LIMIT) continue
         val kind = if (candidate.kind.trim().lowercase(Locale.ROOT) == KIND_ITEM) KIND_ITEM else KIND_CHARACTER
+        val timeline = listOf(SceneVisualTimelineEntry(
+            chapter = chapter,
+            summary = candidate.timelineSummary.trim().take(600),
+            evidence = evidence,
+            stateChanges = candidate.stateChanges.trim().take(600),
+        )).takeIf { candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank() }.orEmpty()
         profiles += SceneVisualProfile(
             newId(), name, aliases, chapter, start, evidence, end,
             observed = observed,
+            timeline = timeline,
             assumptions = assumptions,
             dynamicStates = listOf(dynamicState).takeIf { hasDynamicState }.orEmpty(),
             stableUpdates = listOf(SceneVisualObservation(observed, chapter, end, evidence))

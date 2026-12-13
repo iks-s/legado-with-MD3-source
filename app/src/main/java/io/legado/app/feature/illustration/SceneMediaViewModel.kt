@@ -46,6 +46,9 @@ data class SceneMediaTaskUi(
     val retryable: Boolean,
     val assets: ImmutableList<SceneMediaAssetUi>,
     val updatedAt: Long,
+    val startedAt: Long = 0L,
+    val finishedAt: Long = 0L,
+    val stage: String = "",
     val prompts: ImmutableList<String> = persistentListOf(),
     val displayPrompts: ImmutableList<String> = persistentListOf(),
     val analysisRequest: String = "",
@@ -171,6 +174,9 @@ class SceneMediaViewModel(
     ) : this(repository, settingsRepository, coordinator, aiProfileGateway, aiTextGateway)
 
     init {
+        viewModelScope.launch {
+            coordinator.historyRevision.collect { targetBook.value.url?.let { refreshHistory(it) } }
+        }
         viewModelScope.launch {
             sceneMediaSettingsGateway.settings.collect { settings -> _uiState.update { it.copy(settings = settings) } }
         }
@@ -307,7 +313,7 @@ class SceneMediaViewModel(
                 SceneMediaTaskUi(r.key, r.key, r.bookUrl, r.bookName, r.chapterIndex, r.chapterTitle, r.complete, r.inFlight,
                     if (r.complete) "Complete" else r.error ?: "Pending", r.error, r.retryable,
                     r.assets.map { SceneMediaAssetUi(it.id, it.kind, it.previewUri, it.videoUri, it.prompt, it.seed) }.toImmutableList(),
-                    r.updatedAt, r.prompts.toImmutableList(), r.prompts.map { promptTranslations[it] ?: it }.toImmutableList(),
+                    r.updatedAt, r.startedAt, r.finishedAt, r.stage, r.prompts.toImmutableList(), r.prompts.map { promptTranslations[it] ?: it }.toImmutableList(),
                     r.analysisRequest, r.analysisReasoning, r.analysisResponse, r.assets.firstNotNullOfOrNull { it.seed })
             }.toImmutableList()) }
         }

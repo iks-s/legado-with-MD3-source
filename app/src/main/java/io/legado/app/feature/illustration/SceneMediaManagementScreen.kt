@@ -316,6 +316,13 @@ private fun SceneMediaTaskCard(
                 task.error != null -> R.string.scene_media_task_failed
                 else -> R.string.scene_media_task_interrupted
             }
+            if (task.stage.isNotBlank() || task.startedAt > 0L) {
+                val elapsed = if (task.startedAt > 0L) {
+                    val end = task.finishedAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    (end - task.startedAt).coerceAtLeast(0L) / 1000L
+                } else 0L
+                AppText("${task.stage.ifBlank { "处理中" }} · ${elapsed / 60}:${(elapsed % 60).toString().padStart(2, '0')}", style = LegadoTheme.typography.bodySmall, color = LegadoTheme.colorScheme.onSurfaceVariant)
+            }
             AppText(
                 text = stringResource(status),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },

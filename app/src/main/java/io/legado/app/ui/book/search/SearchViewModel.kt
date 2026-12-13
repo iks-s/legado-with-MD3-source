@@ -117,6 +117,7 @@ class SearchViewModel(
     private var currentSearchPage = 1
     private var resultCountBeforeCurrentPage = 0
     private var wasSearching = false
+    private var pausedSearchJob: Job? = null
     private var contentQualityJob: Job? = null
 
     init {
@@ -169,6 +170,7 @@ class SearchViewModel(
             SearchIntent.ClearSearchResults -> clearSearchResults()
             SearchIntent.PauseEngine -> {
                 wasSearching = wasSearching || (searchJob?.isActive == true)
+                pausedSearchJob = searchJob
                 searchControl.pause()
             }
 
@@ -176,9 +178,10 @@ class SearchViewModel(
                 searchControl.resume()
                 if (wasSearching) {
                     val state = _uiState.value
-                    if (state.committedQuery.isNotBlank() && searchJob?.isActive != true) {
-                        startSearch(state.committedQuery, currentSearchPage)
+                    if (state.committedQuery.isNotBlank() && pausedSearchJob?.isActive == true) {
+                        searchControl.resume()
                     }
+                    pausedSearchJob = null
                     wasSearching = false
                 }
             }
