@@ -23,6 +23,8 @@
     <string name="scene_media_end">章节结尾</string>
     <string name="scene_media_placement_desc">对应场景在原文锚点之后展示；章节开头可能提前展示本章情节。</string>
     <string name="scene_media_style">统一画风与附加规则</string>
+    <string name="scene_media_positive">正面提示词</string>
+    <string name="scene_media_positive_desc">会加在 AI 生成的场景提示词前。请根据模型使用自然语言或逗号分隔的标签串。</string>
     <string name="scene_media_style_desc">例如：水墨、电影光影、保持人物服装与发型；自动引用本书人物档案和参考图。</string>
     <string name="scene_media_negative">负面提示词</string>
     <string name="scene_media_status">生成状态</string>
@@ -116,7 +118,8 @@
     <string name="scene_media_display_radius">插入图片圆角（dp）</string>
     <string name="scene_media_display_radius_desc">场景图片圆角半径，0 表示直角，最大 48dp。</string>
     <string name="scene_media_aspect_ratio">生图比例</string>
-    <string name="scene_media_aspect_ratio_desc">仅在所选协议和模型支持时发送比例参数；不支持的参数会省略。</string>
+    <string name="scene_media_aspect_ratio_auto">服务商默认</string>
+    <string name="scene_media_aspect_ratio_desc">可选择比例，也可以使用服务商默认值；选择比例后会按协议转换为对应的比例或尺寸参数。</string>
     <string name="scene_media_image_size">图片尺寸（像素）</string>
     <string name="scene_media_image_size_desc">可选正整数宽×高，例如 1024x768。留空使用服务默认尺寸。尚未确认支持的协议或编辑方式会在付费请求前本地拒绝；已知模型限制也会本地检查。</string>
     <string name="scene_media_seed">固定种子</string>

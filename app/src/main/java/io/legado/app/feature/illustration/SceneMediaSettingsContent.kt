@@ -218,8 +218,8 @@ private fun SceneMediaBasicSettingsContent(
             DropdownListSettingItem(
                 title = stringResource(R.string.scene_media_aspect_ratio),
                 selectedValue = settings.imageAspectRatio,
-                displayEntries = arrayOf("1:1", "3:4", "4:3", "9:16", "16:9"),
-                entryValues = arrayOf("1:1", "3:4", "4:3", "9:16", "16:9"),
+                displayEntries = arrayOf(stringResource(R.string.scene_media_aspect_ratio_auto), "1:1", "3:4", "4:3", "9:16", "16:9"),
+                entryValues = arrayOf("", "1:1", "3:4", "4:3", "9:16", "16:9"),
                 description = stringResource(R.string.scene_media_aspect_ratio_desc),
                 onValueChange = { onIntent(SceneMediaIntent.ImageAspectRatio(it)) },
             )
@@ -245,6 +245,11 @@ private fun SceneMediaBasicSettingsContent(
             title = stringResource(R.string.scene_media_retry_chapter),
             description = stringResource(R.string.scene_media_retry_desc),
             onClick = onRetry,
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_positive), settings.positivePrompt, onIntent,
+            description = stringResource(R.string.scene_media_positive_desc),
+            onSave = { onIntent(SceneMediaIntent.Positive(it)) },
         )
         SceneMediaPromptField(
             state, stringResource(R.string.scene_media_negative), settings.negativePrompt, onIntent,

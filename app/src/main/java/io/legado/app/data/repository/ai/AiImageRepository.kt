@@ -112,14 +112,14 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
         throw SceneMediaLocalException(SceneMediaIssue.IMAGE_CONFIGURATION)
     }
     val data = request.image?.dataUrl
-    val ratio = request.aspectRatio.takeIf { it in SUPPORTED_ASPECT_RATIOS } ?: "1:1"
+    val ratio = request.aspectRatio.takeIf { it in SUPPORTED_ASPECT_RATIOS }
     val explicitSize = validatedImageSize(model, request.imageSize, request.image != null)
-    val size = explicitSize.ifEmpty { openAiImageSize(model.modelId, ratio).orEmpty() }.takeIf(String::isNotEmpty)
+    val size = explicitSize.ifEmpty { ratio?.let { openAiImageSize(model.modelId, it).orEmpty() }.orEmpty() }.takeIf(String::isNotEmpty)
     val textPart = mapOf("text" to request.prompt)
     val (path, body) = when (protocol) {
         AiProtocol.AGNES_IMAGES -> "/images/generations" to jsonBody(buildMap {
             put("model", model.modelId); put("prompt", request.prompt)
-            put("size", "1K"); put("ratio", ratio)
+            put("size", "1K"); ratio?.let { put("ratio", it) }
             // Agnes currently documents no fixed-seed request parameter.
             if (data == null) put("return_base64", true)
             put("extra_body", buildMap<String, Any> {
@@ -142,7 +142,10 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
                 add(mapOf("type" to "text", "text" to request.prompt))
                 request.image?.let { add(mapOf("type" to "image", "mime_type" to it.mimeType, "data" to it.base64Data)) }
             })
-            put("response_format", mapOf("type" to "image", "mime_type" to "image/png", "aspect_ratio" to ratio))
+            put("response_format", buildMap<String, Any> {
+                    put("type", "image"); put("mime_type", "image/png")
+                    ratio?.let { put("aspect_ratio", it) }
+                })
         })
         AiProtocol.GEMINI_IMAGES_LEGACY -> {
             require(model.modelId.removePrefix("models/").matches(Regex("[A-Za-z0-9._-]+"))) { "Invalid Gemini model ID" }
@@ -153,13 +156,13 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
                 })))
                 put("generationConfig", buildMap {
                     put("responseModalities", listOf("TEXT", "IMAGE"))
-                    put("imageConfig", mapOf("aspectRatio" to ratio))
+                    ratio?.let { put("imageConfig", mapOf("aspectRatio" to it)) }
                     request.seed?.let { put("seed", it) }
                 })
             })
         }
         AiProtocol.SEEDREAM_IMAGES -> "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); put("size", explicitSize.ifEmpty { ratioToSeedreamSize(ratio) })
+            put("model", model.modelId); put("prompt", request.prompt); if (explicitSize.isNotEmpty()) put("size", explicitSize) else ratio?.let { put("size", ratioToSeedreamSize(it)) }
             put("response_format", "b64_json"); put("stream", false); put("watermark", false)
             put("sequential_image_generation", "disabled")
             request.seed?.let { put("seed", it) }
@@ -170,18 +173,18 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
             "input" to mapOf("messages" to listOf(mapOf("role" to "user", "content" to buildList {
                 data?.let { add(mapOf("image" to it)) }; add(textPart)
             }))), "parameters" to buildMap {
-                put("n", 1); put("size", explicitSize.replace('x', '*').ifEmpty { ratioToDashScopeSize(ratio) }); put("prompt_extend", false)
+                put("n", 1); if (explicitSize.isNotEmpty()) put("size", explicitSize.replace('x', '*')) else ratio?.let { put("size", ratioToDashScopeSize(it)) }; put("prompt_extend", false)
                 request.seed?.let { put("seed", it) }
             },
         ))
         AiProtocol.XAI_IMAGES -> (if (data == null) "/images/generations" else "/images/edits") to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); put("n", 1); put("response_format", "b64_json"); put("aspect_ratio", ratio)
+            put("model", model.modelId); put("prompt", request.prompt); put("n", 1); put("response_format", "b64_json"); ratio?.let { put("aspect_ratio", it) }
             data?.let { put("image", mapOf("url" to it, "type" to "image_url")) }
         })
         AiProtocol.SILICONFLOW_IMAGES -> "/images/generations" to jsonBody(buildMap {
             put("model", model.modelId); put("prompt", request.prompt)
             request.seed?.let { put("seed", it) }
-            if (data == null) put("image_size", explicitSize.ifEmpty { ratioToImageSize(ratio) }) else put("image", data)
+            if (data == null) { if (explicitSize.isNotEmpty()) put("image_size", explicitSize) else ratio?.let { put("image_size", ratioToImageSize(it)) } } else put("image", data)
         })
         else -> error("Unsupported image protocol")
     }
@@ -198,14 +201,14 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
 private fun jsonBody(value: Any): RequestBody = GSON.toJson(value).toRequestBody("application/json".toMediaType())
 
 private val SUPPORTED_ASPECT_RATIOS = setOf("1:1", "3:4", "4:3", "9:16", "16:9")
-internal fun openAiImageSize(modelId: String, ratio: String): String? = when {
+internal fun openAiImageSize(modelId: String, ratio: String?): String? = when {
     modelId.startsWith("dall-e-2") -> "1024x1024"
     modelId.startsWith("dall-e-3") -> when (ratio) {
         "3:4", "9:16" -> "1024x1792"
         "4:3", "16:9" -> "1792x1024"
         else -> "1024x1024"
     }
-    modelId == "gpt-image-2" -> ratioToImageSize(ratio)
+    modelId == "gpt-image-2" -> ratio?.let(::ratioToImageSize)
     modelId in setOf("gpt-image-1", "gpt-image-1-mini", "gpt-image-1.5", "chatgpt-image-latest") -> when (ratio) {
         "3:4", "9:16" -> "1024x1536"
         "4:3", "16:9" -> "1536x1024"

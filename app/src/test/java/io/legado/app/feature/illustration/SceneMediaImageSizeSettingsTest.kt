@@ -67,8 +67,10 @@ class SceneMediaImageSizeSettingsTest {
             assertEquals(77L, settings.settings.value.imageSeed)
             vm.onIntent(SceneMediaIntent.ImageSeed(null))
             assertNull(settings.settings.value.imageSeed)
+            vm.onIntent(SceneMediaIntent.ImageAspectRatio(""))
+            assertEquals("", settings.settings.value.imageAspectRatio)
             vm.onIntent(SceneMediaIntent.ImageAspectRatio("unsupported"))
-            assertEquals("4:3", settings.settings.value.imageAspectRatio)
+            assertEquals("", settings.settings.value.imageAspectRatio)
         }
     }
 

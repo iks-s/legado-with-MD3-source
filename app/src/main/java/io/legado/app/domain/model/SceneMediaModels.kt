@@ -67,6 +67,8 @@ data class SceneMediaSettings(
     val sceneLimit: Int = 1,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneSelectionPrompt: String = DEFAULT_SCENE_SELECTION_PROMPT,
+    /** Optional positive prompt applied to every generated image after scene analysis. */
+    val positivePrompt: String = "",
     val style: String = "",
     val negativePrompt: String = "",
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -111,13 +113,14 @@ data class SceneMediaSettings(
             else sceneSelectionPrompt.trim().take(8000),
         modelId = modelId.trim(),
         textModelId = textModelId.trim(),
+        positivePrompt = positivePrompt.trim().take(2000),
         style = style.trim().take(1000),
         negativePrompt = negativePrompt.trim().take(1000),
         characterPrompt = characterPrompt.trim().take(1000),
         contentGuard = contentGuard.trim().take(1000),
         displayWidthFraction = displayWidthFraction.coerceIn(0.25f, 1f),
         displayCornerRadiusDp = displayCornerRadiusDp.coerceIn(0f, 48f),
-        imageAspectRatio = imageAspectRatio.takeIf { it in setOf("1:1", "3:4", "4:3", "9:16", "16:9") } ?: "1:1",
+        imageAspectRatio = imageAspectRatio.trim().takeIf { it.isEmpty() || it in setOf("1:1", "3:4", "4:3", "9:16", "16:9") } ?: "",
         // Keep invalid stored values visible so validation can reject them before paid work.
         imageSize = normalizeImageSize(imageSize) ?: imageSize.trim(),
         imageSeed = imageSeed?.coerceAtLeast(0L),
@@ -158,7 +161,7 @@ data class SceneMediaSettings(
             displayWidthFraction = 1f,
             displayCornerRadiusDp = 0f,
             displayFullPage = false,
-            imageAspectRatio = effective.imageAspectRatio,
+            imageAspectRatio = effective.imageAspectRatio.trim(),
             imageSize = normalizeImageSize(effective.imageSize) ?: effective.imageSize.trim(),
             imageSeed = effective.imageSeed,
         )

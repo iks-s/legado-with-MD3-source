@@ -20,6 +20,7 @@ internal fun scenePromptSettingsSnapshot(
     return mapOf(
         "global" to mapOf(
             "style" to settings.style,
+            "positivePrompt" to settings.positivePrompt,
             "negativePrompt" to settings.negativePrompt,
             "contentGuard" to settings.contentGuard,
             "characterPrompt" to settings.characterPrompt,
@@ -74,7 +75,7 @@ internal fun applyScenePromptSettingsPatch(
     args: JsonObject,
     currentBookUrl: String = bookUrl,
 ): SceneMediaSettings {
-    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "style", "negativePrompt", "contentGuard",
+    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
         "visualProfilePatches")
@@ -151,6 +152,7 @@ internal fun applyScenePromptSettingsPatch(
     )
     val books = (before.bookSettings - currentBookUrl + if (updatedBook == SceneMediaBookSettings()) emptyMap() else mapOf(currentBookUrl to updatedBook))
     return before.copy(
+        positivePrompt = text("positivePrompt", before.positivePrompt),
         negativePrompt = text("negativePrompt", before.negativePrompt),
         contentGuard = text("contentGuard", before.contentGuard),
         characterPrompt = text("characterPrompt", before.characterPrompt),

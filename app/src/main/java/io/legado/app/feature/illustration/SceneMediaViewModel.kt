@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
 @Stable
@@ -105,6 +106,7 @@ sealed interface SceneMediaIntent {
     data class Preset(val value: SceneMediaPreset) : SceneMediaIntent
     data class Placement(val value: SceneMediaPlacement) : SceneMediaIntent
     data class Style(val value: String) : SceneMediaIntent
+    data class Positive(val value: String) : SceneMediaIntent
     data class Negative(val value: String) : SceneMediaIntent
     data class ContentGuard(val value: String) : SceneMediaIntent
     data class BookStyle(val value: String) : SceneMediaIntent
@@ -167,6 +169,11 @@ class SceneMediaViewModel(
             sceneMediaSettingsGateway.settings.collect { settings -> _uiState.update { it.copy(settings = settings) } }
         }
         viewModelScope.launch {
+            repository.visualRevision.collect {
+                targetBook.value.url?.let { refreshVisualProfiles(it) }
+            }
+        }
+        viewModelScope.launch {
             combine(aiProfileGateway.observeModels(), aiProfileGateway.observeProviders()) { models, providers ->
                 val providerMap = providers.filter { it.enabled }.associateBy { it.id }
                 models.filter { it.enabled }.mapNotNull { model ->
@@ -174,7 +181,7 @@ class SceneMediaViewModel(
                     val capabilities = AiImageModels.capabilities(model.modelId, model.capabilities)
                     SceneMediaModelOption(
                         id = model.id,
-                        name = "${provider.name} / ${model.displayName} · ${model.modelId}",
+                        name = "${provider.name} / ${model.displayName.trim().ifBlank { model.modelId.trim().take(48) }}",
                         text = AiImageModels.isTextModel(provider.protocol, model.modelId, model.capabilities),
                         image = AiImageModels.supportsOutput(provider.protocol, capabilities),
                         video = provider.protocol in AiProtocol.videoProtocols && AiCapability.VIDEO_GENERATION in capabilities,
@@ -190,6 +197,7 @@ class SceneMediaViewModel(
                 targetBook.value = BookTarget(intent.bookUrl, intent.bookName, intent.chapterIndex)
                 _uiState.update { it.copy(currentBookUrl = intent.bookUrl, currentBookName = intent.bookName, currentChapterIndex = intent.chapterIndex) }
                 refreshHistory(intent.bookUrl)
+                intent.bookUrl?.let { refreshVisualProfiles(it) }
             }
             is SceneMediaIntent.Enable -> updateSettings { copy(enabled = intent.value) }
             is SceneMediaIntent.Lookahead -> updateSettings { copy(lookahead = intent.value.coerceIn(1, 20)) }
@@ -200,13 +208,14 @@ class SceneMediaViewModel(
             is SceneMediaIntent.Preset -> updateSettings { copy(preset = intent.value) }
             is SceneMediaIntent.Placement -> updateSettings { copy(placement = intent.value) }
             is SceneMediaIntent.Style -> updateSettings { copy(style = intent.value) }
+            is SceneMediaIntent.Positive -> updateSettings { copy(positivePrompt = intent.value) }
             is SceneMediaIntent.Negative -> updateSettings { copy(negativePrompt = intent.value) }
             is SceneMediaIntent.ContentGuard -> updateSettings { copy(contentGuard = intent.value) }
             is SceneMediaIntent.BookStyle -> updateBookSettings { copy(style = intent.value) }
             SceneMediaIntent.ResetBookStyle -> updateBookSettings { copy(style = null) }
             is SceneMediaIntent.ImageSeed -> updateSettings { copy(imageSeed = intent.value?.coerceAtLeast(0L)) }
             is SceneMediaIntent.ImageAspectRatio -> {
-                if (intent.value in setOf("1:1", "3:4", "4:3", "9:16", "16:9")) {
+                if (intent.value.isBlank() || intent.value in setOf("1:1", "3:4", "4:3", "9:16", "16:9")) {
                     updateSettings { copy(imageAspectRatio = intent.value) }
                 }
             }
@@ -242,6 +251,43 @@ class SceneMediaViewModel(
             SceneMediaIntent.Retry -> coordinator.retryCurrentChapter()
             SceneMediaIntent.TestImage -> runImageTest()
             else -> Unit
+        }
+    }
+
+    private fun refreshVisualProfiles(bookUrl: String) {
+        viewModelScope.launch {
+            val profiles = repository.visualProfiles(bookUrl)
+            if (targetBook.value.url != bookUrl) return@launch
+            val chapter = targetBook.value.chapterIndex ?: Int.MAX_VALUE
+            _uiState.update { state ->
+                state.copy(visualProfiles = profiles.map { profile ->
+                    val currentState = profile.dynamicStates.filter { it.chapter < chapter || it.chapter == chapter && it.offset <= Int.MAX_VALUE }
+                        .maxWithOrNull(compareBy { it.chapter }.thenBy { it.offset })
+                    SceneVisualProfileUi(
+                        id = profile.id,
+                        name = profile.name,
+                        chapterIndex = profile.firstChapter,
+                        prompt = profile.promptAt(chapter),
+                        assumptions = profile.assumptions,
+                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualState != null,
+                        displayPrompt = profile.promptAt(chapter),
+                        observed = profile.observed,
+                        manualAppearance = profile.manualAppearance,
+                        manualPrompt = profile.manualPrompt,
+                        currentState = currentState?.promptText().orEmpty(),
+                        currentClothing = currentState?.clothing.orEmpty(),
+                        currentExpression = currentState?.expression.orEmpty(),
+                        currentWeather = currentState?.weather.orEmpty(),
+                        currentLighting = currentState?.lighting.orEmpty(),
+                        currentItemState = currentState?.itemState.orEmpty(),
+                        evidence = profile.evidence,
+                        kind = profile.kind,
+                        firstOffset = profile.firstOffset,
+                        currentStateChapter = currentState?.chapter,
+                        currentStateOffset = currentState?.offset,
+                    )
+                }.toImmutableList())
+            }
         }
     }
 
@@ -310,6 +356,7 @@ class SceneMediaViewModel(
         viewModelScope.launch {
             try {
                 repository.updateVisualProfile(bookUrl, id, prompt, appearance, state, resetState)
+                refreshVisualProfiles(bookUrl)
                 _uiState.update { it.copy(visualProfileError = null) }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
@@ -380,6 +427,7 @@ class SceneMediaViewModel(
             try {
                 val updated = repository.generateVisualProfiles(bookUrl, chapterIndex)
                 if (targetBook.value.url != bookUrl || targetBook.value.chapterIndex != chapterIndex) return@launch
+                refreshVisualProfiles(bookUrl)
                 _uiState.update { it.copy(visualGenerationResult = updated) }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error

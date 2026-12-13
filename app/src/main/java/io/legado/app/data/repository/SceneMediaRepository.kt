@@ -1002,6 +1002,7 @@ class SceneMediaRepository(
                     eligibleVisuals.singleOrNull { it.matchesAt(name, chapter.index, plan.anchorOffset) }
                 }.distinctBy { it.id }.take(6)
                 val prompt = task.pending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
+                    options.positivePrompt.takeIf(String::isNotBlank)?.let { append("$it\n") }
                     append(plan.prompt)
                     world?.visualStyle?.takeIf(String::isNotBlank)?.let {
                         append("\nBook-wide art direction (keep every image of this book consistent):\n$it")

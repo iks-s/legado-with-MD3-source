@@ -23,6 +23,8 @@
     <string name="scene_media_end">Chapter end</string>
     <string name="scene_media_placement_desc">Scene placement appears after its text anchor. Chapter start may reveal events later in the current chapter.</string>
     <string name="scene_media_style">Shared style and additional rules</string>
+    <string name="scene_media_positive">Positive prompt</string>
+    <string name="scene_media_positive_desc">Added before the generated scene prompt. Use natural language or comma-separated tags according to your image model.</string>
     <string name="scene_media_style_desc">For example: ink painting, cinematic lighting, consistent clothing and hair. Uses this book’s character profiles and available reference images.</string>
     <string name="scene_media_negative">Negative prompt</string>
     <string name="scene_media_status">Generation status</string>
@@ -116,7 +118,8 @@
     <string name="scene_media_display_radius">Inserted image corner radius (dp)</string>
     <string name="scene_media_display_radius_desc">Corner radius for scene images, from 0 (square corners) to 48 dp.</string>
     <string name="scene_media_aspect_ratio">Generated image ratio</string>
-    <string name="scene_media_aspect_ratio_desc">Sent only when supported by the selected protocol and model; unsupported ratio fields are omitted.</string>
+    <string name="scene_media_aspect_ratio_auto">Provider default</string>
+    <string name="scene_media_aspect_ratio_desc">Choose a ratio or leave it at Provider default. When set, the selected protocol converts it to its supported ratio or size field.</string>
     <string name="scene_media_image_size">Image size (pixels)</string>
     <string name="scene_media_image_size_desc">Optional positive width×height, such as 1024x768. Leave blank for the provider default. Unsupported sizes or edit modes are rejected before paid requests; known model restrictions are checked locally.</string>
     <string name="scene_media_seed">Fixed seed</string>

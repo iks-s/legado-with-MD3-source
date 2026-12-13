@@ -693,7 +693,12 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             is MainRouteTtsCache,
             is MainRouteBookVoiceCasting,
             MainRouteVoicePool,
-            MainRouteVoiceEffect -> true
+            MainRouteVoiceEffect,
+            MainRouteMultiRoleRule,
+            MainRouteBgmPool,
+            MainRouteMultiRoleRecognition,
+            MainRouteCastCapsuleStyle,
+            MainRouteRegexCastRule -> true
             else -> false
         }
         val pageShellShowCapsule = pageShellAloudSettings.showReadAloudCapsule && !isSettingsRoute

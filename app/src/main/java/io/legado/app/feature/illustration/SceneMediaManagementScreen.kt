@@ -141,6 +141,7 @@ internal fun buildScenePromptContext(state: SceneMediaUiState): String = buildSt
     appendLine("[Scene settings]")
     appendLine("Preset: ${state.settings.preset}")
     appendLine("Global style: ${state.settings.style}")
+    appendLine("Positive prompt: ${state.settings.positivePrompt}")
     val book = state.currentBookUrl?.let(state.settings.bookSettings::get)
     appendLine("Book style override (null inherits): ${book?.style}")
     appendLine("Book character rule override (null inherits): ${book?.characterPrompt}")
