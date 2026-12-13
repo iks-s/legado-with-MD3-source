@@ -636,34 +636,6 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                 paneStack.takeLast(2).all { supportsMainPanes(it::class) }
         val currentHasAdaptivePair by rememberUpdatedState(hasAdaptivePair)
         val activeRoute = backStack.lastOrNull()
-        val fullScreenContent =
-            activeRoute is MainRouteReadBook || activeRoute is MainRouteReadManga ||
-                    activeRoute is MainRouteWebView || activeRoute is io.legado.app.ui.rss.read.MainRouteRssRead ||
-                    activeRoute is MainRouteAudioPlay || activeRoute is MainRouteVideoPlay ||
-                    activeRoute == MainRouteReadAloudPlayer
-        val singleRegion = if (!hasAdaptivePair && !fullScreenContent &&
-            adaptiveEnvironment.safeRegions().size > 1
-        ) adaptiveEnvironment.singlePaneBounds() else null
-        val adaptiveDisplayModifier = singleRegion?.let { bounds ->
-            Modifier
-                .absoluteOffset(bounds.left.dp, bounds.top.dp)
-                .requiredSize(bounds.width.dp, bounds.height.dp)
-                .clipToBounds()
-                .consumeWindowInsets(mainAdaptiveInsets)
-        } ?: Modifier.fillMaxSize()
-        SideEffect { navRouteTracker.onBackStackChanged(backStack) }
-        // Nav3 的默认 contentKey 还带路由类型，所以按同一规则重建一个 NavEntry 来比对栈顶。
-        // 覆盖层场景用它决定「是不是最上面那层」，双栏场景用它决定左栏是展开还是收拢。
-        val isTopEntry: (Any) -> Boolean = { contentKey ->
-            backStack.lastOrNull()?.let { top -> NavEntry(top) {}.contentKey == contentKey } == true
-        }
-
-        // 悬浮胶囊是全局叠层：数据来自全局朗读会话与设置，不依赖阅读器是否在栈上。
-        val pageShellPlayerViewModel: ReadAloudPlayerViewModel =
-            org.koin.compose.koinInject()
-        val pageShellPlayerState by pageShellPlayerViewModel.uiState.collectAsStateWithLifecycle()
-        val pageShellAloudSettings by pageShellPlayerViewModel.readAloudSettings
-            .collectAsStateWithLifecycle()
         val isSettingsRoute = when (activeRoute) {
             MainRouteSettings,
             MainRouteSettingsSearch,
@@ -701,6 +673,34 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             MainRouteRegexCastRule -> true
             else -> false
         }
+        val fullScreenContent =
+            activeRoute is MainRouteReadBook || activeRoute is MainRouteReadManga ||
+                    activeRoute is MainRouteWebView || activeRoute is io.legado.app.ui.rss.read.MainRouteRssRead ||
+                    activeRoute is MainRouteAudioPlay || activeRoute is MainRouteVideoPlay ||
+                    activeRoute == MainRouteReadAloudPlayer
+        val singleRegion = if (!hasAdaptivePair && !fullScreenContent &&
+            adaptiveEnvironment.safeRegions().size > 1
+        ) adaptiveEnvironment.singlePaneBounds() else null
+        val adaptiveDisplayModifier = if (isSettingsRoute) Modifier.fillMaxSize() else singleRegion?.let { bounds ->
+            Modifier
+                .absoluteOffset(bounds.left.dp, bounds.top.dp)
+                .requiredSize(bounds.width.dp, bounds.height.dp)
+                .clipToBounds()
+                .consumeWindowInsets(mainAdaptiveInsets)
+        } ?: Modifier.fillMaxSize()
+        SideEffect { navRouteTracker.onBackStackChanged(backStack) }
+        // Nav3 的默认 contentKey 还带路由类型，所以按同一规则重建一个 NavEntry 来比对栈顶。
+        // 覆盖层场景用它决定「是不是最上面那层」，双栏场景用它决定左栏是展开还是收拢。
+        val isTopEntry: (Any) -> Boolean = { contentKey ->
+            backStack.lastOrNull()?.let { top -> NavEntry(top) {}.contentKey == contentKey } == true
+        }
+
+        // 悬浮胶囊是全局叠层：数据来自全局朗读会话与设置，不依赖阅读器是否在栈上。
+        val pageShellPlayerViewModel: ReadAloudPlayerViewModel =
+            org.koin.compose.koinInject()
+        val pageShellPlayerState by pageShellPlayerViewModel.uiState.collectAsStateWithLifecycle()
+        val pageShellAloudSettings by pageShellPlayerViewModel.readAloudSettings
+            .collectAsStateWithLifecycle()
         val pageShellShowCapsule = pageShellAloudSettings.showReadAloudCapsule && !isSettingsRoute
         val pageShellCapsuleScope = rememberCoroutineScope()
 
