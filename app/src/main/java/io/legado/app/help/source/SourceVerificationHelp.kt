@@ -22,6 +22,7 @@ import kotlin.time.Duration.Companion.minutes
  */
 object SourceVerificationHelp {
 
+    private const val CANCELLED_RESULT = "__verification_cancelled__"
     private val waitTime = 1.minutes.inWholeNanoseconds
 
     private val otherSettingsGateway by lazy {
@@ -87,6 +88,7 @@ object SourceVerificationHelp {
         }
         val result = getResult(source.getKey()) ?: throw NoStackTraceException("验证结果为空")
         clearResult(source.getKey())
+        if (result.second == CANCELLED_RESULT) throw NoStackTraceException("验证已取消")
         if (result.second.isEmpty()) throw NoStackTraceException("验证结果为空")
         return result
     }
@@ -121,6 +123,13 @@ object SourceVerificationHelp {
 
     fun checkResult(sourceKey: String) {
         getResult(sourceKey) ?: setResult(sourceKey, "")
+        val thread = IntentData.get<Thread>(getVerificationResultKey(sourceKey))
+        LockSupport.unpark(thread)
+    }
+
+    /** Wake the waiting search without making a dismissed verification look like a fresh retry. */
+    fun cancelResult(sourceKey: String) {
+        if (getResult(sourceKey) == null) setResult(sourceKey, CANCELLED_RESULT)
         val thread = IntentData.get<Thread>(getVerificationResultKey(sourceKey))
         LockSupport.unpark(thread)
     }

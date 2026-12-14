@@ -147,7 +147,7 @@ class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification
     }
 
     override fun onDestroy() {
-        SourceVerificationHelp.checkResult(sourceOrigin!!)
+        sourceOrigin?.let(SourceVerificationHelp::cancelResult)
         super.onDestroy()
         activity?.finish()
     }
