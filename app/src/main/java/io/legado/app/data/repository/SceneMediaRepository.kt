@@ -75,6 +75,7 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
+import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
 
@@ -132,6 +133,13 @@ class SceneMediaRepository(
 
     internal suspend fun visualProfiles(bookUrl: String): List<SceneVisualProfile> = withContext(Dispatchers.IO) {
         synchronized(visualLock) { readVisualProfiles(bookUrl) }
+    }
+
+    /** Read saved knowledge-base character cards for the scene-media editor. */
+    internal suspend fun characterReferences(bookUrl: String): List<BookCharacterProfile> = withContext(Dispatchers.IO) {
+        knowledge.getCharacterProfiles(bookUrl, 120).filter {
+            it.status == BookCharacterProfile.STATUS_ACTIVE
+        }
     }
 
     private fun visualFile(bookUrl: String) = File(directory, "visual-${digest(bookUrl)}.profiles")
@@ -1004,7 +1012,9 @@ class SceneMediaRepository(
                 // Paid calls only continue while the automatic worker still owns the generation,
                 // except for an explicit one-shot request from the management screen.
                 if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
-                val cast = characters.filter { it.name in plan.characters }.take(6)
+                val cast = characters.filter { profile ->
+                    plan.characters.any { requested -> characterProfileMatches(profile, requested) }
+                }.take(6)
                 val eligibleVisuals = visuals.filter { profile ->
                     profile.visibleAt(chapter.index, plan.anchorOffset) &&
                         cast.none { it.source == BookCharacterProfile.SOURCE_USER && profile.matches(it.name) }
@@ -1018,8 +1028,13 @@ class SceneMediaRepository(
                     world?.visualStyle?.takeIf(String::isNotBlank)?.let {
                         append("\nBook-wide art direction (keep every image of this book consistent):\n$it")
                     }
-                    val manualCast = cast.filter { it.source == BookCharacterProfile.SOURCE_USER }
-                    if (manualCast.isNotEmpty()) append("\nUser character continuity:\n${manualCast.joinToString("\n", transform = ::characterDescription)}")
+                    val manualCast = cast.filter { profile ->
+                        profile.source == BookCharacterProfile.SOURCE_USER || listOf(
+                            profile.visualGender, profile.age, profile.appearance, profile.clothing,
+                            profile.animePrototype, profile.sceneItemPrompt, profile.personality, profile.summary,
+                        ).any { it.isNotBlank() }
+                    }
+                    if (manualCast.isNotEmpty()) append("\nSaved character continuity and anime references:\n${manualCast.joinToString("\n", transform = ::characterDescription)}")
                     if (visualCast.isNotEmpty()) append("\nStable character visual design (earlier traits in each description take precedence if they conflict):\n${visualCast.joinToString("\n") { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" }}")
                     // Recurring props, pets, weapons and effects that the plan actually mentions.
                     val itemCast = visuals.filter { profile ->
@@ -1190,6 +1205,11 @@ class SceneMediaRepository(
 
     /** Read the saved book-level style bible, if it exists. */
     internal fun worldStyle(bookUrl: String): SceneMediaWorldStyle? = readWorldStyle(bookUrl)
+
+    /** Read the style bible away from the UI thread. */
+    internal suspend fun loadWorldStyle(bookUrl: String): SceneMediaWorldStyle? = withContext(Dispatchers.IO) {
+        synchronized(worldStyleLock) { readWorldStyle(bookUrl) }
+    }
 
     /** Persist book lore and visual art direction together in one atomic profile-file write. */
     internal suspend fun setWorldStyleProfile(bookUrl: String, profile: SceneMediaWorldStyle): SceneMediaWorldStyle = withContext(Dispatchers.IO) {
@@ -1417,6 +1437,13 @@ class SceneMediaRepository(
             runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }.getOrDefault(emptyList())
                 .any { it.isNotBlank() && it in chapter })
 
+    private fun characterProfileMatches(profile: BookCharacterProfile, requested: String): Boolean {
+        if (requested.isBlank()) return false
+        if (profile.name == requested) return true
+        return runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }
+            .getOrDefault(emptyList()).any { it == requested }
+    }
+
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
         append(profile.name)
         listOf(
@@ -1442,6 +1469,11 @@ class SceneMediaRepository(
         val input = when (uri.scheme) {
             "content" -> context.contentResolver.openInputStream(uri)
             "file", null -> File(uri.path ?: return null).inputStream()
+            "http", "https" -> URL(value).openConnection().apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                useCaches = true
+            }.getInputStream()
             else -> return null
         } ?: return null
         val bytes = input.use { stream ->

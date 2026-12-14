@@ -133,10 +133,22 @@ internal fun buildScenePromptContext(state: SceneMediaUiState): String = buildSt
         appendLine(it.visualStyle)
         appendLine("Summary: ${it.summary}")
     }
+    state.characterReferences.forEach { reference ->
+        appendLine("[Saved anime character reference: ${reference.name}, id=${reference.id}]")
+        if (reference.animePrototype.isNotBlank()) appendLine("Anime prototype: ${reference.animePrototype}")
+        if (reference.appearance.isNotBlank()) appendLine("Appearance: ${reference.appearance}")
+        if (reference.clothing.isNotBlank()) appendLine("Clothing: ${reference.clothing}")
+        if (reference.avatarUri != null) appendLine("Reference image: ${reference.avatarUri}")
+    }
     state.visualProfiles.forEach { profile ->
         appendLine("[Character visual profile: ${profile.name}, id=${profile.id}]")
         appendLine(profile.prompt)
         if (profile.assumptions.isNotBlank()) appendLine("Assumptions: ${profile.assumptions}")
+        profile.timeline.forEach { entry ->
+            appendLine("Timeline chapter ${entry.chapter + 1}: ${entry.summary}")
+            if (entry.stateChanges.isNotBlank()) appendLine("State changes: ${entry.stateChanges}")
+            if (entry.evidence.isNotBlank()) appendLine("Evidence: ${entry.evidence}")
+        }
     }
     appendLine("[Scene settings]")
     appendLine("Preset: ${state.settings.preset}")

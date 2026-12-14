@@ -199,4 +199,11 @@
     <string name="scene_media_prompt_layers_desc">Shared defaults apply first, then this book’s style and character rules, confirmed profile corrections, current-scene instructions, and one-shot generation rules. Negative prompts exclude elements. Creative style never overrides content safety or content limits.</string>
     <string name="scene_media_prompt_budget_desc">Image prompts are limited to 32,000 characters. Analysis prompts must fit the provider budget; source chapter text is not silently truncated.</string>
     <string name="scene_media_profile_override_desc">This is a whole-prompt override. Reset restores the generated prompt; blank clears the override.</string>
+    <string name="scene_media_character_references_section">Saved character references</string>
+    <string name="scene_media_character_references_empty">No saved character cards are available for this book.</string>
+    <string name="scene_media_character_anime_reference">Anime reference: %1$s</string>
+    <string name="scene_media_character_clothing">Clothing: %1$s</string>
+    <string name="scene_media_character_scene_item">Scene item: %1$s</string>
+    <string name="scene_media_visual_profile_timeline">Chapter timeline</string>
+    <string name="scene_media_visual_profile_timeline_chapter">Chapter %1$d</string>
 </resources>

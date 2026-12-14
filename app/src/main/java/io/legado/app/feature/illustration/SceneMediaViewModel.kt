@@ -58,6 +58,26 @@ data class SceneMediaTaskUi(
 )
 
 @Stable
+data class SceneVisualTimelineEntryUi(
+    val chapter: Int,
+    val summary: String,
+    val evidence: String,
+    val stateChanges: String,
+)
+
+@Stable
+data class SceneCharacterReferenceUi(
+    val id: String,
+    val name: String,
+    val avatarUri: String?,
+    val animePrototype: String,
+    val appearance: String,
+    val clothing: String,
+    val sceneItemPrompt: String,
+    val role: String,
+)
+
+@Stable
 data class SceneVisualProfileUi(
     val id: String, val name: String, val chapterIndex: Int, val prompt: String, val assumptions: String,
     val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
@@ -65,6 +85,7 @@ data class SceneVisualProfileUi(
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
     val currentItemState: String = "", val evidence: String = "", val kind: String = "character",
     val currentStateChapter: Int? = null, val currentStateOffset: Int? = null, val firstOffset: Int = 0,
+    val timeline: ImmutableList<SceneVisualTimelineEntryUi> = persistentListOf(),
 )
 
 @Stable
@@ -76,6 +97,7 @@ data class SceneMediaUiState(
     val models: ImmutableList<SceneMediaModelOption> = persistentListOf(),
     val tasks: ImmutableList<SceneMediaTaskUi> = persistentListOf(),
     val visualProfiles: ImmutableList<SceneVisualProfileUi> = persistentListOf(),
+    val characterReferences: ImmutableList<SceneCharacterReferenceUi> = persistentListOf(),
     val generatingVisualProfiles: Boolean = false,
     val visualGenerationResult: Boolean? = null,
     val worldStyle: SceneMediaWorldStyleUi? = null,
@@ -207,7 +229,16 @@ class SceneMediaViewModel(
         when (intent) {
             is SceneMediaIntent.Load -> {
                 targetBook.value = BookTarget(intent.bookUrl, intent.bookName, intent.chapterIndex)
-                _uiState.update { it.copy(currentBookUrl = intent.bookUrl, currentBookName = intent.bookName, currentChapterIndex = intent.chapterIndex) }
+                _uiState.update {
+                    it.copy(
+                        currentBookUrl = intent.bookUrl,
+                        currentBookName = intent.bookName,
+                        currentChapterIndex = intent.chapterIndex,
+                        visualProfiles = persistentListOf(),
+                        characterReferences = persistentListOf(),
+                        worldStyle = null,
+                    )
+                }
                 refreshHistory(intent.bookUrl)
                 intent.bookUrl?.let { refreshVisualProfiles(it) }
             }
@@ -274,8 +305,23 @@ class SceneMediaViewModel(
             val profiles = repository.visualProfiles(bookUrl)
             if (targetBook.value.url != bookUrl) return@launch
             val chapter = targetBook.value.chapterIndex ?: Int.MAX_VALUE
+            val characterReferences = repository.characterReferences(bookUrl).map { profile ->
+                SceneCharacterReferenceUi(
+                    id = profile.id,
+                    name = profile.name,
+                    avatarUri = profile.avatarUri,
+                    animePrototype = profile.animePrototype,
+                    appearance = profile.appearance,
+                    clothing = profile.clothing,
+                    sceneItemPrompt = profile.sceneItemPrompt,
+                    role = profile.role,
+                )
+            }.toImmutableList()
+            val worldStyle = repository.loadWorldStyle(bookUrl)?.let { style ->
+                SceneMediaWorldStyleUi(style.genre, style.summary, style.visualStyle, style.edited)
+            }
             _uiState.update { state ->
-                state.copy(visualProfiles = profiles.map { profile ->
+                state.copy(characterReferences = characterReferences, worldStyle = worldStyle, visualProfiles = profiles.map { profile ->
                     val currentState = profile.dynamicStates.filter { it.chapter < chapter || it.chapter == chapter && it.offset <= Int.MAX_VALUE }
                         .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
                     SceneVisualProfileUi(
@@ -301,6 +347,9 @@ class SceneMediaViewModel(
                         firstOffset = profile.firstOffset,
                         currentStateChapter = currentState?.chapter,
                         currentStateOffset = currentState?.offset,
+                        timeline = profile.timeline.map { entry ->
+                            SceneVisualTimelineEntryUi(entry.chapter, entry.summary, entry.evidence, entry.stateChanges)
+                        }.toImmutableList(),
                     )
                 }.toImmutableList())
             }

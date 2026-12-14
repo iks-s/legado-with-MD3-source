@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import io.legado.app.R
 import io.legado.app.domain.model.SceneMediaKind
 import io.legado.app.domain.model.SceneMediaPlacement
@@ -312,6 +315,35 @@ private fun SceneMediaBookSettingsContent(
             onClick = { onIntent(SceneMediaIntent.ResetBookStyle) },
         )
     }
+    SplicedColumnGroup(title = stringResource(R.string.scene_media_world_style)) {
+        val worldStyle = state.worldStyle
+        SceneMediaPromptField(
+            state = state,
+            title = stringResource(R.string.scene_media_world_style_edit),
+            source = worldStyle?.visualStyle.orEmpty(),
+            onIntent = onIntent,
+            description = stringResource(R.string.scene_media_world_style_edit_desc),
+            onSave = { onIntent(SceneMediaIntent.WorldStyle(it)) },
+        )
+        worldStyle?.genre?.takeIf(String::isNotBlank)?.let {
+            AppText(stringResource(R.string.scene_media_world_style_genre, it), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        worldStyle?.summary?.takeIf(String::isNotBlank)?.let {
+            AppText(it, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        if (worldStyle == null) {
+            AppText(stringResource(R.string.scene_media_world_style_empty), modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        state.worldStyleError?.let { error ->
+            AppText(error, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp))
+        }
+        ClickableSettingItem(
+            title = stringResource(if (state.worldStyleGenerating) R.string.scene_media_world_style_generating else R.string.scene_media_world_style_generate),
+            description = stringResource(R.string.scene_media_world_style_desc),
+            enabled = !state.worldStyleGenerating,
+            onClick = { if (!state.worldStyleGenerating) onIntent(SceneMediaIntent.GenerateWorldStyle) },
+        )
+    }
 }
 
 @Composable
@@ -364,6 +396,41 @@ private fun SceneMediaCharacterSettingsContent(
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     if (bookUrl != null) {
+        SplicedColumnGroup(title = stringResource(R.string.scene_media_character_references_section)) {
+            if (state.characterReferences.isEmpty()) {
+                AppText(stringResource(R.string.scene_media_character_references_empty), modifier = Modifier.padding(16.dp))
+            } else {
+                state.characterReferences.forEach { reference ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        reference.avatarUri?.takeIf(String::isNotBlank)?.let { uri ->
+                            AsyncImage(
+                                model = uri,
+                                contentDescription = reference.name,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.size(56.dp),
+                            )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            AppText(reference.name, style = LegadoTheme.typography.titleSmall)
+                            reference.animePrototype.takeIf(String::isNotBlank)?.let {
+                                AppText(stringResource(R.string.scene_media_character_anime_reference, it))
+                            }
+                            reference.appearance.takeIf(String::isNotBlank)?.let { AppText(it) }
+                            reference.clothing.takeIf(String::isNotBlank)?.let {
+                                AppText(stringResource(R.string.scene_media_character_clothing, it))
+                            }
+                            reference.sceneItemPrompt.takeIf(String::isNotBlank)?.let {
+                                AppText(stringResource(R.string.scene_media_character_scene_item, it))
+                            }
+                        }
+                    }
+                }
+            }
+        }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
             if (state.currentChapterIndex != null) {
                 ClickableSettingItem(
@@ -450,6 +517,17 @@ private fun SceneVisualProfileDialog(
                 AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
                 AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))
                 AppText(stringResource(R.string.scene_media_visual_profile_assumptions, profile.assumptions))
+                if (profile.timeline.isNotEmpty()) {
+                    AppText(stringResource(R.string.scene_media_visual_profile_timeline), style = LegadoTheme.typography.titleSmall)
+                    profile.timeline.forEach { entry ->
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            AppText(stringResource(R.string.scene_media_visual_profile_timeline_chapter, entry.chapter + 1), style = LegadoTheme.typography.labelLarge)
+                            if (entry.summary.isNotBlank()) AppText(entry.summary)
+                            if (entry.stateChanges.isNotBlank()) AppText("状态变化：${entry.stateChanges}")
+                            if (entry.evidence.isNotBlank()) AppText("依据：${entry.evidence}", style = LegadoTheme.typography.bodySmall)
+                        }
+                    }
+                }
                 SceneMediaProfileEditorField(
                     R.string.scene_media_visual_profile_appearance,
                     profile.manualAppearance.orEmpty(),

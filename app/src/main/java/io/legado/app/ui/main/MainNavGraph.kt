@@ -2354,7 +2354,16 @@ private fun MainEntryNavigation.SettingsDestinationContent(
                 onNavigateToTranslation = { pushRoute(MainRouteSettingsTranslation) },
                 onNavigateToAiSummary = { pushRoute(MainRouteSettingsAiSummary) },
                 onNavigateToAiPrompt = { pushRoute(MainRouteSettingsAiPrompt) },
-                onNavigateToSceneMedia = { pushRoute(MainRouteSceneMedia()) },
+                onNavigateToSceneMedia = {
+                    val currentBook = ReadBook.book
+                    pushRoute(
+                        MainRouteSceneMedia(
+                            bookUrl = currentBook?.bookUrl,
+                            bookName = currentBook?.name,
+                            chapterIndex = ReadBook.durChapterIndex.takeIf { currentBook != null && it >= 0 },
+                        ),
+                    )
+                },
             )
         }
         SettingsSearchPage.Translation -> {

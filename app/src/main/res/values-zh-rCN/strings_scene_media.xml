@@ -199,4 +199,11 @@
     <string name="scene_media_prompt_layers_desc">先应用共享默认值，再应用本书画风与角色规则、已确认的档案修正、当前场景指令和本次生成规则。负面提示词用于排除元素。创作画风不得覆盖内容安全规则或内容限制。</string>
     <string name="scene_media_prompt_budget_desc">图像提示词最多 32,000 个字符。分析提示词必须符合服务商预算；章节原文不会被静默截断。</string>
     <string name="scene_media_profile_override_desc">这是完整提示词覆盖。重置会恢复生成的提示词；清空文本会移除覆盖。</string>
+    <string name="scene_media_character_references_section">已保存的人物动漫参考</string>
+    <string name="scene_media_character_references_empty">本书还没有可用的人物卡或参考图。</string>
+    <string name="scene_media_character_anime_reference">动漫人物参考：%1$s</string>
+    <string name="scene_media_character_clothing">服饰：%1$s</string>
+    <string name="scene_media_character_scene_item">场景物品：%1$s</string>
+    <string name="scene_media_visual_profile_timeline">章节时间线</string>
+    <string name="scene_media_visual_profile_timeline_chapter">第 %1$d 章</string>
 </resources>
