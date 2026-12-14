@@ -7,6 +7,7 @@ import io.legado.app.data.entities.SearchBook
 import io.legado.app.domain.gateway.BookSearchGateway
 import io.legado.app.domain.model.BookSearchScope
 import io.legado.app.domain.model.MatchMode
+import io.legado.app.help.source.SourceVerificationHelp
 import io.legado.app.exception.NoStackTraceException
 import io.legado.app.model.webBook.WebBook
 import kotlinx.coroutines.CancellationException
@@ -200,6 +201,9 @@ class SearchBooksUseCase(
                 )
             }
             SourceSearchResult.Found(books, supportsSearchPage)
+        } catch (exception: SourceVerificationHelp.VerificationSkippedException) {
+            coroutineContext.ensureActive()
+            SourceSearchResult.Failed(exception)
         } catch (exception: Throwable) {
             coroutineContext.ensureActive()
             SourceSearchResult.Failed(exception)

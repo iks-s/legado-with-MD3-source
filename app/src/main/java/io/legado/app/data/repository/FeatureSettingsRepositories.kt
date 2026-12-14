@@ -557,6 +557,7 @@ internal fun Preferences.toOtherSettings(): OtherSettings {
         importKeepEnable = compatDsBoolean(PreferKey.importKeepEnable) ?: false,
         fontSort = compatDsInt(PreferKey.fontSort) ?: 0,
         blockSourceBrowser = compatDsBoolean(PreferKey.blockSourceBrowser) ?: false,
+        autoSkipSourceVerification = compatDsBoolean(PreferKey.autoSkipSourceVerification) ?: false,
     )
 }
 
@@ -588,6 +589,7 @@ internal fun OtherSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.importKeepEnable to importKeepEnable,
     PreferKey.fontSort to fontSort,
     PreferKey.blockSourceBrowser to blockSourceBrowser,
+    PreferKey.autoSkipSourceVerification to autoSkipSourceVerification,
 )
 
 class OtherSettingsRepository : OtherSettingsGateway {

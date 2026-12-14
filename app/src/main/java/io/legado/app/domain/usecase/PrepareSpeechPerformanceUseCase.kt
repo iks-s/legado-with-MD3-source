@@ -47,8 +47,8 @@ class PrepareSpeechPerformanceUseCase(
         // Permission is checked against the FINAL voice, including any runtime fallback route.
         val skipReason = when {
             !settings.speechPerformanceEnabled -> SpeechPerformanceReason.Disabled
-            voice.engineType != ReadAloudVoice.ENGINE_HTTP -> SpeechPerformanceReason.UnsupportedVoice
-            voice.engineId !in settings.speechPerformanceHttpEngineIds -> SpeechPerformanceReason.NotPermitted
+            voice.engineType != ReadAloudVoice.ENGINE_HTTP && voice.engineType != ReadAloudVoice.ENGINE_CLOUD -> SpeechPerformanceReason.UnsupportedVoice
+            voice.engineType == ReadAloudVoice.ENGINE_HTTP && voice.engineId !in settings.speechPerformanceHttpEngineIds -> SpeechPerformanceReason.NotPermitted
             !SpeechPerformance.canAnnotate(original) -> SpeechPerformanceReason.UnsuitableText
             else -> null
         }
@@ -136,7 +136,10 @@ class PrepareSpeechPerformanceUseCase(
                     else -> SpeechPerformanceProgress(SpeechPerformanceStage.Ready)
                 }
                 val result = if (valid) {
-                    SpeechSynthesisInput(performed!!, "${SpeechPerformance.VERSION}:$identity:${hash(performed)}")
+                    val (synthesisText, instruction) = if (voice.engineType == ReadAloudVoice.ENGINE_CLOUD) {
+                        SpeechPerformance.cloudInput(original, performed!!)
+                    } else performed!! to ""
+                    SpeechSynthesisInput(synthesisText, "${SpeechPerformance.VERSION}:$identity:${hash(performed)}", instruction)
                 } else plain
                 val cachedProgress = if (progress.stage == SpeechPerformanceStage.Fallback) {
                     progress.copy(retryKey = java.util.UUID.randomUUID().toString())

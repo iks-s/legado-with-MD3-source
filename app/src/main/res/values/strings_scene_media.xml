@@ -206,4 +206,6 @@
     <string name="scene_media_character_scene_item">Scene item: %1$s</string>
     <string name="scene_media_visual_profile_timeline">Chapter timeline</string>
     <string name="scene_media_visual_profile_timeline_chapter">Chapter %1$d</string>
+    <string name="scene_media_visual_profile_timeline_empty">No story timeline has been generated for this character yet.</string>
+    <string name="scene_media_update_visual_profile_ai">AI update this character and story timeline</string>
 </resources>

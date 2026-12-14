@@ -69,6 +69,7 @@ class ReaderAutoCast(
                         reassign = false,
                         presetId = settings.presetId,
                         reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
+                        assignmentMode = AiCastPresetStore.savedRoleAssignmentMode(),
                         automatic = true,
                         onProgress = { _, _, _, _, error ->
                             error?.let { AppLog.put("阅读时自动分配角色失败：$it") }

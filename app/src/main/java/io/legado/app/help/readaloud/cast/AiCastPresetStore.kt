@@ -53,6 +53,7 @@ object AiCastPresetStore {
     private const val KEY_SEED_VERSION = "presetsSeedVersion"
     private const val SEED_VERSION = 3
     private const val KEY_REASONING_LEVEL = "reasoningLevel"
+    private const val KEY_ASSIGNMENT_MODE = "assignmentMode"
     /** 固定行出厂文本的代际：默认文本升级时 +1，并在 [refreshLegacySlotDefaults] 里补上一代原文。 */
     private const val KEY_SLOT_DEFAULT_VERSION = "promptSlotDefaultVersion"
     private const val SLOT_DEFAULT_VERSION = 2
@@ -646,6 +647,15 @@ object AiCastPresetStore {
 
     fun setReasoningLevel(level: AiReasoningLevel) {
         prefs().edit().putString(KEY_REASONING_LEVEL, level.storageValue).apply()
+    }
+
+    fun savedRoleAssignmentMode(): RoleAssignmentMode = when (prefs().getString(KEY_ASSIGNMENT_MODE, null)) {
+        "all_paragraphs" -> RoleAssignmentMode.AllParagraphs
+        else -> RoleAssignmentMode.DialogueOnly
+    }
+
+    fun setRoleAssignmentMode(mode: RoleAssignmentMode) {
+        prefs().edit().putString(KEY_ASSIGNMENT_MODE, if (mode == RoleAssignmentMode.AllParagraphs) "all_paragraphs" else "dialogue_only").apply()
     }
 
     /** [AiCastRunState.resumeChapter] 的「没有要续的章」取值（读取侧据此决定要不要给「继续」入口）。 */

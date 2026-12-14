@@ -206,4 +206,6 @@
     <string name="scene_media_character_scene_item">场景物品：%1$s</string>
     <string name="scene_media_visual_profile_timeline">章节时间线</string>
     <string name="scene_media_visual_profile_timeline_chapter">第 %1$d 章</string>
+    <string name="scene_media_visual_profile_timeline_empty">这个人物还没有生成故事线，先分析当前章节即可。</string>
+    <string name="scene_media_update_visual_profile_ai">让 AI 更新人物属性和故事线</string>
 </resources>

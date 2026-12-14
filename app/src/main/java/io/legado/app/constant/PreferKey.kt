@@ -189,6 +189,7 @@ object PreferKey {
     const val showWaitUpCount = "showWaitUpCount"
     const val clearWebViewData = "clearWebViewData"
     const val blockSourceBrowser = "blockSourceBrowser"
+    const val autoSkipSourceVerification = "autoSkipSourceVerification"
     const val onlyLatestBackup = "onlyLatestBackup"
 
     // —— 视频播放设置 ——

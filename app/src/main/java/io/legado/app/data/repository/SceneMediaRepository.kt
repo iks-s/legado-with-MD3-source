@@ -234,8 +234,7 @@ class SceneMediaRepository(
 
     private suspend fun discoverVisualProfiles(bookUrl: String, chapter: Int, content: String, response: String) =
         withContext(Dispatchers.IO) {
-            val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-            val candidates = json.decodeFromString<VisualResponse>(body).visualProfiles
+            val candidates = json.decodeFromString<VisualResponse>(extractJsonObject(response)).visualProfiles
             synchronized(visualLock) {
                 val existing = readVisualProfiles(bookUrl)
                 val merged = mergeSceneVisualProfiles(existing, candidates, chapter, content) { UUID.randomUUID().toString() }
@@ -1101,7 +1100,7 @@ class SceneMediaRepository(
                         val size = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         BitmapFactory.decodeFile(poster.absolutePath, size)
                         if (size.outWidth <= 0 || size.outHeight <= 0) {
-                            return task.copy(inFlight = false, retryable = true,
+                            return task.copy(inFlight = false, retryable = true, finishedAt = System.currentTimeMillis(),
                                 error = "图片生成失败：服务返回的图片格式无法解码", updatedAt = System.currentTimeMillis()).also { save(key, it) }
                         }
                     }
@@ -1132,12 +1131,13 @@ class SceneMediaRepository(
                 return task.copy(
                     complete = false,
                     inFlight = false,
+                    finishedAt = System.currentTimeMillis(),
                     error = "图片结果文件缺失或损坏，请手动重试任务",
                     retryable = true,
                     updatedAt = System.currentTimeMillis(),
                 ).also { save(key, it) }
             }
-            task = task.copy(complete = true, inFlight = false, error = null, updatedAt = System.currentTimeMillis()).also { save(key, it) }
+            task = task.copy(complete = true, inFlight = false, error = null, finishedAt = System.currentTimeMillis(), updatedAt = System.currentTimeMillis()).also { save(key, it) }
             // Bound the on-disk image cache: newest 20 chapters per book survive.
             runCatching { evictOldChapters(book.bookUrl, chapter.index) }
         } catch (cancelled: CancellationException) {
@@ -1146,13 +1146,14 @@ class SceneMediaRepository(
             throw cancelled
         } catch (_: StorageFull) {
             currentCoroutineContext().ensureActive()
-            task = this.task(key).copy(inFlight = false, error = "存储空间不足，已暂停生成", updatedAt = System.currentTimeMillis())
+            task = this.task(key).copy(inFlight = false, finishedAt = System.currentTimeMillis(), error = "存储空间不足，已暂停生成", updatedAt = System.currentTimeMillis())
             runCatching { save(key, task) }
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             // Failure handling must preserve the latest plan and pending paid output on disk.
             task = this.task(key).copy(
                 inFlight = false,
+                finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
                 updatedAt = System.currentTimeMillis(),
             )
@@ -1431,6 +1432,14 @@ class SceneMediaRepository(
 
     private fun decodePlans(response: String, chapter: String, limit: Int, allowShortAnchors: Boolean = false): List<SceneMediaPlan> =
         decodeSceneMediaPlans(response, chapter, limit, allowShortAnchors)
+
+    private fun extractJsonObject(response: String): String {
+        val text = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val start = text.indexOf('{')
+        val end = text.lastIndexOf('}')
+        require(start >= 0 && end > start) { "AI response has no JSON object" }
+        return text.substring(start, end + 1)
+    }
 
     private fun characterInText(profile: BookCharacterProfile, chapter: String): Boolean =
         profile.name.isNotBlank() && (profile.name in chapter ||

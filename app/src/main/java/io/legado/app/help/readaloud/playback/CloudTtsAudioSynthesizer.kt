@@ -65,6 +65,7 @@ class CloudTtsAudioSynthesizer(
         styleOverride: String = "",
         characterPerformance: CharacterPerformanceProfile? = null,
         roleType: SpeechRoleType = SpeechRoleType.Unknown,
+        performanceInstruction: String = "",
     ): Boolean = withContext(Dispatchers.IO) {
         val engine = engineGateway.get(voice.engineId) ?: return@withContext false
         if (!engine.enabled) return@withContext false
@@ -91,6 +92,7 @@ class CloudTtsAudioSynthesizer(
             characterInstruction.takeIf(String::isNotBlank),
             roleInstruction.takeIf(String::isNotBlank),
             emotionControl.instruction.takeIf(String::isNotBlank),
+            performanceInstruction.takeIf(String::isNotBlank)?.let { "Speech performance: $it" },
         ).joinToString(" ")
         val audio = registry.get(engine.provider).synthesize(
             engine = engine,

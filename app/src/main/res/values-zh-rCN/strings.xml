@@ -1289,6 +1289,7 @@
     <string name="unknown_state">未知状态</string>
     <string name="disable_source">禁用源</string>
     <string name="delete_source">删除源</string>
+    <string name="ignore_verification">忽略本次验证</string>
     <string name="chapter_pay">购买</string>
     <string name="double_page_horizontal">平板/横屏双页</string>
     <string name="open_in_browser">浏览器打开</string>
@@ -1489,6 +1490,8 @@
     <string name="block_source_browser">阻止书源打开内置浏览器</string>
     <string name="block_source_browser_summary">开启后，书源无法通过 java.startBrowser 等接口弹出内置浏览器，等待网页结果的调用会直接报错</string>
     <string name="block_source_browser_error">已阻止书源打开内置浏览器</string>
+    <string name="auto_skip_source_verification">自动跳过需要验证的书源</string>
+    <string name="auto_skip_source_verification_summary">搜索书源时，遇到验证请求直接跳过，不弹出验证窗口。</string>
     <string name="source_tab_list">列表</string>
     <string name="source_tab_web_view">网页</string>
     <string name="layout_type">布局</string>

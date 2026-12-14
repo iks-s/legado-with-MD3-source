@@ -22,6 +22,8 @@ import kotlin.time.Duration.Companion.minutes
  */
 object SourceVerificationHelp {
 
+    class VerificationSkippedException(sourceKey: String) : NoStackTraceException("已自动跳过需要验证的书源：$sourceKey")
+
     private const val CANCELLED_RESULT = "__verification_cancelled__"
     private val waitTime = 1.minutes.inWholeNanoseconds
 
@@ -65,6 +67,9 @@ object SourceVerificationHelp {
         }
 
         clearResult(source.getKey())
+        if (otherSettingsGateway.currentSettings.autoSkipSourceVerification) {
+            throw VerificationSkippedException(source.getKey())
+        }
 
         if (!useBrowser) {
             appCtx.startActivity<VerificationCodeActivity> {

@@ -125,6 +125,11 @@ class VerificationCodeDialog() : BaseDialogFragment(R.layout.dialog_verification
                 dismiss()
             }
 
+            R.id.menu_ignore_verification -> {
+                SourceVerificationHelp.cancelResult(sourceOrigin!!)
+                dismiss()
+            }
+
             R.id.menu_disable_source -> {
                 viewModel.disableSource {
                     dismiss()

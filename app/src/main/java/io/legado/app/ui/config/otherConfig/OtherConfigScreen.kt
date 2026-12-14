@@ -262,6 +262,15 @@ fun OtherConfigScreen(
                         )
                     }
 
+                SearchableSetting("other.auto_skip_source_verification") {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.auto_skip_source_verification),
+                        description = stringResource(R.string.auto_skip_source_verification_summary),
+                        checked = state.autoSkipSourceVerification,
+                        onCheckedChange = { onIntent(OtherConfigIntent.AutoSkipSourceVerificationChanged(it)) },
+                    )
+                }
+
                 SearchableSetting("other.add_to_text_context_menu_t") {
                     SwitchSettingItem(
                         title = stringResource(R.string.add_to_text_context_menu_t),

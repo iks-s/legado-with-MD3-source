@@ -37,6 +37,7 @@ import io.legado.app.domain.model.SceneMediaPromptTarget
 import io.legado.app.domain.model.SceneVisualState
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
+import io.legado.app.ui.widget.components.button.SecondaryButton
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.icon.AppIcon
@@ -365,6 +366,7 @@ private fun SceneMediaCharacterSettingsContent(
             onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], values[2], values[3], values[4])) },
             onResetState = { onIntent(SceneMediaIntent.ResetVisualProfileState(bookUrl, profile.id)) },
             onReset = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) },
+            onGenerate = { if (!state.generatingVisualProfiles) onIntent(SceneMediaIntent.GenerateVisualProfiles) },
         )
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_character_options)) {
@@ -499,6 +501,7 @@ private fun SceneVisualProfileDialog(
     onState: (List<String>) -> Unit,
     onResetState: () -> Unit,
     onReset: () -> Unit,
+    onGenerate: () -> Unit,
 ) {
     AppAlertDialog(
         show = true,
@@ -526,6 +529,12 @@ private fun SceneVisualProfileDialog(
                             if (entry.evidence.isNotBlank()) AppText("依据：${entry.evidence}", style = LegadoTheme.typography.bodySmall)
                         }
                     }
+                } else {
+                    AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
+                    ClickableSettingItem(
+                        title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles else R.string.scene_media_generate_visual_profiles),
+                        onClick = onGenerate,
+                    )
                 }
                 SceneMediaProfileEditorField(
                     R.string.scene_media_visual_profile_appearance,
@@ -546,6 +555,11 @@ private fun SceneVisualProfileDialog(
                     }
                 }
                 AppText(stringResource(R.string.scene_media_visual_profile_state, profile.currentState))
+                ClickableSettingItem(
+                    title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles else R.string.scene_media_update_visual_profile_ai),
+                    description = stringResource(R.string.scene_media_generate_visual_profiles_desc),
+                    onClick = onGenerate,
+                )
                 AppText(stringResource(R.string.scene_media_visual_profile_edit_scope))
                 ScenePromptField(
                     title = stringResource(R.string.scene_media_visual_profile_prompt),
@@ -605,16 +619,32 @@ private fun SceneMediaProfileEditorField(
 
 @Composable
 private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: (SceneMediaIntent) -> Unit) {
+    var showAdd by rememberSaveable { mutableStateOf(false) }
+    var editing by rememberSaveable { mutableStateOf<SceneMediaPresetEntry?>(null) }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_presets)) {
-        SceneMediaPromptField(
-            state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
-            onSave = { onIntent(SceneMediaIntent.Style(it)) },
-        )
-        state.settings.presets.forEach { preset ->
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             SceneMediaPromptField(
-                state, preset.name, preset.text, onIntent,
-                onSave = { onIntent(SceneMediaIntent.UpdatePreset(preset.copy(text = it))) },
+                state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
+                onSave = { onIntent(SceneMediaIntent.Style(it)) },
             )
+            IconButton(onClick = { showAdd = true }) {
+                AppIcon(AppIcons.Add, contentDescription = stringResource(R.string.scene_media_add_preset))
+            }
+        }
+        state.settings.presets.forEach { preset ->
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                SceneMediaPromptField(
+                    state, preset.name, preset.text, onIntent,
+                    onSave = { onIntent(SceneMediaIntent.UpdatePreset(preset.copy(text = it))) },
+                    advanced = true,
+                    content = {
+                        ClickableSettingItem(title = stringResource(R.string.scene_media_edit_preset), onClick = { editing = preset })
+                    },
+                )
+                IconButton(onClick = { onIntent(SceneMediaIntent.DeletePreset(preset.id)) }) {
+                    AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.scene_media_delete))
+                }
+            }
         }
         SceneMediaPromptField(
             state, stringResource(R.string.scene_media_content_guard), state.settings.contentGuard, onIntent,
@@ -622,6 +652,58 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
             onSave = { onIntent(SceneMediaIntent.ContentGuard(it)) },
         )
     }
+    if (showAdd) {
+        ScenePresetEditorDialog(
+            title = stringResource(R.string.scene_media_add_preset),
+            initialName = "",
+            initialText = "",
+            onDismiss = { showAdd = false },
+            onSave = { name, text ->
+                onIntent(SceneMediaIntent.AddPresetFromDescription(SceneMediaPresetCategory.PROMPT, name, text))
+                showAdd = false
+            },
+            onAi = { name, description ->
+                onIntent(SceneMediaIntent.DraftEnglishPreset(SceneMediaPresetCategory.PROMPT, description.ifBlank { name }))
+                showAdd = false
+            },
+        )
+    }
+    editing?.let { preset ->
+        ScenePresetEditorDialog(
+            title = preset.name,
+            initialName = preset.name,
+            initialText = preset.text,
+            onDismiss = { editing = null },
+            onSave = { name, text ->
+                onIntent(SceneMediaIntent.UpdatePreset(preset.copy(name = name, text = text)))
+                editing = null
+            },
+            onAi = { _, description ->
+                onIntent(SceneMediaIntent.DraftEnglishPreset(preset.category, description))
+                editing = null
+            },
+        )
+    }
+}
+
+@Composable
+private fun ScenePresetEditorDialog(
+    title: String,
+    initialName: String,
+    initialText: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Unit,
+    onAi: (String, String) -> Unit,
+) {
+    val name = rememberTextFieldState(initialText = initialName)
+    val text = rememberTextFieldState(initialText = initialText)
+    AppAlertDialog(show = true, title = title, onDismissRequest = onDismiss, confirmText = stringResource(R.string.save), dismissText = stringResource(R.string.cancel), onDismiss = onDismiss, onConfirm = { onSave(name.text.toString(), text.text.toString()) }, content = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppTextField(state = name, modifier = Modifier.fillMaxWidth(), label = stringResource(R.string.scene_media_edit_name))
+            AppTextField(state = text, modifier = Modifier.fillMaxWidth(), label = stringResource(R.string.scene_media_edit_prompt), lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8))
+            SecondaryButton(text = stringResource(R.string.scene_media_draft_english), onClick = { onAi(name.text.toString(), text.text.toString()) })
+        }
+    })
 }
 
 @Composable

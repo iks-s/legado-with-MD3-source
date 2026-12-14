@@ -160,6 +160,7 @@ sealed interface SceneMediaIntent {
     data class TogglePreset(val id: String, val enabled: Boolean) : SceneMediaIntent
     data class DeletePreset(val id: String) : SceneMediaIntent
     data class DraftEnglishPreset(val category: SceneMediaPresetCategory, val description: String) : SceneMediaIntent
+    data class AddPresetFromDescription(val category: SceneMediaPresetCategory, val name: String, val description: String) : SceneMediaIntent
     data class DeleteTask(val key: String) : SceneMediaIntent
     data object ClearFinishedTasks : SceneMediaIntent
     data class RetryTask(val key: String) : SceneMediaIntent
@@ -289,6 +290,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.DeletePreset -> updateSettings { copy(presets = presets.filterNot { it.id == intent.id }) }
             is SceneMediaIntent.AddPreset -> addPreset(intent.category)
             is SceneMediaIntent.DraftEnglishPreset -> draftEnglishPreset(intent.category, intent.description)
+            is SceneMediaIntent.AddPresetFromDescription -> addPresetFromDescription(intent)
             is SceneMediaIntent.TranslatePrompt -> translatePrompt(intent.source)
             SceneMediaIntent.TranslatePrompts -> translateAllPrompts()
             is SceneMediaIntent.DeleteTask -> viewModelScope.launch { coordinator.deleteTask(intent.key); refreshHistory(targetBook.value.url) }
@@ -553,6 +555,13 @@ class SceneMediaViewModel(
             name = category.name.lowercase().replace('_', ' '),
         )
         updateSettings { copy(presets = presets + preset) }
+    }
+
+    private fun addPresetFromDescription(intent: SceneMediaIntent.AddPresetFromDescription) {
+        val name = intent.name.trim().take(100).ifBlank { intent.category.name.lowercase().replace('_', ' ') }
+        val text = intent.description.trim().take(1000)
+        if (text.isBlank()) return
+        updateSettings { copy(presets = presets + SceneMediaPresetEntry(java.util.UUID.randomUUID().toString(), intent.category, name, text)) }
     }
 
     private fun draftEnglishPreset(category: SceneMediaPresetCategory, description: String) {

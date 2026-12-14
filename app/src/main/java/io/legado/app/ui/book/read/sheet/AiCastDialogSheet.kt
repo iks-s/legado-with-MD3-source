@@ -120,7 +120,7 @@ fun AiCastDialogSheet(
     var dialogueCount by remember(chapterIndex) { mutableIntStateOf(-1) }
     var sceneCount by remember(chapterIndex) { mutableIntStateOf(-1) }
     var reassign by remember { mutableStateOf(false) }
-    var roleAssignmentMode by remember { mutableStateOf(RoleAssignmentMode.DialogueOnly) }
+    var roleAssignmentMode by remember(show) { mutableStateOf(AiCastPresetStore.savedRoleAssignmentMode()) }
     // 思考过程永远回显，只是默认收起（见 thinkingOpen）；这一行才是真的决定模型想多久
     var reasoningLevel by remember { mutableStateOf(AiReasoningLevel.AUTO) }
     var assignScene by remember { mutableStateOf(sceneOnly) }
@@ -795,13 +795,19 @@ fun AiCastDialogSheet(
                             label = stringResource(R.string.ai_cast_assignment_dialogue_only),
                             selected = roleAssignmentMode == RoleAssignmentMode.DialogueOnly,
                             enabled = !running,
-                            onToggle = { roleAssignmentMode = RoleAssignmentMode.DialogueOnly },
+                            onToggle = {
+                                roleAssignmentMode = RoleAssignmentMode.DialogueOnly
+                                AiCastPresetStore.setRoleAssignmentMode(RoleAssignmentMode.DialogueOnly)
+                            },
                         )
                         ToggleChip(
                             label = stringResource(R.string.ai_cast_assignment_all_paragraphs),
                             selected = roleAssignmentMode == RoleAssignmentMode.AllParagraphs,
                             enabled = !running,
-                            onToggle = { roleAssignmentMode = RoleAssignmentMode.AllParagraphs },
+                            onToggle = {
+                                roleAssignmentMode = RoleAssignmentMode.AllParagraphs
+                                AiCastPresetStore.setRoleAssignmentMode(RoleAssignmentMode.AllParagraphs)
+                            },
                         )
                     }
                     // 分配范围两种模式：「当前章 + 追加 N 章」或「指定起止章」。

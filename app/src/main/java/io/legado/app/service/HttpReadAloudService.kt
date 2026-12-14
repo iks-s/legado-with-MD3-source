@@ -57,6 +57,7 @@ import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechEngineRoute
 import io.legado.app.domain.model.readaloud.SpeechRoleType
 import io.legado.app.domain.model.readaloud.SpeechSynthesisInput
+import io.legado.app.domain.model.readaloud.SpeechPerformance
 import io.legado.app.domain.usecase.PrepareSpeechPerformanceUseCase
 import io.legado.app.domain.model.readaloud.SpeechVoiceRouter
 import io.legado.app.domain.model.readaloud.SystemTtsVoiceConfig
@@ -1222,6 +1223,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                     styleOverride = cue?.emotion.orEmpty(),
                     characterPerformance = cue?.characterPerformance,
                     roleType = cue?.roleType ?: SpeechRoleType.Unknown,
+                    performanceInstruction = input.performanceInstruction,
                 )
             }
             ReadAloudVoice.ENGINE_HTTP -> {
@@ -1905,7 +1907,9 @@ class HttpReadAloudService : BaseReadAloudService(),
                         "${characterPerformance?.characterId.orEmpty()}:" +
                         "${characterPerformance?.updatedAt.orZero()}:" +
                         "${CloudTtsRoleInstructionMapper.VERSION}:" +
-                        cueRoleType.storageValue
+                        cueRoleType.storageValue + ":" +
+                        "${SpeechPerformance.VERSION}:" +
+                        "${cue?.characterPerformance?.updatedAt.orZero()}"
 
             else -> httpSourceKey(routedVoice, cueEmotion, httpTts)
         }

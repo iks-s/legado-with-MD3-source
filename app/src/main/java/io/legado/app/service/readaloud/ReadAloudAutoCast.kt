@@ -68,6 +68,7 @@ class ReadAloudAutoCast(
                 book = book, startChapter = index, chapterCount = 1, reassign = false,
                 presetId = settings.presetId,
                 reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
+                assignmentMode = AiCastPresetStore.savedRoleAssignmentMode(),
                 automatic = true,
                 onProgress = { _, _, _, _, error -> failure = error },
             ).getOrThrow()

@@ -180,9 +180,14 @@ class SearchViewModel(
                     val state = _uiState.value
                     if (state.committedQuery.isNotBlank() && pausedSearchJob?.isActive == true) {
                         searchControl.resume()
+                        pausedSearchJob = null
+                        wasSearching = false
+                    } else {
+                        // The original job already finished or was cancelled (for example after
+                        // dismissing a verification dialog). Never create a new search here.
+                        pausedSearchJob = null
+                        wasSearching = false
                     }
-                    pausedSearchJob = null
-                    wasSearching = false
                 }
             }
             is SearchIntent.UseHistoryKeyword -> {

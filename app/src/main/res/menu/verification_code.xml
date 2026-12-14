@@ -11,6 +11,11 @@
         app:showAsAction="always" />
 
     <item
+        android:id="@+id/menu_ignore_verification"
+        android:title="@string/ignore_verification"
+        app:showAsAction="never" />
+
+    <item
         android:id="@+id/menu_disable_source"
         android:title="@string/disable_source"
         app:showAsAction="never" />

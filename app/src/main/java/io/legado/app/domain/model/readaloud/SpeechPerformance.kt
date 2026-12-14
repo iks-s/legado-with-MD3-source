@@ -4,6 +4,7 @@ package io.legado.app.domain.model.readaloud
 data class SpeechSynthesisInput(
     val text: String,
     val cacheIdentity: String = "",
+    val performanceInstruction: String = "",
 )
 
 object SpeechPerformance {
@@ -11,6 +12,12 @@ object SpeechPerformance {
     val localTags = setOf("whisper", "soft", "slow", "fast", "emphasis", "stress", "forceful")
 
     /** Conservative: literal source brackets must never be mistaken for generated controls. */
+    fun cloudInput(original: String, performed: String): Pair<String, String> {
+        val tags = Regex("\\[([^]]+)]|<([^>]+)>").findAll(performed).mapNotNull { it.groupValues.drop(1).firstOrNull { value -> value.isNotBlank() } }.toList()
+        val plain = performed.replace(Regex("\\[[^]]+]"), "").replace(Regex("<[^>]+>"), "")
+        return plain to tags.distinct().joinToString(", ").takeIf(String::isNotBlank).orEmpty()
+    }
+
     fun canAnnotate(original: String): Boolean = original.isNotBlank() &&
         original.length <= 6_000 && original.none { it in "[]<>" }
 
