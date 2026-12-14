@@ -78,6 +78,19 @@ internal data class SceneVisualProfile(
 }
 
 @Serializable
+internal data class SceneVisualProfileAiProposal(
+    val stableAppearance: String = "",
+    val clothing: String = "",
+    val expression: String = "",
+    val weather: String = "",
+    val lighting: String = "",
+    val itemState: String = "",
+    val timelineSummary: String = "",
+    val stateChanges: String = "",
+    val evidence: String = "",
+)
+
+@Serializable
 internal data class SceneVisualTimelineEntry(
     val chapter: Int,
     val summary: String,

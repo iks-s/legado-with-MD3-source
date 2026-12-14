@@ -367,7 +367,7 @@ private fun SceneMediaCharacterSettingsContent(
             onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], values[2], values[3], values[4])) },
             onResetState = { onIntent(SceneMediaIntent.ResetVisualProfileState(bookUrl, profile.id)) },
             onReset = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) },
-            onGenerate = { if (!state.generatingVisualProfiles) onIntent(SceneMediaIntent.GenerateVisualProfiles) },
+            onGenerate = { if (!state.visualProfileAiLoading) onIntent(SceneMediaIntent.AnalyzeVisualProfile(profile.id)) },
         )
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_character_options)) {
@@ -562,6 +562,12 @@ private fun SceneVisualProfileDialog(
                     description = stringResource(R.string.scene_media_generate_visual_profiles_desc),
                     onClick = onGenerate,
                 )
+                state.visualProfileAiError?.let { AppText(it, color = LegadoTheme.colorScheme.error) }
+                state.visualProfileAiProposal?.let { proposal ->
+                    AppText("AI 建议：${proposal.stableAppearance.ifBlank { proposal.timelineSummary }}")
+                    ClickableSettingItem(title = stringResource(R.string.confirm), onClick = { onIntent(SceneMediaIntent.ConfirmVisualProfileAi) })
+                    ClickableSettingItem(title = stringResource(R.string.cancel), onClick = { onIntent(SceneMediaIntent.RejectVisualProfileAi) })
+                }
                 AppText(stringResource(R.string.scene_media_visual_profile_edit_scope))
                 ScenePromptField(
                     title = stringResource(R.string.scene_media_visual_profile_prompt),

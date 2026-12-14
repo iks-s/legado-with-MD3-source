@@ -121,6 +121,10 @@ data class SceneMediaUiState(
     val translatingPrompt: String? = null,
     val promptTranslations: Map<String, String> = emptyMap(),
     val canTranslatePrompts: Boolean = true,
+    val visualProfileAiLoading: Boolean = false,
+    val visualProfileAiError: String? = null,
+    val visualProfileAiProposal: SceneVisualProfileAiProposal? = null,
+    val visualProfileAiId: String? = null,
 )
 
 sealed interface SceneMediaIntent {
@@ -146,6 +150,9 @@ sealed interface SceneMediaIntent {
     data class CharacterPrompt(val value: String) : SceneMediaIntent
     data class AutoVisualProfiles(val value: Boolean) : SceneMediaIntent
     data object GenerateVisualProfiles : SceneMediaIntent
+    data class AnalyzeVisualProfile(val id: String) : SceneMediaIntent
+    data object ConfirmVisualProfileAi : SceneMediaIntent
+    data object RejectVisualProfileAi : SceneMediaIntent
     data object AnalyzePromptAdjustment : SceneMediaIntent
     data object ConfirmPromptAdjustment : SceneMediaIntent
     data object RejectPromptAdjustment : SceneMediaIntent
@@ -282,6 +289,9 @@ class SceneMediaViewModel(
             is SceneMediaIntent.WorldStyle -> updateWorldStyle(intent.value)
             SceneMediaIntent.GenerateWorldStyle -> generateWorldStyle()
             SceneMediaIntent.GenerateVisualProfiles -> generateVisualProfiles()
+            is SceneMediaIntent.AnalyzeVisualProfile -> analyzeVisualProfile(intent.id)
+            SceneMediaIntent.ConfirmVisualProfileAi -> confirmVisualProfileAi()
+            SceneMediaIntent.RejectVisualProfileAi -> _uiState.update { it.copy(visualProfileAiProposal = null, visualProfileAiId = null) }
             SceneMediaIntent.AnalyzePromptAdjustment -> analyzePromptAdjustment()
             SceneMediaIntent.ConfirmPromptAdjustment -> confirmPromptAdjustment()
             SceneMediaIntent.RejectPromptAdjustment -> _uiState.update { it.copy(promptAdjustment = null) }
@@ -404,6 +414,37 @@ class SceneMediaViewModel(
 
     private fun translateAllPrompts() {
         viewModelScope.launch { _uiState.value.scenePromptSources().forEach { src -> if (src !in promptTranslations) translatePrompt(src) } }
+    }
+
+    private fun analyzeVisualProfile(id: String) {
+        val bookUrl = targetBook.value.url ?: return
+        val chapter = targetBook.value.chapterIndex ?: return
+        if (_uiState.value.visualProfileAiLoading) return
+        _uiState.update { it.copy(visualProfileAiLoading = true, visualProfileAiError = null, visualProfileAiId = id, visualProfileAiProposal = null) }
+        viewModelScope.launch {
+            try {
+                val proposal = repository.analyzeVisualProfile(bookUrl, id, chapter)
+                _uiState.update { it.copy(visualProfileAiLoading = false, visualProfileAiProposal = proposal) }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(visualProfileAiLoading = false, visualProfileAiError = safeSceneMediaFailure("Analyze visual profile", error)) }
+            }
+        }
+    }
+
+    private fun confirmVisualProfileAi() {
+        val bookUrl = targetBook.value.url ?: return
+        val id = _uiState.value.visualProfileAiId ?: return
+        val proposal = _uiState.value.visualProfileAiProposal ?: return
+        val chapter = targetBook.value.chapterIndex ?: return
+        viewModelScope.launch {
+            try {
+                repository.applyVisualProfileAi(bookUrl, id, chapter, proposal)
+                refreshVisualProfiles(bookUrl)
+                _uiState.update { it.copy(visualProfileAiProposal = null, visualProfileAiId = null, visualProfileAiError = null) }
+            } catch (error: Exception) {
+                _uiState.update { it.copy(visualProfileAiError = safeSceneMediaFailure("Save visual profile AI update", error)) }
+            }
+        }
     }
 
     private fun updateVisualProfileState(intent: SceneMediaIntent.EditVisualProfileState) {
