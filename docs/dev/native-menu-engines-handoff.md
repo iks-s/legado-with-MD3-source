@@ -70,7 +70,7 @@
 - 所有文本改动至少 `git diff --check`；构建用 JDK 21。
 - 减少历史违规时同步下调 `verifyConfigArchitecture` 的 baseline Map（本系列未触碰）。
 - Windows CRLF：`git diff --check` 的 `LF will be replaced by CRLF` 是警告，不是错误。
-- 发布形态 `core` + `comic` 双包；代码 namespace `io.legado.app`，`applicationId` 是 `io.legato.kazusa2`。
+- 发布形态 `core` + `comic` 双包；代码 namespace `io.legado.app`，`applicationId` 是 `io.legato.kazusa`。
 
 ## 2. 架构与三入口契约
 

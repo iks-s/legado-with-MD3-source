@@ -82,7 +82,7 @@ run 使用应用中的 Gateway 和已有配置，密钥始终留在应用，不�
 凭证或思考文本导出到日志／报告。存在多个候选模型时必须传入 profile ID，不自行猜选。
 
 构建并安装 Debug 主包／测试包后，先将图片放入
-`io.legato.kazusa2.debug` 的 `cache/manga-ai-calibration/source.png`。
+`io.legato.kazusa.debug` 的 `cache/manga-ai-calibration/source.png`。
 可用 `adb push` 到 `/data/local/tmp/codex-manga-calibration.png`，再由 `run-as` 复制进缓存，
 校验传输前后 SHA-256。避免通过终端文本 stdin 传 PNG 二进制，部分 Windows ADB 链路会破坏数据。
 
@@ -91,14 +91,14 @@ run 使用应用中的 Gateway 和已有配置，密钥始终留在应用，不�
 adb -s SERIAL shell am instrument -w -r `
   -e mangaAiCalibration inventory `
   -e class io.legado.app.feature.manga.translation.MangaAiCalibrationInstrumentedTest `
-  io.legato.kazusa2.debug.test/androidx.test.runner.AndroidJUnitRunner
+  io.legato.kazusa.debug.test/androidx.test.runner.AndroidJUnitRunner
 
 # 付费手动调用一次，默认要求唯一 deepseek-flash；可显式传 profile ID
 adb -s SERIAL shell am instrument -w -r `
   -e mangaAiCalibration run `
   -e mangaAiCalibrationModel PROFILE_ID `
   -e class io.legado.app.feature.manga.translation.MangaAiCalibrationInstrumentedTest `
-  io.legato.kazusa2.debug.test/androidx.test.runner.AndroidJUnitRunner
+  io.legato.kazusa.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
 实验像素合同增加 `-e mangaAiCalibrationCoordinates pixels`；可用

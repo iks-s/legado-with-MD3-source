@@ -154,7 +154,7 @@ arm64 静态扣除约为 `68.43 - 27.42 - 13.46 - 7.07 = 20.48 MiB`，约 21.5 M
   共用合法声明仍保留，不能通过简单排除 `.so` 造成 Java 入口存在却加载失败。
 - 移走全部默认参数、辅助方法和测试对具体引擎的引用；main 源集不能静态依赖 comic 实现。
   引擎测试进入 comic／运行时测试源集，公共编排和无引擎状态测试仍覆盖 core。
-- `core/comic` Release 使用现有 `io.legato.kazusa2` 和同一签名；它们是可替换的产品配置，不要求并装。
+- `core/comic` Release 使用现有 `io.legato.kazusa` 和同一签名；它们是可替换的产品配置，不要求并装。
   不引入 flavor 专用数据库名或清空设置；验证同签名、同或更高 versionCode 的覆盖安装与应用商店更新。
 - 从 comic 切到 core 后保留已下载模型和缓存，禁止启动时清理；切回后可重新校验使用。
 - 扩展使用独立 applicationId（计划 `io.legato.kazusa.mangaengine`），namespace 继续使用 `io.legado.app` 前缀。
