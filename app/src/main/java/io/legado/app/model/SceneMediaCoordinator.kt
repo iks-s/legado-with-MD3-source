@@ -375,6 +375,9 @@ class SceneMediaCoordinator(
         val book = ReadBook.book?.takeIf { it.bookUrl == session.bookUrl } ?: return
         if (book.isAudio || book.isImage || book.isVideo || book.isLocalManga) return
         val source = ReadBook.bookSource
+        if (repository.worldStyle(book.bookUrl) == null && position.index >= 0) {
+            runCatching { repository.generateWorldStyle(book.bookUrl, position.index) }
+        }
         var completed = 0
         var failure: String? = null
         var failureChapterIndex: Int? = null
