@@ -14,6 +14,8 @@ internal data class SceneVisualProfile(
     val evidenceEnd: Int = firstOffset,
     val observed: String = "",
     val assumptions: String = "",
+    /** Stable textual appearance for image consistency: age, face, hair, build and distinctive traits. */
+    val stableAppearance: String = "",
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
@@ -53,6 +55,7 @@ internal data class SceneVisualProfile(
             latest { it.itemState }?.let { "state: $it" },
         ).joinToString("; ")
         listOfNotNull(
+            stableAppearance.takeIf(String::isNotBlank),
             manualAppearance?.takeIf(String::isNotBlank),
             observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
             stableUpdates.asSequence()
@@ -112,6 +115,7 @@ internal data class SceneVisualCandidate(
     val evidence: String = "",
     val observed: String = "",
     val assumptions: String = "",
+    val stableAppearance: String = "",
     val kind: String = KIND_CHARACTER,
     val wardrobe: String = "",
     val clothing: String = "",
@@ -161,6 +165,7 @@ internal fun mergeSceneVisualProfiles(
         val end = start + evidence.length
         val observed = candidate.observed.trim().take(320)
         val assumptions = candidate.assumptions.trim().take(320)
+        val stableAppearance = candidate.observed.trim().take(800)
         val dynamicState = SceneVisualState(
             chapter = chapter,
             offset = end,
@@ -207,7 +212,7 @@ internal fun mergeSceneVisualProfiles(
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
             if (enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
-                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline)
+                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance)
             }
             continue
         }
@@ -222,6 +227,7 @@ internal fun mergeSceneVisualProfiles(
         profiles += SceneVisualProfile(
             newId(), name, aliases, chapter, start, evidence, end,
             observed = observed,
+            stableAppearance = stableAppearance,
             timeline = timeline,
             assumptions = assumptions,
             dynamicStates = listOf(dynamicState).takeIf { hasDynamicState }.orEmpty(),
