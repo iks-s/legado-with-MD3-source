@@ -340,7 +340,6 @@ private fun SceneMediaBookSettingsContent(
         ClickableSettingItem(
             title = stringResource(if (state.worldStyleGenerating) R.string.scene_media_world_style_generating else R.string.scene_media_world_style_generate),
             description = stringResource(R.string.scene_media_world_style_desc),
-            enabled = !state.worldStyleGenerating,
             onClick = { if (!state.worldStyleGenerating) onIntent(SceneMediaIntent.GenerateWorldStyle) },
         )
     }
