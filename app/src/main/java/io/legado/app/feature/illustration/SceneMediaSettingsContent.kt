@@ -446,6 +446,7 @@ private fun SceneVisualProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(stringResource(R.string.scene_media_visual_profile_kind, profile.kind))
+                if (profile.stableAppearance.isNotBlank()) AppText("稳定外观：${profile.stableAppearance}")
                 AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
                 AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))
                 AppText(stringResource(R.string.scene_media_visual_profile_assumptions, profile.assumptions))

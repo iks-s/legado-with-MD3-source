@@ -60,7 +60,7 @@ data class SceneMediaTaskUi(
 @Stable
 data class SceneVisualProfileUi(
     val id: String, val name: String, val chapterIndex: Int, val prompt: String, val assumptions: String,
-    val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val manualAppearance: String? = null,
+    val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
     val manualPrompt: String? = null, val currentState: String = "", val currentClothing: String = "",
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
     val currentItemState: String = "", val evidence: String = "", val kind: String = "character",
@@ -287,6 +287,7 @@ class SceneMediaViewModel(
                         edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,
+                        stableAppearance = profile.stableAppearance,
                         manualAppearance = profile.manualAppearance,
                         manualPrompt = profile.manualPrompt,
                         currentState = currentState?.promptText().orEmpty(),
