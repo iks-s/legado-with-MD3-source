@@ -359,6 +359,7 @@ private fun SceneMediaCharacterSettingsContent(
     val profile = state.visualProfiles.firstOrNull { it.id == selectedProfile }
     if (profile != null && bookUrl != null) {
         SceneVisualProfileDialog(
+            state = state,
             profile = profile,
             onDismiss = { selectedProfile = null },
             onPrompt = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
@@ -494,6 +495,7 @@ private fun SceneMediaCharacterSettingsContent(
 
 @Composable
 private fun SceneVisualProfileDialog(
+    state: SceneMediaUiState,
     profile: SceneVisualProfileUi,
     onDismiss: () -> Unit,
     onPrompt: (String) -> Unit,
