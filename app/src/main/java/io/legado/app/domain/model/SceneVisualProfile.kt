@@ -78,7 +78,7 @@ internal data class SceneVisualProfile(
 }
 
 @Serializable
-internal data class SceneVisualProfileAiProposal(
+data class SceneVisualProfileAiProposal(
     val stableAppearance: String = "",
     val clothing: String = "",
     val expression: String = "",

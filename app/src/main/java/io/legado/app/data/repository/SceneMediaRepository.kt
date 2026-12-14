@@ -41,7 +41,9 @@ import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaSettings
 import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
 import io.legado.app.domain.model.SceneVisualProfile
+import io.legado.app.domain.model.SceneVisualProfileAiProposal
 import io.legado.app.domain.model.SceneVisualState
+import io.legado.app.domain.model.SceneVisualTimelineEntry
 import io.legado.app.domain.model.SceneVisualCandidate
 import io.legado.app.domain.model.mergeSceneVisualProfiles
 import io.legado.app.domain.model.matches
@@ -1230,13 +1232,13 @@ class SceneMediaRepository(
     }
 
     internal suspend fun applyVisualProfileAi(bookUrl: String, profileId: String, chapterIndex: Int, proposal: SceneVisualProfileAiProposal) = withContext(Dispatchers.IO) {
+        val chapterText = books.getChapter(bookUrl, chapterIndex)?.let { chapter ->
+            books.getBook(bookUrl)?.let { book -> chapterText(book, null, chapter) }
+        }.orEmpty()
         synchronized(visualLock) {
             val entries = readVisualProfiles(bookUrl)
             val profile = entries.first { it.id == profileId }
             val evidence = proposal.evidence.trim().take(180)
-            val chapterText = books.getChapter(bookUrl, chapterIndex)?.let { chapter ->
-                books.getBook(bookUrl)?.let { book -> chapterText(book, null, chapter) }
-            }.orEmpty()
             val validEvidence = evidence.length >= 4 && chapterText.indexOf(evidence) >= 0 && chapterText.indexOf(evidence) == chapterText.lastIndexOf(evidence)
             val timeline = if (validEvidence && (proposal.timelineSummary.isNotBlank() || proposal.stateChanges.isNotBlank())) {
                 (profile.timeline.filterNot { it.chapter == chapterIndex } + SceneVisualTimelineEntry(chapterIndex, proposal.timelineSummary.take(600), evidence, proposal.stateChanges.take(600))).takeLast(32)

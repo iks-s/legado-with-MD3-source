@@ -361,6 +361,7 @@ private fun SceneMediaCharacterSettingsContent(
         SceneVisualProfileDialog(
             state = state,
             profile = profile,
+            onIntent = onIntent,
             onDismiss = { selectedProfile = null },
             onPrompt = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
             onAppearance = { onIntent(SceneMediaIntent.EditVisualProfileAppearance(bookUrl, profile.id, it)) },
@@ -497,6 +498,7 @@ private fun SceneMediaCharacterSettingsContent(
 private fun SceneVisualProfileDialog(
     state: SceneMediaUiState,
     profile: SceneVisualProfileUi,
+    onIntent: (SceneMediaIntent) -> Unit,
     onDismiss: () -> Unit,
     onPrompt: (String) -> Unit,
     onAppearance: (String?) -> Unit,
