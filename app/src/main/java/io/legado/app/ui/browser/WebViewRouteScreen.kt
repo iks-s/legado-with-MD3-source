@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.OpenInBrowser
 import androidx.compose.material.icons.filled.Refresh
@@ -79,6 +81,8 @@ fun WebViewRouteScreen(
     val openInBrowserDescription = stringResource(R.string.open_in_browser)
     val copyUrlDescription = stringResource(R.string.copy_url)
     val confirmDescription = stringResource(R.string.ok)
+    val ignoreVerificationDescription = stringResource(R.string.ignore_verification)
+    val deleteSourceDescription = stringResource(R.string.delete_source)
     val selectOperationTitle = stringResource(R.string.select_operation)
     val saveActionText = stringResource(R.string.action_save)
     val downloadActionText = stringResource(R.string.action_download)
@@ -154,6 +158,26 @@ fun WebViewRouteScreen(
                         imageVector = Icons.Default.ContentCopy,
                         contentDescription = copyUrlDescription,
                     )
+                    if (viewModel.sourceVerificationEnable) {
+                        TopBarActionButton(
+                            onClick = {
+                                SourceVerificationHelp.cancelResult(viewModel.sourceOrigin)
+                                onFinish()
+                            },
+                            imageVector = Icons.Default.Close,
+                            contentDescription = ignoreVerificationDescription,
+                        )
+                        TopBarActionButton(
+                            onClick = {
+                                viewModel.deleteSource {
+                                    SourceVerificationHelp.cancelResult(viewModel.sourceOrigin)
+                                    onFinish()
+                                }
+                            },
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = deleteSourceDescription,
+                        )
+                    }
                     TopBarActionButton(
                         onClick = ::finishWithVerification,
                         imageVector = Icons.Default.Check,

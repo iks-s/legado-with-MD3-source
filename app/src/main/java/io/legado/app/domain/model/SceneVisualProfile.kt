@@ -188,7 +188,9 @@ internal fun mergeSceneVisualProfiles(
         val existing = matches.singleOrNull()
         if (existing != null) {
             val profile = existing.value
-            if (!profile.visibleAt(chapter, end) || profile.manualPrompt != null) continue
+            // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
+            // dynamic state can still be extended when the user asks AI to analyze a new chapter.
+            if (!profile.visibleAt(chapter, end)) continue
             val timeline = if (candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank()) {
                 (profile.timeline.filterNot { it.chapter == chapter } + SceneVisualTimelineEntry(
                     chapter = chapter,

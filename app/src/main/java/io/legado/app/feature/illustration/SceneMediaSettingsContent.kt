@@ -624,15 +624,18 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<SceneMediaPresetEntry?>(null) }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_presets)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-            SceneMediaPromptField(
-                state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
-                onSave = { onIntent(SceneMediaIntent.Style(it)) },
-            )
-            IconButton(onClick = { showAdd = true }) {
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
+            onSave = { onIntent(SceneMediaIntent.Style(it)) },
+        )
+        ClickableSettingItem(
+            title = stringResource(R.string.scene_media_add_preset),
+            description = stringResource(R.string.scene_media_edit_prompt),
+            onClick = { showAdd = true },
+            trailingContent = {
                 AppIcon(AppIcons.Add, contentDescription = stringResource(R.string.scene_media_add_preset))
-            }
-        }
+            },
+        )
         state.settings.presets.forEach { preset ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 SceneMediaPromptField(

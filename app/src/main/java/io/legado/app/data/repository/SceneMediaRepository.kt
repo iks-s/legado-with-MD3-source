@@ -1340,8 +1340,7 @@ class SceneMediaRepository(
             timeoutMillis = 90_000,
         )).getOrThrow().text
         currentCoroutineContext().ensureActive()
-        val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val decoded = json.decodeFromString<WorldStyleResponse>(body)
+        val decoded = json.decodeFromString<WorldStyleResponse>(extractJsonObject(response))
         val style = SceneMediaWorldStyle(
             bookUrl = book.bookUrl,
             genre = decoded.genre.trim().take(60),
