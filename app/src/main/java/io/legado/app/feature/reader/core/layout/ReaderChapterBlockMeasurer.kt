@@ -330,6 +330,14 @@ class ReaderChapterBlockMeasurer(
                         chapterPosition = position,
                     ))
                 }
+                if (narratorCapsuleEnabled && !isTitle && !emittedContent && inline.none { it is ReaderMeasuredInlineItem.RoleCast }) {
+                    inline.add(0, ReaderMeasuredInlineItem.NarratorCast(
+                        renderWidthPx = narratorCapsuleWidthPx,
+                        heightPx = castCapsuleHeightPx,
+                        verticalOffsetPx = castCapsuleVerticalOffsetPx,
+                        chapterPosition = inline.firstOrNull()?.chapterPosition ?: 0,
+                    ))
+                }
                 val leadingIndentItems = if (prefixEnd == null) 0 else inline.takeWhile {
                     it is ReaderMeasuredInlineItem.Text && it.chapterPosition < prefixEnd
                 }.size
