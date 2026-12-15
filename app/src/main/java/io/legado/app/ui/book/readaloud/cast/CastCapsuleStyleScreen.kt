@@ -380,6 +380,14 @@ private fun CapsuleStyleEditor(
                         valueLabel = { "${it.toInt()}%" },
                         onValueChange = { onStyleChange(style.copy(scalePercent = it.toInt())) },
                     )
+                    SliderSettingItem(
+                        title = stringResource(R.string.capsule_style_vertical_offset),
+                        value = style.verticalOffsetPercent.toFloat(),
+                        defaultValue = 50f,
+                        valueRange = 0f..100f,
+                        valueLabel = { "${it.toInt()}%" },
+                        onValueChange = { onStyleChange(style.copy(verticalOffsetPercent = it.toInt())) },
+                    )
                     SwitchSettingItem(
                         title = stringResource(R.string.capsule_style_show_pool),
                         description = stringResource(R.string.capsule_style_show_pool_summary),

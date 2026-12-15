@@ -225,6 +225,7 @@ sealed interface ReaderMeasuredInlineItem {
     data class RoleCast(
         override val widthPx: Float,
         val heightPx: Float,
+        val renderWidthPx: Float = widthPx,
         val verticalOffsetPx: Float = 0f,
         override val chapterPosition: Int,
         val raw: String,
@@ -251,7 +252,7 @@ sealed interface ReaderMeasuredInlineItem {
  */
 private fun ReaderMeasuredInlineItem.tallItemHeightPx(): Float = when (this) {
     is ReaderMeasuredInlineItem.Image -> heightPx
-    is ReaderMeasuredInlineItem.RoleCast -> heightPx
+    is ReaderMeasuredInlineItem.RoleCast -> 0f
     is ReaderMeasuredInlineItem.BgmScene -> heightPx
     else -> 0f
 }
@@ -1029,7 +1030,7 @@ internal class ReaderPaginationSession(
                             bounds = ReaderRect(
                                 x,
                                 capTop,
-                                x + item.widthPx,
+                                x + item.renderWidthPx,
                                 capTop + item.heightPx,
                             ),
                             name = item.name,

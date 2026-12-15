@@ -198,6 +198,7 @@ class ReaderChapterBlockMeasurer(
         name: String, poolLabel: String, withAvatar: Boolean, withEffect: Boolean,
     ) -> Float = { _, _, _, _ -> 0f },
     private val castCapsuleHeightPx: Float = 0f,
+    private val castCapsuleVerticalOffsetPx: Float = 0f,
     /** 未分配占位胶囊宽度：只有一个人形图标。 */
     private val castPlaceholderWidthPx: () -> Float = { 0f },
     /** 这一句最终带不带变声器（段级优先，其次角色全局）。 */
@@ -450,14 +451,15 @@ class ReaderChapterBlockMeasurer(
                                 // 锚点恰在段尾且后面是标记 → 交给标记的已分配胶囊
                                 if (anchorHere && !(offset == pieceEnd && pieceMarker != null)) {
                                     inline += ReaderMeasuredInlineItem.RoleCast(
-                                        widthPx = castPlaceholderWidthPx(),
+                                        widthPx = 0f,
                                         heightPx = castCapsuleHeightPx,
+                                        renderWidthPx = castPlaceholderWidthPx(),
                                         chapterPosition = item.chapterPosition + offset,
                                         raw = "",
                                         name = "",
                                         voicePoolLabel = "",
                                         quoteOrdinal = castTracker.lastCastOrdinal,
-                                        verticalOffsetPx = -castCapsuleHeightPx * 0.5f,
+                                        verticalOffsetPx = castCapsuleVerticalOffsetPx,
                                     )
                                 }
                             }
@@ -466,7 +468,8 @@ class ReaderChapterBlockMeasurer(
                             val markerOrdinal = castTracker!!.lastCastOrdinal
                             val withEffect = castHasVoiceEffect(pieceMarker.name, markerOrdinal)
                             inline += ReaderMeasuredInlineItem.RoleCast(
-                                widthPx = castCapsuleWidthPx(
+                                widthPx = 0f,
+                                renderWidthPx = castCapsuleWidthPx(
                                     pieceMarker.name, pieceMarker.voicePoolLabel, true, withEffect
                                 ),
                                 heightPx = castCapsuleHeightPx,
@@ -476,7 +479,7 @@ class ReaderChapterBlockMeasurer(
                                 voicePoolLabel = pieceMarker.voicePoolLabel,
                                 quoteOrdinal = markerOrdinal,
                                 voiceEffectMark = withEffect,
-                                verticalOffsetPx = -castCapsuleHeightPx * 0.5f,
+                                verticalOffsetPx = castCapsuleVerticalOffsetPx,
                             )
                             offset += pieceMarker.raw.length
                         }
