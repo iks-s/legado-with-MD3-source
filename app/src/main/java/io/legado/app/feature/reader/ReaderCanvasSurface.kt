@@ -2350,6 +2350,13 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
     visibleDecorationCache.styledUnderlines.forEach { it.draw(native) }
     drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = false)
     visibleDecorationCache.overlayRules.forEach { it.draw(native) }
+    // Role capsules are overlays: draw them after text and outside the content clip so a
+    // capsule lifted above the first dialogue line remains visible below the page header.
+    native.restoreToCount(contentClipSave)
+    page.elements.filterIsInstance<ReaderElement.RoleCast>().forEach { element ->
+        drawRoleCast(native, element, castColorArgb, castVariantArgb,
+            io.legado.app.help.readaloud.cast.CastAvatarCache.cached(element.avatarUri))
+    }
 }
 
 /**
