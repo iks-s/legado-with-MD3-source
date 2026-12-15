@@ -162,11 +162,6 @@ class PrepareSpeechPerformanceUseCase(
         }
     }
 
-    private suspend fun cloudProviderSupportsPerformance(voice: ReadAloudVoice): Boolean {
-        val engine = cloudEngines.get(voice.engineId) ?: return false
-        return engine.enabled && engine.provider.supportsSpeechPerformanceInstructions(engine.model)
-    }
-
     private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(Charsets.UTF_8))
         .joinToString("") { "%02x".format(it) }
