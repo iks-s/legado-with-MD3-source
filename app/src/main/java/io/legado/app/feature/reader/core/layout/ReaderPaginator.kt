@@ -222,6 +222,14 @@ sealed interface ReaderMeasuredInlineItem {
      * 多角色分配胶囊（已测量）。raw 为标记原文（占语义坐标；未分配占位胶囊为空串）。
      * [voiceEffectMark] = 这一句最终带变声器，胶囊右端画标记图标（宽度已含）。
      */
+    data class NarratorCast(
+        override val widthPx: Float = 0f,
+        val renderWidthPx: Float,
+        val heightPx: Float,
+        val verticalOffsetPx: Float = 0f,
+        override val chapterPosition: Int,
+    ) : ReaderMeasuredInlineItem
+
     data class RoleCast(
         override val widthPx: Float,
         val heightPx: Float,
@@ -253,6 +261,7 @@ sealed interface ReaderMeasuredInlineItem {
 private fun ReaderMeasuredInlineItem.tallItemHeightPx(): Float = when (this) {
     is ReaderMeasuredInlineItem.Image -> heightPx
     is ReaderMeasuredInlineItem.RoleCast -> 0f
+    is ReaderMeasuredInlineItem.NarratorCast -> 0f
     is ReaderMeasuredInlineItem.BgmScene -> heightPx
     else -> 0f
 }
@@ -1021,6 +1030,13 @@ internal class ReaderPaginationSession(
                         )
                     }
 
+                    is ReaderMeasuredInlineItem.NarratorCast -> {
+                        elements += ReaderElement.NarratorCapsule(
+                            bounds = ReaderRect(x, y + item.verticalOffsetPx, x + item.renderWidthPx, y + item.verticalOffsetPx + item.heightPx),
+                            chapterPosition = item.chapterPosition,
+                            verticalOffsetPx = item.verticalOffsetPx,
+                        )
+                    }
                     is ReaderMeasuredInlineItem.RoleCast -> {
                         // Positive offset moves toward the following line; negative offset places
                         // a capsule above the current line box.

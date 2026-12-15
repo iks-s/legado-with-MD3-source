@@ -3115,7 +3115,8 @@ private fun ReaderPageCanvas(
                 }
             } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
             is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
-            is ReaderElement.RoleCast -> drawRoleCast(
+            is ReaderElement.NarratorCapsule -> drawNarratorCapsule(native, e, castColorArgb, castVariantArgb)
+         is ReaderElement.RoleCast -> drawRoleCast(
                 native, e,
                 castColorArgb,
                 castVariantArgb,
@@ -3622,6 +3623,19 @@ private fun drawBgmScene(
  * 几何与测量侧共用 [io.legado.app.feature.reader.core.cast.CastCapsuleGeometry]，颜色派生自正文色（主题安全）。
  * 圆角、底色、底图、头像形状与位移读 [io.legado.app.help.readaloud.cast.CastCapsuleStyleStore]。
  */
+private fun drawNarratorCapsule(native: android.graphics.Canvas, e: ReaderElement.NarratorCapsule, colorArgb: Int, variantArgb: Int) {
+    val b = e.bounds
+    if (b.width <= 0f || b.height <= 0f) return
+    val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = variantArgb }
+    native.drawRoundRect(android.graphics.RectF(b.left, b.top, b.right, b.bottom), b.height / 2f, b.height / 2f, paint)
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorArgb
+        textSize = b.height * 0.42f
+    }
+    val fm = text.fontMetrics
+    native.drawText("旁白", b.left + b.height * 0.25f, (b.top + b.bottom) / 2f - (fm.ascent + fm.descent) / 2f, text)
+}
+
 private fun drawRoleCast(
     native: android.graphics.Canvas,
     e: ReaderElement.RoleCast,
