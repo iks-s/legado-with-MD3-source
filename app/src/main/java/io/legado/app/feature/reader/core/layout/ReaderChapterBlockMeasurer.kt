@@ -199,6 +199,8 @@ class ReaderChapterBlockMeasurer(
     ) -> Float = { _, _, _, _ -> 0f },
     private val castCapsuleHeightPx: Float = 0f,
     private val castCapsuleVerticalOffsetPx: Float = 0f,
+    private val narratorCapsuleEnabled: Boolean = false,
+    private val narratorCapsuleWidthPx: Float = 0f,
     /** 未分配占位胶囊宽度：只有一个人形图标。 */
     private val castPlaceholderWidthPx: () -> Float = { 0f },
     /** 这一句最终带不带变声器（段级优先，其次角色全局）。 */
