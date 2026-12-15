@@ -254,7 +254,7 @@ object LegacyReaderChapterPaginator {
             castCapsuleHeightPx =
                 if (castOptions.enabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize, roleCapsuleStyle) else 0f,
             castCapsuleVerticalOffsetPx =
-                if (castOptions.enabled) -bodyPaint.textSize * roleCapsuleStyle.verticalOffsetPercent.coerceIn(0, 100) / 100f else 0f,
+                if (castOptions.enabled) -bodyPaint.textSize * roleCapsuleStyle.verticalOffsetPercent.coerceIn(0, 300) / 100f else 0f,
             castPlaceholderWidthPx = {
                 CastCapsuleGeometry.placeholderWidthPx(bodyPaint.textSize, placeholderCapsuleStyle)
             },

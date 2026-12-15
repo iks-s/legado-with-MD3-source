@@ -383,8 +383,8 @@ private fun CapsuleStyleEditor(
                     SliderSettingItem(
                         title = stringResource(R.string.capsule_style_vertical_offset),
                         value = style.verticalOffsetPercent.toFloat(),
-                        defaultValue = 50f,
-                        valueRange = 0f..100f,
+                        defaultValue = 100f,
+                        valueRange = 0f..300f,
                         valueLabel = { "${it.toInt()}%" },
                         onValueChange = { onStyleChange(style.copy(verticalOffsetPercent = it.toInt())) },
                     )

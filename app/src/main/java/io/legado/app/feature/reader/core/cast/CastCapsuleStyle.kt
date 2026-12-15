@@ -27,7 +27,7 @@ data class CastCapsuleStyle(
     @SerializedName("showName") val showName: Boolean = true,
     @SerializedName("showPool") val showPool: Boolean = true,
     @SerializedName("scalePercent") val scalePercent: Int = 100,
-    @SerializedName("verticalOffsetPercent") val verticalOffsetPercent: Int = 50,
+    @SerializedName("verticalOffsetPercent") val verticalOffsetPercent: Int = 100,
 ) {
 
     /** 胶囊底板的圆角半径：100 时正好是高的一半（现在的样子）。 */
