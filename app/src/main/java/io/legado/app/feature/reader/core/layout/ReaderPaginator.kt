@@ -1021,20 +1021,6 @@ internal class ReaderPaginationSession(
                         )
                     }
 
-                        val capTop = y + (actualLineHeight - item.heightPx) / 2f + item.verticalOffsetPx
-                        elements += ReaderElement.RoleCast(
-                            bounds = ReaderRect(x, capTop, x + item.renderWidthPx, capTop + item.heightPx),
-                            name = "旁白",
-                            voicePoolLabel = "",
-                            avatarUri = "",
-                            assigned = false,
-                            voiceEffectMark = false,
-                            quoteOrdinal = -1,
-                            characterId = "",
-                            chapterPosition = item.chapterPosition,
-                            verticalOffsetPx = item.verticalOffsetPx,
-                        )
-                    }
                     is ReaderMeasuredInlineItem.RoleCast -> {
                         // Positive offset moves toward the following line; negative offset places
                         // a capsule above the current line box.
