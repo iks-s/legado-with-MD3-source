@@ -15,6 +15,7 @@ import io.legado.app.ui.config.readConfig.ReadConfig
 import io.legado.app.utils.GSON
 import org.koin.core.context.GlobalContext
 import java.io.File
+import java.security.MessageDigest
 
 /**
  * 音色试听：按这条音色自己的参数合成一句话，返回可直接播放的文件。
@@ -29,7 +30,11 @@ object VoiceAudition {
         if (voiceId.isBlank() || text.isBlank()) return null
         val koin = GlobalContext.get()
         val voice = koin.get<ReadAloudVoiceGateway>().getVoice(voiceId) ?: return null
-        val output = File(File(context.cacheDir, "voice_audition"), "${voice.id.hashCode()}.audio")
+        val cacheKey = MessageDigest.getInstance("SHA-256")
+            .digest("${voice.id}:${voice.updatedAt}:$text".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+        val output = File(File(context.cacheDir, "voice_audition"), "$cacheKey.audio")
+        if (output.isFile && output.length() > 0L) return output
         val success = when (voice.engineType) {
             ReadAloudVoice.ENGINE_CLOUD ->
                 CloudTtsAudioSynthesizer(koin.get<CloudTtsEngineGateway>())
