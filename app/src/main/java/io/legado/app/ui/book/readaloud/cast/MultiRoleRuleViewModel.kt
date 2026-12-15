@@ -322,9 +322,9 @@ class MultiRoleRuleViewModel(
                 val poolId = intent.poolId
                 allVoices = VoicePoolStore.allVoicePairs()
                 val engineNames = VoicePoolStore.voiceEngineNames()
-                val inPool = VoicePoolStore.memberVoiceIds(poolId)
+                val inAnyPool = VoicePoolStore.allMemberVoiceIds()
                 pickerUniverse = allVoices
-                    .filterNot { (id, _) -> inPool.contains(id) }
+                    .filterNot { (id, _) -> inAnyPool.contains(id) }
                     .map { (id, display) ->
                         CastMemberUi(
                             voiceId = id,

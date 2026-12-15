@@ -452,6 +452,10 @@ object VoicePoolStore {
     suspend fun memberVoiceIds(poolId: String): Set<String> =
         appDb.voicePoolDao.getMembers(poolId).map { it.voiceId }.toSet()
 
+    /** All voices already present in any role pool, used to keep add/search candidates unique. */
+    suspend fun allMemberVoiceIds(): Set<String> =
+        appDb.voicePoolDao.getAllMembers().mapTo(mutableSetOf()) { it.voiceId }
+
     /**
      * 往池里追加成员，返回真正新增的条数（「朗读引擎与音色」页的添加到声音池）。
      *
