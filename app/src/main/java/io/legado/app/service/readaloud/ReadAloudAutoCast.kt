@@ -1,6 +1,8 @@
 package io.legado.app.service.readaloud
 
 import io.legado.app.constant.AppLog
+import io.legado.app.constant.EventBus
+import io.legado.app.utils.postEvent
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiCastAutoScheduler
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
@@ -75,6 +77,9 @@ class ReadAloudAutoCast(
         }
         currentCoroutineContext().ensureActive()
         failure?.let { error(it) }
+        if (assigned > 0) {
+            withContext(Dispatchers.Main) { postEvent(EventBus.REFRESH_BOOK_CONTENT, true) }
+        }
         if (assigned > 0 && playing.value && AiCastAutoStore.settings.value.enabled &&
             bookSession.owns(bookUrl) && bookSession.chapterIndex == index
         ) onCurrentChapterAssigned()
