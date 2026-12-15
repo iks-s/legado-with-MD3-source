@@ -389,12 +389,6 @@ private fun CapsuleStyleEditor(
                         onValueChange = { onStyleChange(style.copy(verticalOffsetPercent = it.toInt())) },
                     )
                     SwitchSettingItem(
-                        title = stringResource(R.string.capsule_style_show_narrator),
-                        description = stringResource(R.string.capsule_style_show_narrator_summary),
-                        checked = style.showNarrator,
-                        onCheckedChange = { onStyleChange(style.copy(showNarrator = it)) },
-                    )
-                    SwitchSettingItem(
                         title = stringResource(R.string.capsule_style_show_pool),
                         description = stringResource(R.string.capsule_style_show_pool_summary),
                         checked = style.showPool,
