@@ -126,7 +126,7 @@ class ReadAloudPerformanceSettingsViewModel(
             PerformanceHttpSourceUi(source.id.toString(), "HTTP · ${source.name}", source.id.toString() in httpPermitted)
         }
         val cloud = cloudEngines.getAll().filter { it.enabled }.map { engine ->
-            PerformanceHttpSourceUi(engine.id, "云 · ${engine.name}（${engine.provider.storageValue}）", engine.id in cloudPermitted, cloud = true, supported = engine.provider.supportsSpeechPerformanceInstructions(engine.model))
+            PerformanceHttpSourceUi(engine.id, "云 · ${engine.name}（${engine.provider.storageValue}）", engine.id in cloudPermitted, cloud = true, supported = true)
         }
         _uiState.update { it.copy(sources = (http + cloud).toImmutableList()) }
     }
