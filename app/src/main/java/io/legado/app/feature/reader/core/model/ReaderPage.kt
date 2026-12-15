@@ -321,6 +321,7 @@ sealed interface ReaderElement {
         val quoteOrdinal: Int,
         val characterId: String,
         val chapterPosition: Int,
+        val verticalOffsetPx: Float = 0f,
     ) : ReaderElement
 
     /**

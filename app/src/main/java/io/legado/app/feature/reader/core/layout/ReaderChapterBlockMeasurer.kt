@@ -457,6 +457,7 @@ class ReaderChapterBlockMeasurer(
                                         name = "",
                                         voicePoolLabel = "",
                                         quoteOrdinal = castTracker.lastCastOrdinal,
+                                        verticalOffsetPx = -castCapsuleHeightPx * 0.5f,
                                     )
                                 }
                             }
@@ -475,6 +476,7 @@ class ReaderChapterBlockMeasurer(
                                 voicePoolLabel = pieceMarker.voicePoolLabel,
                                 quoteOrdinal = markerOrdinal,
                                 voiceEffectMark = withEffect,
+                                verticalOffsetPx = -castCapsuleHeightPx * 0.5f,
                             )
                             offset += pieceMarker.raw.length
                         }

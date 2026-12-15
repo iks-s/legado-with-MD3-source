@@ -225,6 +225,7 @@ sealed interface ReaderMeasuredInlineItem {
     data class RoleCast(
         override val widthPx: Float,
         val heightPx: Float,
+        val verticalOffsetPx: Float = 0f,
         override val chapterPosition: Int,
         val raw: String,
         val name: String,
@@ -1020,8 +1021,9 @@ internal class ReaderPaginationSession(
                     }
 
                     is ReaderMeasuredInlineItem.RoleCast -> {
-                        // 胶囊垂直居中于行盒；头像/角色 id 由平台预取的档案补全
-                        val capTop = y + (actualLineHeight - item.heightPx) / 2f
+                        // Positive offset moves toward the following line; negative offset places
+                        // a capsule above the current line box.
+                        val capTop = y + (actualLineHeight - item.heightPx) / 2f + item.verticalOffsetPx
                         val profile = config.castOptions.profiles[item.name]
                         elements += ReaderElement.RoleCast(
                             bounds = ReaderRect(
@@ -1038,6 +1040,7 @@ internal class ReaderPaginationSession(
                             quoteOrdinal = item.quoteOrdinal,
                             characterId = profile?.characterId.orEmpty(),
                             chapterPosition = item.chapterPosition,
+                            verticalOffsetPx = item.verticalOffsetPx,
                         )
                     }
 
