@@ -372,6 +372,14 @@ private fun CapsuleStyleEditor(
                         checked = style.showName,
                         onCheckedChange = { onStyleChange(style.copy(showName = it)) },
                     )
+                    SliderSettingItem(
+                        title = stringResource(R.string.capsule_style_scale),
+                        value = style.scalePercent.toFloat(),
+                        defaultValue = 100f,
+                        valueRange = 20f..100f,
+                        valueLabel = { "${it.toInt()}%" },
+                        onValueChange = { onStyleChange(style.copy(scalePercent = it.toInt())) },
+                    )
                     SwitchSettingItem(
                         title = stringResource(R.string.capsule_style_show_pool),
                         description = stringResource(R.string.capsule_style_show_pool_summary),

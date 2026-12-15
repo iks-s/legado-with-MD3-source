@@ -4020,6 +4020,7 @@
     <string name="capsule_style_show_name_summary">关掉后胶囊里只剩头像</string>
     <string name="capsule_style_show_pool">显示声音池</string>
     <string name="capsule_style_show_pool_summary">关掉后名字后面那串池名不再占宽度</string>
+    <string name="capsule_style_scale">胶囊字号比例</string>
     <string name="capsule_style_reset">恢复默认</string>
     <string name="capsule_style_reset_summary">清掉这一类胶囊的圆角、背景与头像设置</string>
     <string name="capsule_style_saved">已保存</string>

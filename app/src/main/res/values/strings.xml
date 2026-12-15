@@ -4035,6 +4035,7 @@
     <string name="capsule_style_show_name_summary">Off keeps the avatar alone in the capsule</string>
     <string name="capsule_style_show_pool">Show voice pool</string>
     <string name="capsule_style_show_pool_summary">Off drops the small pool label after the name</string>
+    <string name="capsule_style_scale">Capsule text scale</string>
     <string name="capsule_style_reset">Restore defaults</string>
     <string name="capsule_style_reset_summary">Clears corner radius, background and avatar settings for this capsule</string>
     <string name="capsule_style_saved">Saved</string>
