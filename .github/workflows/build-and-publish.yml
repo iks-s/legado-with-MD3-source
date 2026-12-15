@@ -18,12 +18,11 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # 用户当前只发布 core；comic 不参与本 workflow。
       matrix:
         include:
           - product: appCore
             tag: core
-          - product: appComic
-            tag: comic
     steps:
       - name: Checkout
         uses: actions/checkout@v5
