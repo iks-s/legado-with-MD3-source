@@ -187,10 +187,10 @@ object LegacyReaderChapterPaginator {
         val placeholderCapsuleStyle = io.legado.app.help.readaloud.cast.CastCapsuleStyleStore
             .current(io.legado.app.help.readaloud.cast.CastCapsuleStyleStore.PLACEHOLDER)
         val castLabelPaint = if (castOptions.enabled) android.graphics.Paint(bodyPaint).apply {
-            textSize = bodyPaint.textSize * CastCapsuleGeometry.textScale
+            textSize = bodyPaint.textSize * CastCapsuleGeometry.textScale * roleCapsuleStyle.scalePercent.coerceIn(20, 100) / 100f
         } else null
         val castPoolPaint = if (castOptions.enabled) android.graphics.Paint(bodyPaint).apply {
-            textSize = bodyPaint.textSize * CastCapsuleGeometry.textScale * CastCapsuleGeometry.poolScale
+            textSize = bodyPaint.textSize * CastCapsuleGeometry.textScale * CastCapsuleGeometry.poolScale * roleCapsuleStyle.scalePercent.coerceIn(20, 100) / 100f
         } else null
         fun castWidthOf(
             name: String,
@@ -252,14 +252,14 @@ object LegacyReaderChapterPaginator {
             castTracker = castTracker,
             castCapsuleWidthPx = ::castWidthOf,
             castCapsuleHeightPx =
-                if (castOptions.enabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize) else 0f,
+                if (castOptions.enabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize, roleCapsuleStyle) else 0f,
             castPlaceholderWidthPx = {
                 CastCapsuleGeometry.placeholderWidthPx(bodyPaint.textSize, placeholderCapsuleStyle)
             },
             castHasVoiceEffect = { name, ordinal -> castOptions.hasVoiceEffect(name, ordinal) },
             bgmCapsuleWidthPx = ::bgmWidthOf,
             bgmCapsuleHeightPx =
-                if (bgmEnabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize) else 0f,
+                if (bgmEnabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize, roleCapsuleStyle) else 0f,
         )
         // 分页会话先于测量建立：块一到就推进排版游标，页成型即经 [onPage] 流出
         // （旧 View `TextChapterLayout` 也是边排版边 `channel.trySend`）。

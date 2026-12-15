@@ -119,6 +119,7 @@ internal fun Preferences.toReadAloudSettings(): ReadAloudSettings = ReadAloudSet
     speechPerformanceEnabled = compatDsValue(ReadAloudKeys.SpeechPerformanceEnabled, false),
     speechPerformancePrompt = compatDsValue(ReadAloudKeys.SpeechPerformancePrompt, ""),
     speechPerformanceHttpEngineIds = compatDsValue(ReadAloudKeys.SpeechPerformanceHttpEngineIds, emptySet()),
+    speechPerformanceCloudEngineIds = compatDsValue(ReadAloudKeys.SpeechPerformanceCloudEngineIds, emptySet()),
     useMultiSpeaker = compatDsValue(ReadAloudKeys.UseMultiSpeaker, true),
     multiRoleCast = compatDsValue(ReadAloudKeys.MultiRoleCast, false),
     bgmAssign = compatDsValue(ReadAloudKeys.BgmAssign, false),
@@ -187,6 +188,7 @@ internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
     ReadAloudKeys.SpeechPerformanceEnabled.name to speechPerformanceEnabled,
     ReadAloudKeys.SpeechPerformancePrompt.name to speechPerformancePrompt,
     ReadAloudKeys.SpeechPerformanceHttpEngineIds.name to speechPerformanceHttpEngineIds,
+    ReadAloudKeys.SpeechPerformanceCloudEngineIds.name to speechPerformanceCloudEngineIds,
     PreferKey.useMultiSpeaker to useMultiSpeaker,
     PreferKey.multiRoleCast to multiRoleCast,
     PreferKey.bgmAssign to bgmAssign,
@@ -238,6 +240,7 @@ private object ReadAloudKeys {
     val SpeechPerformanceEnabled = booleanPreferencesKey("readAloudSpeechPerformanceEnabled")
     val SpeechPerformancePrompt = stringPreferencesKey("readAloudSpeechPerformancePrompt")
     val SpeechPerformanceHttpEngineIds = stringSetPreferencesKey("readAloudSpeechPerformanceHttpEngineIds")
+    val SpeechPerformanceCloudEngineIds = stringSetPreferencesKey("readAloudSpeechPerformanceCloudEngineIds")
     val UseMultiSpeaker = booleanPreferencesKey(PreferKey.useMultiSpeaker)
     val MultiRoleCast = booleanPreferencesKey(PreferKey.multiRoleCast)
     val BgmAssign = booleanPreferencesKey(PreferKey.bgmAssign)

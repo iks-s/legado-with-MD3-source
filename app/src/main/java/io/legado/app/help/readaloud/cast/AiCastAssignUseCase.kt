@@ -103,7 +103,7 @@ class AiCastAssignUseCase(
         val pools = withContext(Dispatchers.IO) { VoicePoolStore.enabledPoolNames() }
         val preset = withContext(Dispatchers.IO) { AiCastPresetStore.resolvePreset(presetId) }
         val modeInstruction = when (assignmentMode) {
-            RoleAssignmentMode.DialogueOnly -> "Only dialogue anchors are assignable. Every non-dialogue paragraph remains narration and is not returned."
+            RoleAssignmentMode.DialogueOnly -> "Only dialogue anchors are assignable. Every non-dialogue paragraph remains narration and is not returned. A quoted noun, title, slogan, book name, place name, product name, or phrase inside quotation marks is not speech unless the surrounding prose clearly shows a person speaking it; leave such anchors as narration and never create a character for the quoted phrase."
             RoleAssignmentMode.AllParagraphs -> "Every paragraph anchor may be assigned. Return narration for ordinary paragraphs using name \"旁白\"; return a character name only when the paragraph is clearly that character's speech or thought."
         }
         val systemPrompt = AiCastPresetStore.buildSystemPrompt(

@@ -29,6 +29,8 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import io.legado.app.R
 import io.legado.app.domain.model.SceneMediaKind
+import io.legado.app.domain.model.DEFAULT_SCENE_SELECTION_PROMPT
+import io.legado.app.data.repository.SCENE_COMPOSITION_RULES
 import io.legado.app.domain.model.SceneMediaPlacement
 import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaPresetCategory
@@ -632,6 +634,8 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<SceneMediaPresetEntry?>(null) }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_presets)) {
+        ScenePromptField(title = stringResource(R.string.scene_media_selection_rules), source = DEFAULT_SCENE_SELECTION_PROMPT.trim(), translation = null, onTranslate = {}, onSave = {}, readOnly = true)
+        ScenePromptField(title = stringResource(R.string.scene_media_composition_rules), source = SCENE_COMPOSITION_RULES.trim(), translation = null, onTranslate = {}, onSave = {}, readOnly = true)
         SceneMediaPromptField(
             state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
             onSave = { onIntent(SceneMediaIntent.Style(it)) },
@@ -646,13 +650,11 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
         )
         state.settings.presets.forEach { preset ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                SceneMediaPromptField(
-                    state, preset.name, preset.text, onIntent,
-                    onSave = { onIntent(SceneMediaIntent.UpdatePreset(preset.copy(text = it))) },
-                    advanced = true,
-                    content = {
-                        ClickableSettingItem(title = stringResource(R.string.scene_media_edit_preset), onClick = { editing = preset })
-                    },
+                ClickableSettingItem(
+                    title = preset.name.ifBlank { stringResource(R.string.scene_media_edit_prompt) },
+                    description = preset.text.take(160),
+                    modifier = Modifier.weight(1f),
+                    onClick = { editing = preset },
                 )
                 IconButton(onClick = { onIntent(SceneMediaIntent.DeletePreset(preset.id)) }) {
                     AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.scene_media_delete))
@@ -691,8 +693,8 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
                 onIntent(SceneMediaIntent.UpdatePreset(preset.copy(name = name, text = text)))
                 editing = null
             },
-            onAi = { _, description ->
-                onIntent(SceneMediaIntent.DraftEnglishPreset(preset.category, description))
+            onAi = { name, description ->
+                onIntent(SceneMediaIntent.DraftPresetEdit(preset.id, preset.category, name, description))
                 editing = null
             },
         )

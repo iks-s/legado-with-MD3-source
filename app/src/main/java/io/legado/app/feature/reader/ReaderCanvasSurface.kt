@@ -3604,7 +3604,7 @@ private fun drawBgmScene(
     val geo = io.legado.app.feature.reader.core.cast.CastCapsuleGeometry
     val label = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         color = labelColor(colorArgb, style)
-        textSize = h / geo.heightRatio * geo.textScale
+        textSize = h / geo.heightRatio * geo.textScale * style.scalePercent.coerceIn(20, 100) / 100f
     }
     val fm = label.fontMetrics
     native.drawText(

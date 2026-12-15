@@ -22,6 +22,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.data.repository.HttpTtsRepository
+import io.legado.app.domain.gateway.CloudTtsEngineGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.gateway.SpeechPerformanceStatusGateway
 import io.legado.app.domain.model.readaloud.SpeechPerformanceReason
@@ -48,7 +49,7 @@ import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
 @Stable
-data class PerformanceHttpSourceUi(val id: String, val name: String, val permitted: Boolean)
+data class PerformanceHttpSourceUi(val id: String, val name: String, val permitted: Boolean, val cloud: Boolean = false, val supported: Boolean = true)
 
 @Stable
 data class ReadAloudPerformanceUiState(
@@ -66,7 +67,7 @@ sealed interface ReadAloudPerformanceIntent {
     data class SetEnabled(val value: Boolean) : ReadAloudPerformanceIntent
     data class SavePrompt(val value: String) : ReadAloudPerformanceIntent
     data object RestorePrompt : ReadAloudPerformanceIntent
-    data class PermitHttpSource(val id: String, val value: Boolean) : ReadAloudPerformanceIntent
+    data class PermitHttpSource(val id: String, val value: Boolean, val cloud: Boolean = false) : ReadAloudPerformanceIntent
     data object RefreshSources : ReadAloudPerformanceIntent
     data class Retry(val key: String) : ReadAloudPerformanceIntent
 }
@@ -80,6 +81,7 @@ sealed interface ReadAloudPerformanceEffect {
 class ReadAloudPerformanceSettingsViewModel(
     private val settings: ReadAloudSettingsGateway,
     private val httpSources: HttpTtsRepository,
+    private val cloudEngines: CloudTtsEngineGateway,
     private val performanceStatus: SpeechPerformanceStatusGateway,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ReadAloudPerformanceUiState())
@@ -117,11 +119,16 @@ class ReadAloudPerformanceSettingsViewModel(
     }
 
     private suspend fun refreshSources() {
-        val sources = httpSources.getAll()
-        val permitted = settings.currentSettings.speechPerformanceHttpEngineIds
-        _uiState.update { it.copy(sources = sources.map { source ->
-            PerformanceHttpSourceUi(source.id.toString(), source.name, source.id.toString() in permitted)
-        }.toImmutableList()) }
+        val current = settings.currentSettings
+        val httpPermitted = current.speechPerformanceHttpEngineIds
+        val cloudPermitted = current.speechPerformanceCloudEngineIds
+        val http = httpSources.getAll().map { source ->
+            PerformanceHttpSourceUi(source.id.toString(), "HTTP · ${source.name}", source.id.toString() in httpPermitted)
+        }
+        val cloud = cloudEngines.getAll().filter { it.enabled }.map { engine ->
+            PerformanceHttpSourceUi(engine.id, "云 · ${engine.name}（${engine.provider.storageValue}）", engine.id in cloudPermitted, cloud = true, supported = engine.provider.supportsSpeechPerformanceInstructions(engine.model))
+        }
+        _uiState.update { it.copy(sources = (http + cloud).toImmutableList()) }
     }
 
     fun onIntent(intent: ReadAloudPerformanceIntent) {
@@ -155,10 +162,14 @@ internal fun reducePerformanceSettings(
     is ReadAloudPerformanceIntent.SavePrompt -> current.copy(speechPerformancePrompt = intent.value)
     ReadAloudPerformanceIntent.RestorePrompt -> current.copy(speechPerformancePrompt = "")
     ReadAloudPerformanceIntent.RefreshSources, is ReadAloudPerformanceIntent.Retry -> current
-    is ReadAloudPerformanceIntent.PermitHttpSource -> current.copy(
-        speechPerformanceHttpEngineIds = if (intent.value) {
-            current.speechPerformanceHttpEngineIds + intent.id
-        } else current.speechPerformanceHttpEngineIds - intent.id,
+    is ReadAloudPerformanceIntent.PermitHttpSource -> if (intent.cloud) {
+        current.copy(
+            speechPerformanceCloudEngineIds = if (intent.value) current.speechPerformanceCloudEngineIds + intent.id
+            else current.speechPerformanceCloudEngineIds - intent.id,
+        )
+    } else current.copy(
+        speechPerformanceHttpEngineIds = if (intent.value) current.speechPerformanceHttpEngineIds + intent.id
+        else current.speechPerformanceHttpEngineIds - intent.id,
     )
 }
 
@@ -255,9 +266,10 @@ private fun ReadAloudPerformanceSettings(
                 TinySwitchSettingItem(
                     title = source.name,
                     description = stringResource(R.string.feature_readaloud_performance_http_consent),
+                    enabled = source.supported,
                     checked = source.permitted,
                     onCheckedChange = {
-                        onIntent(ReadAloudPerformanceIntent.PermitHttpSource(source.id, it))
+                        onIntent(ReadAloudPerformanceIntent.PermitHttpSource(source.id, it, source.cloud))
                     },
                 )
             }

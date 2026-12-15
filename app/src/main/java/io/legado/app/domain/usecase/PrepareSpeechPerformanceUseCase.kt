@@ -2,11 +2,13 @@ package io.legado.app.domain.usecase
 
 import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.gateway.AiTextGateway
+import io.legado.app.domain.gateway.CloudTtsEngineGateway
 import io.legado.app.domain.model.AiGenerateRequest
 import io.legado.app.domain.model.AiMessage
 import io.legado.app.domain.model.AiMessageRole
 import io.legado.app.domain.model.AiReasoningLevel
 import io.legado.app.domain.model.AiTaskType
+import io.legado.app.domain.model.readaloud.CloudTtsProviderType
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechPerformance
 import io.legado.app.domain.model.readaloud.SpeechPerformanceProgress
@@ -27,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 class PrepareSpeechPerformanceUseCase(
     private val profiles: AiProfileGateway,
     private val textGateway: AiTextGateway,
+    private val cloudEngines: CloudTtsEngineGateway,
 ) {
     private data class CachedResult(val input: SpeechSynthesisInput, val progress: SpeechPerformanceProgress)
 
@@ -49,6 +52,8 @@ class PrepareSpeechPerformanceUseCase(
             !settings.speechPerformanceEnabled -> SpeechPerformanceReason.Disabled
             voice.engineType != ReadAloudVoice.ENGINE_HTTP && voice.engineType != ReadAloudVoice.ENGINE_CLOUD -> SpeechPerformanceReason.UnsupportedVoice
             voice.engineType == ReadAloudVoice.ENGINE_HTTP && voice.engineId !in settings.speechPerformanceHttpEngineIds -> SpeechPerformanceReason.NotPermitted
+            voice.engineType == ReadAloudVoice.ENGINE_CLOUD && voice.engineId !in settings.speechPerformanceCloudEngineIds -> SpeechPerformanceReason.NotPermitted
+            voice.engineType == ReadAloudVoice.ENGINE_CLOUD && !cloudProviderSupportsPerformance(voice) -> SpeechPerformanceReason.UnsupportedVoice
             !SpeechPerformance.canAnnotate(original) -> SpeechPerformanceReason.UnsuitableText
             else -> null
         }
@@ -159,6 +164,11 @@ class PrepareSpeechPerformanceUseCase(
             onProgress(SpeechPerformanceProgress(SpeechPerformanceStage.Fallback, SpeechPerformanceReason.RequestFailed))
             return plain
         }
+    }
+
+    private suspend fun cloudProviderSupportsPerformance(voice: ReadAloudVoice): Boolean {
+        val engine = cloudEngines.get(voice.engineId) ?: return false
+        return engine.enabled && engine.provider.supportsSpeechPerformanceInstructions(engine.model)
     }
 
     private fun hash(value: String): String = MessageDigest.getInstance("SHA-256")

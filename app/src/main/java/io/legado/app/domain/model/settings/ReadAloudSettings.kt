@@ -95,6 +95,7 @@ data class ReadAloudSettings(
     /** Empty uses the complete built-in director prompt. */
     val speechPerformancePrompt: String = "",
     val speechPerformanceHttpEngineIds: Set<String> = emptySet(),
+    val speechPerformanceCloudEngineIds: Set<String> = emptySet(),
     val useMultiSpeaker: Boolean = true,
     /**
      * 多角色分配：与 [useMultiSpeaker] 独立。开启后阅读器在对话开引号后渲染角色胶囊，

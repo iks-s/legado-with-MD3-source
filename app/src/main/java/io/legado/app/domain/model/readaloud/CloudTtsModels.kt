@@ -27,6 +27,13 @@ enum class CloudTtsProviderType(val storageValue: String) {
     AwsPolly("aws_polly"),
     Volcengine("volcengine");
 
+    fun supportsSpeechPerformanceInstructions(model: String): Boolean = when (this) {
+        CloudTtsProviderType.OpenAiSpeech -> !model.startsWith("tts-1")
+        CloudTtsProviderType.GeminiTts, CloudTtsProviderType.Mimo, CloudTtsProviderType.BreezeTts -> true
+        CloudTtsProviderType.AlibabaCloud -> model.contains("instruct", ignoreCase = true)
+        else -> false
+    }
+
     companion object {
         fun fromStorage(value: String): CloudTtsProviderType =
             entries.firstOrNull { it.storageValue == value } ?: Mimo

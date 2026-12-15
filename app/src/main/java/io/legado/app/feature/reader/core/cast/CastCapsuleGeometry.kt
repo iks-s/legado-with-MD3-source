@@ -37,7 +37,8 @@ object CastCapsuleGeometry {
     /** 池小字/名字与变声器标记的间隙 = 胶囊高 × 0.1。 */
     const val effectGapRatio = 0.1f
 
-    fun heightPx(fontSizePx: Float): Float = fontSizePx * heightRatio
+    fun heightPx(fontSizePx: Float, style: CastCapsuleStyle = CastCapsuleStyle.Default): Float =
+        fontSizePx * heightRatio * (style.scalePercent.coerceIn(20, 100) / 100f)
 
     /** 头像块之后文字该从哪儿起（头像大小与那个横向位移都会把文字顶过去；头像关掉时直接是内边距）。 */
     fun textLeftPx(heightPx: Float, style: CastCapsuleStyle): Float =
@@ -97,7 +98,7 @@ object CastCapsuleGeometry {
         withEffect: Boolean = false,
         style: CastCapsuleStyle = CastCapsuleStyle.Default,
     ): Float {
-        val h = heightPx(fontSizePx)
+        val h = heightPx(fontSizePx, style)
         val hasAvatar = withAvatar && style.showAvatar
         // 全部关掉只剩头像时，这颗胶囊就是一块正方形：圆角 0 是正方形，拉满是圆，中间是圆角矩形。
         if (hasAvatar && isAvatarOnly(style, poolWidthPx > 0f, withEffect)) return h
@@ -126,5 +127,5 @@ object CastCapsuleGeometry {
     fun placeholderWidthPx(
         fontSizePx: Float,
         style: CastCapsuleStyle = CastCapsuleStyle.Default,
-    ): Float = heightPx(fontSizePx)
+    ): Float = heightPx(fontSizePx, style)
 }
