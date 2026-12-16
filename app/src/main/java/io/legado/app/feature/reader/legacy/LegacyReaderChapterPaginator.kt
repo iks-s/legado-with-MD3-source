@@ -255,8 +255,12 @@ object LegacyReaderChapterPaginator {
                 if (castOptions.enabled) CastCapsuleGeometry.heightPx(bodyPaint.textSize, roleCapsuleStyle) else 0f,
             castCapsuleVerticalOffsetPx =
                 if (castOptions.enabled) -bodyPaint.textSize * roleCapsuleStyle.verticalOffsetPercent.coerceIn(0, 300) / 100f else 0f,
+            castCapsuleHorizontalOffsetPx =
+                if (castOptions.enabled) bodyPaint.textSize * roleCapsuleStyle.horizontalOffsetPercent.coerceIn(-300, 300) / 100f else 0f,
+            narratorCapsuleEnabled = castOptions.enabled && roleCapsuleStyle.showNarrator,
+            narratorCapsuleWidthPx = if (castOptions.enabled) castWidthOf("旁白", "", false, false) else 0f,
             castPlaceholderWidthPx = {
-                CastCapsuleGeometry.placeholderWidthPx(bodyPaint.textSize, placeholderCapsuleStyle)
+                if (placeholderCapsuleStyle.showUnassigned) CastCapsuleGeometry.placeholderWidthPx(bodyPaint.textSize, placeholderCapsuleStyle) else 0f
             },
             castHasVoiceEffect = { name, ordinal -> castOptions.hasVoiceEffect(name, ordinal) },
             bgmCapsuleWidthPx = ::bgmWidthOf,

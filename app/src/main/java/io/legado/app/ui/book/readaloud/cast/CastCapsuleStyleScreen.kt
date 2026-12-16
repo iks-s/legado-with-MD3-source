@@ -359,6 +359,14 @@ private fun CapsuleStyleEditor(
                     onPick = { onPickImage(true) },
                     onClear = { onClearImage(true) },
                 )
+                if (type == CastCapsuleStyleStore.PLACEHOLDER) {
+                    SwitchSettingItem(
+                        title = stringResource(R.string.capsule_style_show_unassigned),
+                        description = stringResource(R.string.capsule_style_show_unassigned_summary),
+                        checked = style.showUnassigned,
+                        onCheckedChange = { onStyleChange(style.copy(showUnassigned = it)) },
+                    )
+                }
                 if (type == CastCapsuleStyleStore.ROLE) {
                     SwitchSettingItem(
                         title = stringResource(R.string.capsule_style_show_avatar),
@@ -372,6 +380,12 @@ private fun CapsuleStyleEditor(
                         checked = style.showName,
                         onCheckedChange = { onStyleChange(style.copy(showName = it)) },
                     )
+                    SwitchSettingItem(
+                        title = stringResource(R.string.capsule_style_show_narrator),
+                        description = stringResource(R.string.capsule_style_show_narrator_summary),
+                        checked = style.showNarrator,
+                        onCheckedChange = { onStyleChange(style.copy(showNarrator = it)) },
+                    )
                     SliderSettingItem(
                         title = stringResource(R.string.capsule_style_scale),
                         value = style.scalePercent.toFloat(),
@@ -379,6 +393,14 @@ private fun CapsuleStyleEditor(
                         valueRange = 20f..100f,
                         valueLabel = { "${it.toInt()}%" },
                         onValueChange = { onStyleChange(style.copy(scalePercent = it.toInt())) },
+                    )
+                    SliderSettingItem(
+                        title = stringResource(R.string.capsule_style_horizontal_offset),
+                        value = style.horizontalOffsetPercent.toFloat(),
+                        defaultValue = 0f,
+                        valueRange = -300f..300f,
+                        valueLabel = { "${it.toInt()}%" },
+                        onValueChange = { onStyleChange(style.copy(horizontalOffsetPercent = it.toInt())) },
                     )
                     SliderSettingItem(
                         title = stringResource(R.string.capsule_style_vertical_offset),

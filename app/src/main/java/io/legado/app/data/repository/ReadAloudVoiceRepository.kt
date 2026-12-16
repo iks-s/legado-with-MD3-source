@@ -49,7 +49,11 @@ class ReadAloudVoiceRepository(
     }
 
     override suspend fun deleteVoice(voice: ReadAloudVoice) = withContext(Dispatchers.IO) {
-        dao.deleteVoice(voice.toEntity())
+        database.withTransaction {
+            dao.deleteVoice(voice.toEntity())
+            dao.deleteBindingsForVoice(voice.id)
+            database.voicePoolDao.removeVoiceFromAllPools(voice.id)
+        }
     }
 
     override fun observeBindings(bookUrl: String): Flow<List<BookVoiceBinding>> =

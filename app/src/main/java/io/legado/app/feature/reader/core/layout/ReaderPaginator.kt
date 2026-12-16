@@ -222,11 +222,21 @@ sealed interface ReaderMeasuredInlineItem {
      * 多角色分配胶囊（已测量）。raw 为标记原文（占语义坐标；未分配占位胶囊为空串）。
      * [voiceEffectMark] = 这一句最终带变声器，胶囊右端画标记图标（宽度已含）。
      */
+    data class NarratorCast(
+        override val widthPx: Float = 0f,
+        val renderWidthPx: Float,
+        val heightPx: Float,
+        val verticalOffsetPx: Float = 0f,
+        val horizontalOffsetPx: Float = 0f,
+        override val chapterPosition: Int,
+    ) : ReaderMeasuredInlineItem
+
     data class RoleCast(
         override val widthPx: Float,
         val heightPx: Float,
         val renderWidthPx: Float = widthPx,
         val verticalOffsetPx: Float = 0f,
+        val horizontalOffsetPx: Float = 0f,
         override val chapterPosition: Int,
         val raw: String,
         val name: String,
@@ -253,6 +263,7 @@ sealed interface ReaderMeasuredInlineItem {
 private fun ReaderMeasuredInlineItem.tallItemHeightPx(): Float = when (this) {
     is ReaderMeasuredInlineItem.Image -> heightPx
     is ReaderMeasuredInlineItem.RoleCast -> 0f
+    is ReaderMeasuredInlineItem.NarratorCast -> 0f
     is ReaderMeasuredInlineItem.BgmScene -> heightPx
     else -> 0f
 }
@@ -670,6 +681,7 @@ internal class ReaderPaginationSession(
 
                 is ReaderMeasuredInlineItem.Image -> clusters += "\uFFFC"
                 is ReaderMeasuredInlineItem.RoleCast -> clusters += "\uFFFC"
+                is ReaderMeasuredInlineItem.NarratorCast -> clusters += ""
                 is ReaderMeasuredInlineItem.BgmScene -> clusters += ""
             }
         }
@@ -842,7 +854,7 @@ internal class ReaderPaginationSession(
             // 这一行只剩「引号 + 胶囊」两个项、唯一一道缝，剩余空隙全砸在它上面，
             // 就成了引号贴行首、胶囊贴行尾。字与字之间的缝照常拉伸。
             fun isCapsule(item: ReaderMeasuredInlineItem) =
-                item is ReaderMeasuredInlineItem.RoleCast || item is ReaderMeasuredInlineItem.BgmScene
+                item is ReaderMeasuredInlineItem.RoleCast || item is ReaderMeasuredInlineItem.NarratorCast || item is ReaderMeasuredInlineItem.BgmScene
 
             fun sameRubyGroup(a: Int, b: Int) = rubyGroupIds != null &&
                 rubyGroupIds[a] != 0 && rubyGroupIds[a] == rubyGroupIds[b]
@@ -1021,6 +1033,18 @@ internal class ReaderPaginationSession(
                         )
                     }
 
+                    is ReaderMeasuredInlineItem.NarratorCast -> {
+                        elements += ReaderElement.NarratorCapsule(
+                            bounds = ReaderRect(
+                                x + item.horizontalOffsetPx,
+                                y + item.verticalOffsetPx,
+                                x + item.horizontalOffsetPx + item.renderWidthPx,
+                                y + item.verticalOffsetPx + item.heightPx,
+                            ),
+                            chapterPosition = item.chapterPosition,
+                            verticalOffsetPx = item.verticalOffsetPx,
+                        )
+                    }
                     is ReaderMeasuredInlineItem.RoleCast -> {
                         // Positive offset moves toward the following line; negative offset places
                         // a capsule above the current line box.
@@ -1028,9 +1052,9 @@ internal class ReaderPaginationSession(
                         val profile = config.castOptions.profiles[item.name]
                         elements += ReaderElement.RoleCast(
                             bounds = ReaderRect(
-                                x,
+                                x + item.horizontalOffsetPx,
                                 capTop,
-                                x + item.renderWidthPx,
+                                x + item.horizontalOffsetPx + item.renderWidthPx,
                                 capTop + item.heightPx,
                             ),
                             name = item.name,
@@ -1042,6 +1066,7 @@ internal class ReaderPaginationSession(
                             characterId = profile?.characterId.orEmpty(),
                             chapterPosition = item.chapterPosition,
                             verticalOffsetPx = item.verticalOffsetPx,
+                            horizontalOffsetPx = item.horizontalOffsetPx,
                         )
                     }
 
@@ -1066,6 +1091,7 @@ internal class ReaderPaginationSession(
                     when (item) {
                         is ReaderMeasuredInlineItem.Text -> item.value
                         is ReaderMeasuredInlineItem.RoleCast -> item.raw
+                        is ReaderMeasuredInlineItem.NarratorCast -> ""
                         // 配乐胶囊零字符：正文语义坐标与不开时逐字节一致
                         is ReaderMeasuredInlineItem.BgmScene -> ""
                         else -> "\uFFFC"
@@ -1082,6 +1108,7 @@ internal class ReaderPaginationSession(
                 // 不把它的 null 覆盖上去，run 才会跨过胶囊连成同一个气泡。不带背景的正文
                 // 与行内图照旧打断 run。
                 if (item !is ReaderMeasuredInlineItem.RoleCast &&
+                    item !is ReaderMeasuredInlineItem.NarratorCast &&
                     item !is ReaderMeasuredInlineItem.BgmScene
                 ) {
                     previousItemBackground = itemBackground

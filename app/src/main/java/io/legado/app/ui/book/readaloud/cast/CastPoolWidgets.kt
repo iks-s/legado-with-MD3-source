@@ -217,6 +217,8 @@ fun PoolTreeList(
     alwaysShowSearch: Boolean = false,
     /** 成员行尾部的业务按钮（背景音乐那边放播放/停止）。 */
     memberTrailing: (@Composable (CastMemberUi) -> Unit)? = null,
+    memberDragEnabled: Boolean = false,
+    onMemberMove: ((voiceId: String, targetGroupId: String) -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
     val rows = view.rows

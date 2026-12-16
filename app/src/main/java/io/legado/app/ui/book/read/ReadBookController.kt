@@ -733,6 +733,7 @@ class ReadBookController(
             }
             else -> false
         }
+        is ReaderElement.NarratorCapsule -> false
         is ReaderElement.RoleCast -> {
             // 多角色分配：点击胶囊打开分配弹层（确认/取消后重排当前章）
             viewModel.onIntent(

@@ -2309,12 +2309,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
             }
         } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
         is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, data.paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
-        is ReaderElement.RoleCast -> drawRoleCast(
-            native, e,
-            castColorArgb,
-            castVariantArgb,
-            io.legado.app.help.readaloud.cast.CastAvatarCache.cached(e.avatarUri),
-        )
+        is ReaderElement.RoleCast -> Unit
         is ReaderElement.BgmScene -> drawBgmScene(native, e, castColorArgb, castVariantArgb)
         is ReaderElement.Action -> Unit
         is ReaderElement.Spacer -> Unit
@@ -2350,6 +2345,18 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
     visibleDecorationCache.styledUnderlines.forEach { it.draw(native) }
     drawSelectionStylePreview(selectionPreviewStyle, previewBounds, beforeText = false)
     visibleDecorationCache.overlayRules.forEach { it.draw(native) }
+    page.elements.filterIsInstance<ReaderElement.RoleCast>().forEach { element ->
+        val left = element.bounds.left.coerceIn(0f, (size.width - element.bounds.width).coerceAtLeast(0f))
+        val top = element.bounds.top.coerceAtLeast(0f)
+        val safeElement = element.copy(bounds = ReaderRect(left, top, left + element.bounds.width, top + element.bounds.height))
+        drawRoleCast(native, safeElement, castColorArgb, castVariantArgb,
+            io.legado.app.help.readaloud.cast.CastAvatarCache.cached(element.avatarUri))
+    }
+    page.elements.filterIsInstance<ReaderElement.NarratorCapsule>().forEach { element ->
+        val left = element.bounds.left.coerceIn(0f, (size.width - element.bounds.width).coerceAtLeast(0f))
+        val top = element.bounds.top.coerceAtLeast(0f)
+        drawNarratorCapsule(native, element.copy(bounds = ReaderRect(left, top, left + element.bounds.width, top + element.bounds.height)), castColorArgb, castVariantArgb)
+    }
 }
 
 /**
@@ -3115,12 +3122,8 @@ private fun ReaderPageCanvas(
                 }
             } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
             is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
-            is ReaderElement.RoleCast -> drawRoleCast(
-                native, e,
-                castColorArgb,
-                castVariantArgb,
-                io.legado.app.help.readaloud.cast.CastAvatarCache.cached(e.avatarUri),
-            )
+            is ReaderElement.RoleCast -> Unit
+            is ReaderElement.NarratorCapsule -> Unit
             is ReaderElement.BgmScene -> drawBgmScene(native, e, castColorArgb, castVariantArgb)
             is ReaderElement.Action -> Unit
             is ReaderElement.Spacer -> Unit
@@ -3165,6 +3168,18 @@ private fun ReaderPageCanvas(
         // `contentTopPx` 之上，若留在裁剪里会被整条裁掉。
         native.restoreToCount(contentClipSave)
         if (drawDecoration) drawPageDecoration(native, page, tipPaints, badgeImage)
+        page.elements.filterIsInstance<ReaderElement.RoleCast>().forEach { element ->
+            val left = element.bounds.left.coerceIn(0f, (size.width - element.bounds.width).coerceAtLeast(0f))
+            val top = element.bounds.top.coerceAtLeast(0f)
+            val safeElement = element.copy(bounds = ReaderRect(left, top, left + element.bounds.width, top + element.bounds.height))
+            drawRoleCast(native, safeElement, castColorArgb, castVariantArgb,
+                io.legado.app.help.readaloud.cast.CastAvatarCache.cached(element.avatarUri))
+        }
+        page.elements.filterIsInstance<ReaderElement.NarratorCapsule>().forEach { element ->
+            val left = element.bounds.left.coerceIn(0f, (size.width - element.bounds.width).coerceAtLeast(0f))
+            val top = element.bounds.top.coerceAtLeast(0f)
+            drawNarratorCapsule(native, element.copy(bounds = ReaderRect(left, top, left + element.bounds.width, top + element.bounds.height)), castColorArgb, castVariantArgb)
+        }
     }
 }
 
@@ -3622,6 +3637,26 @@ private fun drawBgmScene(
  * 几何与测量侧共用 [io.legado.app.feature.reader.core.cast.CastCapsuleGeometry]，颜色派生自正文色（主题安全）。
  * 圆角、底色、底图、头像形状与位移读 [io.legado.app.help.readaloud.cast.CastCapsuleStyleStore]。
  */
+private fun drawNarratorCapsule(
+    native: android.graphics.Canvas,
+    element: ReaderElement.NarratorCapsule,
+    colorArgb: Int,
+    variantArgb: Int,
+) {
+    val bounds = element.bounds
+    if (bounds.width <= 0f || bounds.height <= 0f) return
+    val rect = android.graphics.RectF(bounds.left, bounds.top, bounds.right, bounds.bottom)
+    val background = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = variantArgb }
+    native.drawRoundRect(rect, bounds.height / 2f, bounds.height / 2f, background)
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        color = colorArgb
+        textSize = bounds.height * 0.42f
+    }
+    val metrics = text.fontMetrics
+    native.drawText("旁白", bounds.left + bounds.height * 0.24f,
+        (bounds.top + bounds.bottom - metrics.ascent - metrics.descent) / 2f, text)
+}
+
 private fun drawRoleCast(
     native: android.graphics.Canvas,
     e: ReaderElement.RoleCast,

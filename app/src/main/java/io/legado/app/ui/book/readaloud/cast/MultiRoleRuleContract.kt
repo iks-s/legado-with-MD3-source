@@ -96,6 +96,7 @@ data class MultiRoleRuleUiState(
     override val searchQuery: String = "",
     val editDialog: PoolEditDialogState? = null,
     val deleteTarget: CastPoolRow? = null,
+    val memberDeleteTarget: Pair<String, String>? = null,
     /** 分组新建/重命名对话框（非空 = 打开中）。 */
     val groupDialog: GroupEditDialogState? = null,
     /** 分组「移动到」对话框的目标组 id（非空 = 打开中）。 */
@@ -201,6 +202,9 @@ sealed interface MultiRoleRuleIntent {
     data class ToggleMemberEnabled(val poolId: String, val voiceId: String, val enabled: Boolean) : MultiRoleRuleIntent
     /** 从池中移除该音色（行尾删除）。 */
     data class RemoveMember(val poolId: String, val voiceId: String) : MultiRoleRuleIntent
+    data class AskDeleteMember(val poolId: String, val voiceId: String) : MultiRoleRuleIntent
+    data object DismissDeleteMember : MultiRoleRuleIntent
+    data class ConfirmDeleteMember(val poolId: String, val voiceId: String) : MultiRoleRuleIntent
 
     /** 添加音色到池（对话框勾选，保存才加入）；可同时展开多个池，所以要带上目标池。 */
     data class ShowMemberPicker(val poolId: String) : MultiRoleRuleIntent

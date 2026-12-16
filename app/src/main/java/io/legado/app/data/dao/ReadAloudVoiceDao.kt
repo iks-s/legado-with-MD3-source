@@ -68,6 +68,9 @@ interface ReadAloudVoiceDao {
     @Delete
     suspend fun deleteVoice(voice: ReadAloudVoiceEntity)
 
+    @Query("delete from book_voice_bindings where voiceId = :voiceId")
+    suspend fun deleteBindingsForVoice(voiceId: String)
+
     @Query(
         "select * from book_voice_bindings where bookUrl = :bookUrl " +
             "order by subjectType, subjectId"

@@ -8,6 +8,8 @@ import io.legado.app.help.readaloud.cast.CastGroupRow
 import io.legado.app.help.readaloud.cast.CastPoolRow
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.cast.VoicePoolTransfer
+import io.legado.app.domain.gateway.ReadAloudVoiceGateway
+import org.koin.core.context.GlobalContext
 import io.legado.app.help.readaloud.playback.SystemTtsVoiceCatalog
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -310,6 +312,17 @@ class MultiRoleRuleViewModel(
                 }
             }
 
+            is MultiRoleRuleIntent.AskDeleteMember -> _uiState.update { it.copy(memberDeleteTarget = intent.poolId to intent.voiceId) }
+            MultiRoleRuleIntent.DismissDeleteMember -> _uiState.update { it.copy(memberDeleteTarget = null) }
+            is MultiRoleRuleIntent.ConfirmDeleteMember -> execute {
+                val voice = GlobalContext.get().get<ReadAloudVoiceGateway>().getVoice(intent.voiceId)
+                if (voice != null) GlobalContext.get().get<ReadAloudVoiceGateway>().deleteVoice(voice)
+                val keep = VoicePoolStore.memberVoiceIds(intent.poolId) - intent.voiceId
+                VoicePoolStore.setMembers(intent.poolId, keep)
+                _uiState.update { it.copy(memberDeleteTarget = null) }
+                refreshMembers(intent.poolId)
+                refreshPools()
+            }
             is MultiRoleRuleIntent.RemoveMember -> execute {
                 val poolId = intent.poolId
                 val keep = VoicePoolStore.memberVoiceIds(poolId) - intent.voiceId

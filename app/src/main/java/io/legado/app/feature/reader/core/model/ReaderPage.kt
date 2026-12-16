@@ -311,6 +311,12 @@ sealed interface ReaderElement {
      * @param avatarUri 角色头像本地路径；无头像为空串（绘字符占位圆）。
      * @param voiceEffectMark 这一句带变声器（段级或角色全局），右端画均衡器小标记。
      */
+    data class NarratorCapsule(
+        override val bounds: ReaderRect,
+        val chapterPosition: Int,
+        val verticalOffsetPx: Float = 0f,
+    ) : ReaderElement
+
     data class RoleCast(
         override val bounds: ReaderRect,
         val name: String,
@@ -322,6 +328,8 @@ sealed interface ReaderElement {
         val characterId: String,
         val chapterPosition: Int,
         val verticalOffsetPx: Float = 0f,
+        val horizontalOffsetPx: Float = 0f,
+        val narrator: Boolean = false,
     ) : ReaderElement
 
     /**

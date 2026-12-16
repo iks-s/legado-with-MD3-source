@@ -229,6 +229,13 @@ fun VoicePoolScreen(
             onDismiss = { onIntent(MultiRoleRuleIntent.DismissDialog) },
         )
         PoolConfirmDialog(
+            show = state.memberDeleteTarget != null,
+            title = stringResource(R.string.cast_delete_voice),
+            text = stringResource(R.string.cast_delete_voice_confirm),
+            onConfirm = { state.memberDeleteTarget?.let { (pool, voice) -> onIntent(MultiRoleRuleIntent.ConfirmDeleteMember(pool, voice)) } },
+            onDismiss = { onIntent(MultiRoleRuleIntent.DismissDeleteMember) },
+        )
+        PoolConfirmDialog(
             show = state.deleteTarget != null,
             title = stringResource(R.string.cast_delete_pool),
             text = state.deleteTarget?.let {
@@ -313,7 +320,7 @@ private fun voicePoolActions(onIntent: (MultiRoleRuleIntent) -> Unit) = CastPool
         onIntent(MultiRoleRuleIntent.ToggleMemberEnabled(poolId, voiceId, enabled))
     },
     onMemberRemove = { poolId, voiceId ->
-        onIntent(MultiRoleRuleIntent.RemoveMember(poolId, voiceId))
+        onIntent(MultiRoleRuleIntent.AskDeleteMember(poolId, voiceId))
     },
     onMemberQuery = { poolId, query ->
         onIntent(MultiRoleRuleIntent.UpdateMemberQuery(poolId, query))

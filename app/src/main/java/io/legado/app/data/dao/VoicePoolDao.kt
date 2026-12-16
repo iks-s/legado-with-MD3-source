@@ -46,6 +46,9 @@ interface VoicePoolDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMembers(members: List<VoicePoolMember>)
 
+    @Query("DELETE FROM voice_pool_members WHERE voiceId = :voiceId")
+    suspend fun removeVoiceFromAllPools(voiceId: String)
+
     @Query("DELETE FROM voice_pool_members WHERE poolId = :poolId AND voiceId IN (:voiceIds)")
     suspend fun removeMembers(poolId: String, voiceIds: List<String>)
 

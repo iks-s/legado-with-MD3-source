@@ -199,6 +199,9 @@ class ReaderChapterBlockMeasurer(
     ) -> Float = { _, _, _, _ -> 0f },
     private val castCapsuleHeightPx: Float = 0f,
     private val castCapsuleVerticalOffsetPx: Float = 0f,
+    private val castCapsuleHorizontalOffsetPx: Float = 0f,
+    private val narratorCapsuleEnabled: Boolean = false,
+    private val narratorCapsuleWidthPx: Float = 0f,
     /** 未分配占位胶囊宽度：只有一个人形图标。 */
     private val castPlaceholderWidthPx: () -> Float = { 0f },
     /** 这一句最终带不带变声器（段级优先，其次角色全局）。 */
@@ -318,6 +321,15 @@ class ReaderChapterBlockMeasurer(
                 if (skipBlank && inline.all { it is ReaderMeasuredInlineItem.Text && it.value.isBlank() }) {
                     inline.clear()
                     return
+                }
+                if (narratorCapsuleEnabled && !isTitle && !emittedContent && inline.none { it is ReaderMeasuredInlineItem.RoleCast }) {
+                    inline.add(0, ReaderMeasuredInlineItem.NarratorCast(
+                        renderWidthPx = narratorCapsuleWidthPx,
+                        heightPx = castCapsuleHeightPx,
+                        verticalOffsetPx = castCapsuleVerticalOffsetPx,
+                        horizontalOffsetPx = castCapsuleHorizontalOffsetPx,
+                        chapterPosition = inline.firstOrNull()?.chapterPosition ?: 0,
+                    ))
                 }
                 val leadingIndentItems = if (prefixEnd == null) 0 else inline.takeWhile {
                     it is ReaderMeasuredInlineItem.Text && it.chapterPosition < prefixEnd
@@ -460,6 +472,7 @@ class ReaderChapterBlockMeasurer(
                                         voicePoolLabel = "",
                                         quoteOrdinal = castTracker.lastCastOrdinal,
                                         verticalOffsetPx = castCapsuleVerticalOffsetPx,
+                                        horizontalOffsetPx = castCapsuleHorizontalOffsetPx,
                                     )
                                 }
                             }
@@ -480,6 +493,7 @@ class ReaderChapterBlockMeasurer(
                                 quoteOrdinal = markerOrdinal,
                                 voiceEffectMark = withEffect,
                                 verticalOffsetPx = castCapsuleVerticalOffsetPx,
+                                        horizontalOffsetPx = castCapsuleHorizontalOffsetPx,
                             )
                             offset += pieceMarker.raw.length
                         }

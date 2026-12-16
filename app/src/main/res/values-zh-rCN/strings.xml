@@ -1289,6 +1289,8 @@
     <string name="unknown_state">未知状态</string>
     <string name="disable_source">禁用源</string>
     <string name="delete_source">删除源</string>
+    <string name="cast_delete_voice">删除设备中的音色</string>
+    <string name="cast_delete_voice_confirm">这会删除已保存的音色本体，但保留引擎。已有角色绑定可能失效，确定继续吗？</string>
     <string name="ignore_verification">忽略本次验证</string>
     <string name="chapter_pay">购买</string>
     <string name="double_page_horizontal">平板/横屏双页</string>
@@ -4021,7 +4023,12 @@
     <string name="capsule_style_show_pool">显示声音池</string>
     <string name="capsule_style_show_pool_summary">关掉后名字后面那串池名不再占宽度</string>
     <string name="capsule_style_scale">胶囊字号比例</string>
+    <string name="capsule_style_show_narrator">显示旁白胶囊</string>
+    <string name="capsule_style_show_narrator_summary">在普通叙述段落显示旁白标记</string>
+    <string name="capsule_style_show_unassigned">显示未分配占位胶囊</string>
+    <string name="capsule_style_show_unassigned_summary">对白未分配角色时显示占位胶囊</string>
     <string name="capsule_style_vertical_offset">胶囊上下位置</string>
+    <string name="capsule_style_horizontal_offset">胶囊左右位置</string>
     <string name="capsule_style_reset">恢复默认</string>
     <string name="capsule_style_reset_summary">清掉这一类胶囊的圆角、背景与头像设置</string>
     <string name="capsule_style_saved">已保存</string>
