@@ -583,6 +583,7 @@ private fun CastPoolCard(
     onDelete: () -> Unit,
     onExpand: () -> Unit,
     onAddMembers: () -> Unit,
+    onAddOnlineMembers: (() -> Unit)?,
     onMemberToggle: (String, Boolean) -> Unit,
     onMemberRemove: (String) -> Unit,
     onQuery: (String) -> Unit,

@@ -203,7 +203,7 @@ fun VoicePoolScreen(
             PoolTreeList(
                 view = state,
                 wording = VoicePoolWording,
-                actions = voicePoolActions(onIntent),
+                actions = voicePoolActions(onIntent, onOpenOnlineVoices),
                 listState = listState,
                 reorderableState = reorderableState,
                 alwaysShowSearch = alwaysShowSearch,
@@ -306,7 +306,10 @@ fun VoicePoolScreen(
 }
 
 /** 公共部件的动作 → 本页意图。部件本身不认识 MultiRoleRuleIntent。 */
-private fun voicePoolActions(onIntent: (MultiRoleRuleIntent) -> Unit) = CastPoolActions(
+private fun voicePoolActions(
+    onIntent: (MultiRoleRuleIntent) -> Unit,
+    onOpenOnlineVoices: () -> Unit,
+) = CastPoolActions(
     onMove = { from, to -> onIntent(MultiRoleRuleIntent.MoveItem(from, to)) },
     onQuery = { onIntent(MultiRoleRuleIntent.UpdateSearch(it)) },
     onToggleGroup = { onIntent(MultiRoleRuleIntent.ToggleGroup(it)) },
