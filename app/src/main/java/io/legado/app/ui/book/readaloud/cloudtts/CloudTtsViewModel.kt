@@ -222,6 +222,7 @@ class CloudTtsViewModel(
         when (intent) {
             is CloudTtsIntent.SelectTab -> _uiState.update { it.copy(selectedTab = intent.tab) }
             is CloudTtsIntent.SetBookContext -> setBookContext(intent.bookUrl)
+             is CloudTtsIntent.SetTargetPool -> _uiState.update { it.copy(targetPoolId = intent.poolId) }
             CloudTtsIntent.AddEngine -> {
                 val provider = CloudTtsProviderType.Mimo
                 _uiState.update { it.copy(
@@ -716,6 +717,9 @@ class CloudTtsViewModel(
                     return@launch
                 }
                 buildResult.voicesToSave.forEach { voice -> voiceGateway.upsertVoice(voice) }
+                 _uiState.value.targetPoolId?.let { poolId ->
+                     VoicePoolStore.addMembers(poolId, buildResult.voicesToSave.map { it.id }.toSet())
+                 }
                 val singleVoice = buildResult.voicesToSave.singleOrNull()
                 if (singleVoice != null) {
                     _uiState.value.voiceEditor?.editingVoiceId

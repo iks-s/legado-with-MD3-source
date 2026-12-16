@@ -271,7 +271,10 @@ data class MainRouteBookVoiceCasting(
 ) : MainRoute
 
 @Serializable
-data class MainRouteCloudTtsEngines(val bookUrl: String? = null) : MainRoute
+data class MainRouteCloudTtsEngines(
+    val bookUrl: String? = null,
+    val targetPoolId: String? = null,
+) : MainRoute
 
 @Serializable
 data object MainRouteTtsCache : MainRoute

@@ -1843,8 +1843,10 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteCloudTtsEngines> { route ->
         val viewModel = koinViewModel<CloudTtsViewModel>()
-        LaunchedEffect(route.bookUrl) {
+        LaunchedEffect(route.bookUrl, route.targetPoolId) {
             viewModel.onIntent(CloudTtsIntent.SetBookContext(route.bookUrl))
+            viewModel.onIntent(CloudTtsIntent.SetTargetPool(route.targetPoolId))
+            if (route.targetPoolId != null) viewModel.onIntent(CloudTtsIntent.AddVoice)
         }
         val context = LocalContext.current
         val importLauncher = rememberLauncherForActivityResult(
@@ -2031,7 +2033,9 @@ fun MainActivity.mainEntryProvider(
     entry<MainRouteVoicePool> {
         VoicePoolRouteScreen(
             onBackClick = { onNavigateBack() },
-            onOpenOnlineVoices = { onNavigateToRoute(MainRouteCloudTtsEngines()) },
+            onOpenOnlineVoices = { poolId ->
+                onNavigateToRoute(MainRouteCloudTtsEngines(targetPoolId = poolId))
+            },
         )
     }
 

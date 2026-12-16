@@ -46,6 +46,8 @@ data class CloudTtsUiState(
      * 大于 0 时才给「恢复」入口——没有排除项时那个按钮按下去没有任何意义。
      */
     val excludedVoiceCount: Int = 0,
+    /** 从声音池进入在线预设时，保存后自动加入的目标池。 */
+    val targetPoolId: String? = null,
 )
 
 /** 把音色加进角色声音池的弹层内容：待加的音色 + 可选的池列表。 */
@@ -149,6 +151,7 @@ data class TtsVoicePresetEditorUi(
 sealed interface CloudTtsIntent {
     data class SelectTab(val tab: CloudTtsTab) : CloudTtsIntent
     data class SetBookContext(val bookUrl: String?) : CloudTtsIntent
+    data class SetTargetPool(val poolId: String?) : CloudTtsIntent
     data object AddEngine : CloudTtsIntent
     data object AddVoice : CloudTtsIntent
     data class AddVoiceForEngine(val engineType: String, val engineId: String) : CloudTtsIntent

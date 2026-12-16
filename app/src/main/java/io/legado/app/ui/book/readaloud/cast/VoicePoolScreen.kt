@@ -75,7 +75,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun VoicePoolRouteScreen(
     onBackClick: () -> Unit,
-    onOpenOnlineVoices: () -> Unit = {},
+    onOpenOnlineVoices: (poolId: String) -> Unit = {},
     viewModel: MultiRoleRuleViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -94,7 +94,7 @@ fun VoicePoolScreen(
     onIntent: (MultiRoleRuleIntent) -> Unit,
     effects: Flow<MultiRoleRuleEffect>,
     onBackClick: () -> Unit,
-    onOpenOnlineVoices: () -> Unit = {},
+    onOpenOnlineVoices: (poolId: String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val auditionText = remember(context) { VoiceAudition.defaultPreviewText(context) }
@@ -308,7 +308,7 @@ fun VoicePoolScreen(
 /** 公共部件的动作 → 本页意图。部件本身不认识 MultiRoleRuleIntent。 */
 private fun voicePoolActions(
     onIntent: (MultiRoleRuleIntent) -> Unit,
-    onOpenOnlineVoices: () -> Unit,
+    onOpenOnlineVoices: (poolId: String) -> Unit,
 ) = CastPoolActions(
     onMove = { from, to -> onIntent(MultiRoleRuleIntent.MoveItem(from, to)) },
     onQuery = { onIntent(MultiRoleRuleIntent.UpdateSearch(it)) },
@@ -323,7 +323,7 @@ private fun voicePoolActions(
     onDeletePool = { onIntent(MultiRoleRuleIntent.AskDeletePool(it)) },
     onExpandPool = { onIntent(MultiRoleRuleIntent.TogglePoolExpand(it)) },
     onAddMembers = { poolId -> onIntent(MultiRoleRuleIntent.ShowMemberPicker(poolId)) },
-     onAddOnlineMembers = { onOpenOnlineVoices() },
+     onAddOnlineMembers = { poolId -> onOpenOnlineVoices(poolId) },
     onMemberToggle = { poolId, voiceId, enabled ->
         onIntent(MultiRoleRuleIntent.ToggleMemberEnabled(poolId, voiceId, enabled))
     },
