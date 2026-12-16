@@ -146,6 +146,8 @@ internal fun DimensionalShelfScene(
     onOpen: (Int) -> Unit,
     onPreview: (Int) -> Unit,
     preferCache: Boolean,
+    showNumbers: Boolean = true,
+    coverOverSpine: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val openLabel = stringResource(R.string.dimensional_bookshelf_open_book)
@@ -290,7 +292,8 @@ internal fun DimensionalShelfScene(
                         }
                         ShelfVolume(
                             book = book,
-                            number = ordinal,
+                            number = if (showNumbers) ordinal else "",
+                            coverOverSpine = coverOverSpine,
                             coverColor = accent,
                             onCoverLoaded = if (paletteKey != null && accent == null) {
                                 { image -> sampleCoverColor(paletteKey, image) }
@@ -409,6 +412,7 @@ private fun smoothStep(value: Float): Float {
 @Composable
 private fun ShelfVolume(
     book: BookshelfHeaderBook?,
+    coverOverSpine: Boolean = false,
     number: String,
     coverColor: Color?,
     onCoverLoaded: ((Image) -> Unit)?,
@@ -512,7 +516,7 @@ private fun ShelfVolume(
             Box(
                 modifier = Modifier
                     .clearAndSetSemantics { }
-                    .projectFace(CoverProjection, CoverShear)
+                    .projectFace(if (coverOverSpine) 1f else CoverProjection, CoverShear)
                     .background(faceColor)
                     .padding(horizontal = 8.dp, vertical = 14.dp),
             ) {
@@ -536,10 +540,11 @@ private fun ShelfVolume(
         },
     ) { measurables, constraints ->
         val spine = measurables[0].measure(Constraints.fixed(dimensions.spineWidth, dimensions.bodyHeight))
-        val cover = measurables[1].measure(Constraints.fixed(dimensions.coverWidth, dimensions.bodyHeight))
+        val coverWidth = if (coverOverSpine) dimensions.coverWidth + dimensions.spineWidth else dimensions.coverWidth
+         val cover = measurables[1].measure(Constraints.fixed(coverWidth, dimensions.bodyHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
             spine.place(0, dimensions.rise)
-            cover.place(dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
+            cover.place(if (coverOverSpine) 0 else dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
         }
     }
 }

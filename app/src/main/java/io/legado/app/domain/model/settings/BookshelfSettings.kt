@@ -46,6 +46,12 @@ data class BookshelfSettings(
     val bookshelfTitleMaxLines: Int = 2,
     val bookshelfCoverShadow: Boolean = false,
     val headerStyle: BookshelfHeaderStyle = BookshelfHeaderStyle.Hidden,
+    /** 立体书架独立成一块时隐藏下面的普通封面书架。 */
+    val dimensionalShelfOnly: Boolean = false,
+    /** 立体书架封面下方显示书籍序号。 */
+    val dimensionalShelfShowNumbers: Boolean = true,
+    /** 立体书架封面覆盖到书脊区域。 */
+    val dimensionalShelfCoverOverSpine: Boolean = false,
     val bookshelfCardColor: Int = 0,
     val bookshelfCardColorDark: Int = 0,
     val bookshelfGroupListStyle: Int = 0,

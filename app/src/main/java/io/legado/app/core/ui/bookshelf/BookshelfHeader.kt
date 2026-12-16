@@ -150,6 +150,8 @@ internal fun BookshelfHeader(
     onOpen: (Int) -> Unit,
     onPreview: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    showNumbers: Boolean = true,
+    coverOverSpine: Boolean = false,
 ) {
     if (books.isEmpty()) return
     when (style) {
@@ -160,6 +162,8 @@ internal fun BookshelfHeader(
             onPreview = onPreview,
             modifier = modifier,
             preferCache = true,
+            showNumbers = showNumbers,
+            coverOverSpine = coverOverSpine,
         )
         BookshelfHeaderStyle.Diagonal -> if (diagonalHeight > 0.dp) {
             DiagonalCoverGrid(books, diagonalHeight, onOpen, onPreview, modifier)

@@ -4162,6 +4162,9 @@
     <string name="bookshelf_series_reset_cover">Use volume covers</string>
     <string name="bookshelf_series">Book series</string>
     <string name="dimensional_bookshelf">3D bookshelf</string>
+    <string name="dimensional_shelf_only">Show dimensional bookshelf only</string>
+    <string name="dimensional_shelf_show_numbers">Show shelf numbers</string>
+    <string name="dimensional_shelf_cover_over_spine">Cover extends over spine</string>
     <string name="bookshelf_header_style">Top display</string>
     <string name="bookshelf_header_hidden">Hidden</string>
     <string name="bookshelf_header_diagonal">Diagonal covers</string>

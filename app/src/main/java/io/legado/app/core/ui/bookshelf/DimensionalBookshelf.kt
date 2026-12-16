@@ -67,8 +67,8 @@ private val ShelfCaptionSpacing = 2.dp
 private val ShelfPagerSpacing = 4.dp
 
 @Composable
-internal fun dimensionalBookshelfHeight(viewportWidth: Dp): Dp =
-    dimensionalShelfSceneHeight(viewportWidth) + rememberShelfCaptionHeights().total
+internal fun dimensionalBookshelfHeight(viewportWidth: Dp, showNumbers: Boolean = true): Dp =
+    dimensionalShelfSceneHeight(viewportWidth) + if (showNumbers) rememberShelfCaptionHeights().total else 0.dp
 
 @Composable
 internal fun DimensionalBookshelf(
@@ -77,6 +77,8 @@ internal fun DimensionalBookshelf(
     onPreview: (Int) -> Unit,
     modifier: Modifier = Modifier,
     preferCache: Boolean = false,
+    showNumbers: Boolean = true,
+    coverOverSpine: Boolean = false,
 ) {
     if (books.isEmpty()) return
     var selectedKey by rememberSaveable { mutableStateOf(books.first().bookUrl) }
@@ -127,6 +129,8 @@ internal fun DimensionalBookshelf(
                     onOpen = onOpen,
                     onPreview = onPreview,
                     preferCache = preferCache,
+                    showNumbers = showNumbers,
+                    coverOverSpine = coverOverSpine,
                     modifier = Modifier.scrollable(
                         state = scrollState,
                         orientation = Orientation.Horizontal,
@@ -135,19 +139,21 @@ internal fun DimensionalBookshelf(
                         flingBehavior = flingBehavior,
                     ),
                 )
-                ShelfSelectionDetails(
-                    book = books[selectedIndex],
-                    index = selectedIndex,
-                    count = books.size,
-                    onSelect = { step ->
-                        scope.launch {
-                            val start = position.doubleValue
-                            val next = nearestBookSlot(start, books.size) + step
-                            val target = if (next.mod(books.size + 1) == books.size) next + step else next
-                            scrollState.animateScrollBy(((target - start) * dragStep).toFloat(), animation)
-                        }
-                    },
-                )
+                if (showNumbers) {
+                    ShelfSelectionDetails(
+                        book = books[selectedIndex],
+                        index = selectedIndex,
+                        count = books.size,
+                        onSelect = { step ->
+                            scope.launch {
+                                val start = position.doubleValue
+                                val next = nearestBookSlot(start, books.size) + step
+                                val target = if (next.mod(books.size + 1) == books.size) next + step else next
+                                scrollState.animateScrollBy(((target - start) * dragStep).toFloat(), animation)
+                            }
+                        },
+                    )
+                }
             }
         }
     }

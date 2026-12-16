@@ -382,8 +382,10 @@ class SceneMediaCoordinator(
         var failure: String? = null
         var failureChapterIndex: Int? = null
         var retryAvailable = retry
-        val last = minOf(position.index.toLong() + lookahead, position.count.toLong() - 1).toInt()
-        val chapters = if (last >= position.index) repository.chapters(book.bookUrl, position.index, last) else emptyList()
+        // 优先预处理下一章；当前章通常已经进入显示路径，提前处理下一章可避免翻页瞬间刷新。
+        val first = (position.index + 1).coerceAtLeast(0)
+        val last = minOf(position.index.toLong() + lookahead + 1L, position.count.toLong() - 1).toInt()
+        val chapters = if (last >= first) repository.chapters(book.bookUrl, first, last) else emptyList()
 
         fun stillCurrent(): Boolean {
             val now = position(ReadBook.snapshot.value)
@@ -425,8 +427,8 @@ class SceneMediaCoordinator(
                             val now = position(ReadBook.snapshot.value)
                             val live = settings.settings.value
                             live.enabled && live.generationSettings(book.bookUrl) == session.generation &&
-                                now.bookUrl == session.bookUrl && chapter.index >= now.index &&
-                                chapter.index.toLong() <= now.index.toLong() + live.lookahead
+                                now.bookUrl == session.bookUrl && chapter.index > now.index &&
+                                chapter.index.toLong() <= now.index.toLong() + live.lookahead + 1L
                         },
                         onAssetsChanged = assetsChanged(session.bookUrl, chapter.index, key),
                     )
