@@ -7,8 +7,12 @@ fun floatingReadAloudText(
     nextText: String = "",
     maxSentences: Int = 2,
 ): String {
-    if (text.isBlank() || maxSentences <= 0) return ""
-    val current = text.drop(textOffset.coerceIn(0, text.length)).trim()
+    if ((text.isBlank() && nextText.isBlank()) || maxSentences <= 0) return ""
+    val current = when {
+        text.isBlank() -> ""
+        textOffset >= text.length && nextText.isNotBlank() -> ""
+        else -> text.drop(textOffset.coerceIn(0, (text.length - 1).coerceAtLeast(0))).trim()
+    }
     val normalized = listOf(current, nextText.trim())
         .filter(String::isNotEmpty)
         .joinToString(" ")
@@ -22,6 +26,7 @@ fun floatingReadAloudText(
     while (index < normalized.length && result.size < maxSentences) {
         if (normalized[index] in SENTENCE_ENDINGS) {
             var end = index + 1
+            while (end < normalized.length && normalized[end] in SENTENCE_ENDINGS) end++
             while (end < normalized.length && normalized[end] in CLOSING_MARKS) end++
             normalized.substring(start, end).trim().takeIf(String::isNotEmpty)?.let(result::add)
             start = end

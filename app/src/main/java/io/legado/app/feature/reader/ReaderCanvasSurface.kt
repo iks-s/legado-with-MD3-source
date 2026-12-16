@@ -3576,7 +3576,9 @@ private fun drawCapsuleBackground(
 ) {
     val radius = style.cornerPx(h)
     val custom = style.bgColor != 0
+    val opacity = style.opacity.coerceIn(0, 100) / 100f
     fill.color = if (custom) style.bgColor else (fill.color and 0x00FFFFFF) or (34 shl 24)
+    fill.alpha = (android.graphics.Color.alpha(fill.color) * opacity).toInt().coerceIn(0, 255)
     native.drawRoundRect(b.left, b.top, b.right, b.bottom, radius, radius, fill)
     val image = style.bgImage
     if (image.isEmpty()) return
@@ -3594,6 +3596,7 @@ private fun drawCapsuleBackground(
     }
     native.clipPath(clip)
     fill.color = android.graphics.Color.WHITE
+    fill.alpha = (255 * opacity).toInt().coerceIn(0, 255)
     native.drawBitmap(bitmap, rects.first, rects.second, fill)
     native.restore()
 }
@@ -3706,7 +3709,7 @@ private fun drawRoleCast(
         if (avatar != null && !avatar.isRecycled) {
             val bmp = android.graphics.Paint(
                 android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG,
-            )
+            ).apply { alpha = 255 * style.opacity.coerceIn(0, 100) / 100 }
             native.save()
             val shape = android.graphics.Path().apply {
                 addRoundRect(
@@ -3773,7 +3776,9 @@ private fun drawRoleCast(
 
 /** 设了实底色（尤其是不透明的自定义底）时，字色跟着正文色走会看不见，换成对比更强的那端。 */
 private fun labelColor(baseArgb: Int, style: io.legado.app.feature.reader.core.cast.CastCapsuleStyle): Int {
-    if (style.bgColor == 0) return baseArgb
+    val explicit = style.textColor(false).takeIf { it != 0 }
+    if (explicit != null) return (explicit and 0x00FFFFFF) or ((android.graphics.Color.alpha(explicit) * style.opacity.coerceIn(0, 100) / 100) shl 24)
+    if (style.bgColor == 0) return (baseArgb and 0x00FFFFFF) or ((android.graphics.Color.alpha(baseArgb) * style.opacity.coerceIn(0, 100) / 100) shl 24)
     val alpha = (style.bgColor ushr 24) and 0xFF
     if (alpha < 128) return baseArgb
     val background = android.graphics.Color.red(style.bgColor) * 0.299f +
@@ -3782,7 +3787,8 @@ private fun labelColor(baseArgb: Int, style: io.legado.app.feature.reader.core.c
     val current = android.graphics.Color.red(baseArgb) * 0.299f +
         android.graphics.Color.green(baseArgb) * 0.587f +
         android.graphics.Color.blue(baseArgb) * 0.114f
-    return if (background > current) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    val contrast = if (background > current) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+    return (contrast and 0x00FFFFFF) or ((255 * style.opacity.coerceIn(0, 100) / 100) shl 24)
 }
 
 

@@ -2030,7 +2030,8 @@ fun MainActivity.mainEntryProvider(
 
     entry<MainRouteVoicePool> {
         VoicePoolRouteScreen(
-            onBackClick = { onNavigateBack() }
+            onBackClick = { onNavigateBack() },
+            onOpenOnlineVoices = { onNavigateToRoute(MainRouteCloudTtsEngines()) },
         )
     }
 

@@ -28,6 +28,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.ArrowDropUp
 import androidx.compose.material.icons.filled.Folder
@@ -199,6 +200,8 @@ class CastPoolActions(
     val onExpandPool: (String) -> Unit,
     /** 可以同时展开多个池，所以「加成员」这种池内动作一律带上池 id。 */
     val onAddMembers: (String) -> Unit,
+    /** 在线引擎预设入口；只在声音池页显示。 */
+    val onAddOnlineMembers: ((String) -> Unit)? = null,
     /** (池 id, 成员 id, 勾选) */
     val onMemberToggle: (String, String, Boolean) -> Unit,
     val onMemberRemove: (String, String) -> Unit,
@@ -353,6 +356,7 @@ fun PoolTreeList(
                                 onDelete = { actions.onDeletePool(pool) },
                                 onExpand = { actions.onExpandPool(pool.id) },
                                 onAddMembers = { actions.onAddMembers(pool.id) },
+                                 onAddOnlineMembers = actions.onAddOnlineMembers?.let { callback -> { callback(pool.id) } },
                                 onMemberToggle = { id, on -> actions.onMemberToggle(pool.id, id, on) },
                                 onMemberRemove = { id -> actions.onMemberRemove(pool.id, id) },
                                 onQuery = { q -> actions.onMemberQuery(pool.id, q) },
@@ -710,6 +714,13 @@ private fun CastPoolCard(
                         onClick = onAddMembers,
                         icon = Icons.Default.Add,
                         contentDescription = stringResource(wording.addMember),
+                    )
+                }
+                onAddOnlineMembers?.let { callback ->
+                    MediumOutlinedButton(
+                        onClick = callback,
+                        icon = Icons.Default.CloudDownload,
+                        contentDescription = stringResource(R.string.cast_add_online_voice),
                     )
                 }
                 if (visibleMembers.isEmpty()) {

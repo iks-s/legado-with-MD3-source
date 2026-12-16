@@ -75,6 +75,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 @Composable
 fun VoicePoolRouteScreen(
     onBackClick: () -> Unit,
+    onOpenOnlineVoices: () -> Unit = {},
     viewModel: MultiRoleRuleViewModel = koinViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -83,6 +84,7 @@ fun VoicePoolRouteScreen(
         onIntent = viewModel::onIntent,
         effects = viewModel.effects,
         onBackClick = onBackClick,
+        onOpenOnlineVoices = onOpenOnlineVoices,
     )
 }
 
@@ -92,6 +94,7 @@ fun VoicePoolScreen(
     onIntent: (MultiRoleRuleIntent) -> Unit,
     effects: Flow<MultiRoleRuleEffect>,
     onBackClick: () -> Unit,
+    onOpenOnlineVoices: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val auditionText = remember(context) { VoiceAudition.defaultPreviewText(context) }
@@ -116,6 +119,7 @@ fun VoicePoolScreen(
 
     // 导入/导出弹窗只是入口，选完文件就把内容交回 VM，页面自己不留状态
     var showIoSheet by remember { mutableStateOf(false) }
+    var showAddVoiceSheet by remember { mutableStateOf(false) }
     val ttsServerPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -316,6 +320,7 @@ private fun voicePoolActions(onIntent: (MultiRoleRuleIntent) -> Unit) = CastPool
     onDeletePool = { onIntent(MultiRoleRuleIntent.AskDeletePool(it)) },
     onExpandPool = { onIntent(MultiRoleRuleIntent.TogglePoolExpand(it)) },
     onAddMembers = { poolId -> onIntent(MultiRoleRuleIntent.ShowMemberPicker(poolId)) },
+     onAddOnlineMembers = { onOpenOnlineVoices() },
     onMemberToggle = { poolId, voiceId, enabled ->
         onIntent(MultiRoleRuleIntent.ToggleMemberEnabled(poolId, voiceId, enabled))
     },

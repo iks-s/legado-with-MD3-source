@@ -42,6 +42,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
@@ -114,6 +115,7 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
     var pickerType by remember { mutableStateOf(type) }
     var showColorPicker by rememberSaveable { mutableStateOf(false) }
     var colorNightSlot by rememberSaveable { mutableStateOf(false) }
+    var colorTextSlot by rememberSaveable { mutableStateOf(false) }
     var imageNightSlot by rememberSaveable { mutableStateOf(false) }
     val typeNames = mapOf(
         CastCapsuleStyleStore.ROLE to stringResource(R.string.capsule_style_role),
@@ -237,9 +239,10 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
                             barDensity.run { (previewBarPx / density).dp } + 24.dp,
                 ),
                 onStyleChange = { applyStyle(pageType, it) },
-                onPickColor = { night ->
+                onPickColor = { night, text ->
                     pickerType = pageType
                     colorNightSlot = night
+                    colorTextSlot = text
                     showColorPicker = true
                 },
                 onPickImage = { night ->
@@ -271,8 +274,10 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
     ColorPickerSheet(
         show = showColorPicker,
         // 一直读「点它的那一类」的草稿：pager 滑到一半点时也不会串到另一种胶囊上
-        initialColor = (if (colorNightSlot) drafts.getValue(pickerType).bgColorNight
-        else drafts.getValue(pickerType).bgColor)
+        initialColor = (if (colorTextSlot) {
+            if (colorNightSlot) drafts.getValue(pickerType).textColorNight
+            else drafts.getValue(pickerType).textColor
+        } else if (colorNightSlot) drafts.getValue(pickerType).bgColorNight else drafts.getValue(pickerType).bgColor)
             .takeIf { it != 0 }
             ?: LegadoTheme.colorScheme.secondaryContainer.toArgb(),
         onDismissRequest = { showColorPicker = false },
@@ -280,7 +285,9 @@ fun CastCapsuleStyleRouteScreen(onBackClick: () -> Unit) {
             val current = drafts.getValue(pickerType)
             applyStyle(
                 pickerType,
-                if (colorNightSlot) {
+                if (colorTextSlot) {
+                    if (colorNightSlot) current.copy(textColorNight = color) else current.copy(textColor = color)
+                } else if (colorNightSlot) {
                     current.copy(bgColorNight = color)
                 } else {
                     current.copy(bgColor = color)
@@ -304,7 +311,7 @@ private fun CapsuleStyleEditor(
     style: CastCapsuleStyle,
     contentPadding: PaddingValues,
     onStyleChange: (CastCapsuleStyle) -> Unit,
-    onPickColor: (night: Boolean) -> Unit,
+    onPickColor: (night: Boolean, text: Boolean) -> Unit,
     onPickImage: (night: Boolean) -> Unit,
     onClearImage: (night: Boolean) -> Unit,
     onReset: () -> Unit,
@@ -338,14 +345,34 @@ private fun CapsuleStyleEditor(
                 StyleColorRow(
                     title = stringResource(R.string.capsule_style_bg_color_day),
                     color = style.bgColor,
-                    onClick = { onPickColor(false) },
+                    onClick = { onPickColor(false, false) },
                     onClear = { onStyleChange(style.copy(bgColor = 0)) },
                 )
                 StyleColorRow(
                     title = stringResource(R.string.capsule_style_bg_color_night),
                     color = style.bgColorNight,
-                    onClick = { onPickColor(true) },
+                    onClick = { onPickColor(true, false) },
                     onClear = { onStyleChange(style.copy(bgColorNight = 0)) },
+                )
+                SliderSettingItem(
+                    title = stringResource(R.string.capsule_style_opacity),
+                    value = style.opacity.toFloat(),
+                    defaultValue = CastCapsuleStyle.FULL.toFloat(),
+                    valueRange = 0f..CastCapsuleStyle.FULL.toFloat(),
+                    valueLabel = { "${it.toInt()}%" },
+                    onValueChange = { onStyleChange(style.copy(opacity = it.toInt())) },
+                )
+                StyleColorRow(
+                    title = stringResource(R.string.capsule_style_text_color_day),
+                    color = style.textColor,
+                    onClick = { onPickColor(false, true) },
+                    onClear = { onStyleChange(style.copy(textColor = 0)) },
+                )
+                StyleColorRow(
+                    title = stringResource(R.string.capsule_style_text_color_night),
+                    color = style.textColorNight,
+                    onClick = { onPickColor(true, true) },
+                    onClear = { onStyleChange(style.copy(textColorNight = 0)) },
                 )
                 StyleImageRow(
                     title = stringResource(R.string.capsule_style_bg_image_day),
@@ -652,7 +679,7 @@ private fun PreviewCard(
             horizontalArrangement = Arrangement.spacedBy(PREVIEW_PILL_PADDING),
         ) {
             PreviewCapsule(
-                textColor = Color.Black,
+                textColor = if (style.textColor != 0) Color(style.textColor) else Color.Black,
                 style = style,
                 bgColor = style.bgColor,
                 image = dayImage ?: nightImage,
@@ -662,7 +689,7 @@ private fun PreviewCard(
                 squareAvatarOnly = type == CastCapsuleStyleStore.ROLE,
             )
             PreviewCapsule(
-                textColor = Color.White,
+                textColor = if (style.textColorNight != 0) Color(style.textColorNight) else Color.White,
                 style = style,
                 bgColor = style.bgColorNight,
                 image = nightImage ?: dayImage,
@@ -717,11 +744,12 @@ private fun PreviewCapsule(
                 },
             )
             .clip(shape)
+            .alpha(style.opacity.coerceIn(0, 100) / 100f)
             .background(
                 if (bgColor == 0) {
                     textColor.copy(alpha = 0.13f)
                 } else {
-                    Color(bgColor)
+                    Color(bgColor).copy(alpha = style.opacity.coerceIn(0, 100) / 100f)
                 },
             ),
     ) {

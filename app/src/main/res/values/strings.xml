@@ -4023,6 +4023,10 @@
     <string name="capsule_style_placeholder">Unassigned</string>
     <string name="capsule_style_bgm">Music</string>
     <string name="capsule_style_summary">Editing %1$s below changes the capsules in this chapter right away.</string>
+    <string name="capsule_style_opacity">Capsule opacity</string>
+    <string name="cast_add_online_voice">Add online engine preset</string>
+    <string name="capsule_style_text_color_day">Text color (day)</string>
+    <string name="capsule_style_text_color_night">Text color (night)</string>
     <string name="capsule_style_corner">Capsule corner radius</string>
     <string name="capsule_style_corner_summary">Slide to the end for the rounded capsule, to the start for a rectangle</string>
     <string name="capsule_style_bg_color_day">Background color (light text)</string>

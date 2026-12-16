@@ -4008,6 +4008,10 @@
     <string name="capsule_style_placeholder">未分配</string>
     <string name="capsule_style_bgm">配乐</string>
     <string name="capsule_style_summary">下面的设置改的是「%1$s」胶囊，正文当场跟着变。</string>
+    <string name="capsule_style_opacity">胶囊透明度</string>
+    <string name="cast_add_online_voice">添加在线引擎预设音色</string>
+    <string name="capsule_style_text_color_day">文字颜色（日间）</string>
+    <string name="capsule_style_text_color_night">文字颜色（夜间）</string>
     <string name="capsule_style_corner">胶囊圆角</string>
     <string name="capsule_style_corner_summary">拉满是胶囊形，拉到底就是矩形</string>
     <string name="capsule_style_bg_color_day">背景颜色（浅色正文）</string>

@@ -17,6 +17,11 @@ data class CastCapsuleStyle(
     @SerializedName("bgColorNight") val bgColorNight: Int = 0,
     @SerializedName("bgImage") val bgImage: String = "",
     @SerializedName("bgImageNight") val bgImageNight: String = "",
+    /** 文字色，0 = 按正文/底色自动取对比色。 */
+    @SerializedName("textColor") val textColor: Int = 0,
+    @SerializedName("textColorNight") val textColorNight: Int = 0,
+    /** 整颗胶囊透明度，百分比存储。 */
+    @SerializedName("opacity") val opacity: Int = FULL,
     @SerializedName("avatarRadius") val avatarRadius: Int = FULL,
     /** 头像直径相对现行那格（胶囊高 × avatarRatio）的百分比。 */
     @SerializedName("avatarScale") val avatarScale: Int = FULL,
@@ -78,6 +83,9 @@ data class CastCapsuleStyle(
 
     fun backgroundImage(isNight: Boolean): String =
         if (isNight) bgImageNight.takeIf { it.isNotEmpty() } ?: bgImage else bgImage
+
+    fun textColor(isNight: Boolean): Int =
+        if (isNight) textColorNight.takeIf { it != 0 } ?: textColor else textColor
 
     /** 这一份跟「从没设过」完全一致：走默认绘制路径。 */
     fun isDefault(): Boolean = this == Default

@@ -860,8 +860,8 @@ abstract class BaseReadAloudService : BaseService(),
         if (hasSpeechPlaybackQueue) {
             playbackQueue.cursorAt(chapterPosition)?.let(::publishPlaybackInfo)
         } else {
-            val chapterLength = readerReadAloudChapter?.chapterLength ?: chapterPosition
-             val spoken = CastMarkers.stripKeepingOffsets(contentList.getOrNull(nowSpeak).orEmpty())
+           val chapterLength = readerReadAloudChapter?.chapterLength ?: chapterPosition
+            val spoken = CastMarkers.stripKeepingOffsets(contentList.getOrNull(nowSpeak).orEmpty())
             sessionStore.updatePlayback(
                 ReadAloudPlaybackInfo(
                     chapterTitle = readerReadAloudChapter?.title.orEmpty(),
@@ -1230,7 +1230,7 @@ abstract class BaseReadAloudService : BaseService(),
             chapterLength = playbackQueue.cues.lastOrNull()?.chapterEnd ?: cue.chapterEnd,
             // 这一份是给人看的，标记整段去掉（通知栏/悬浮窗里都不该出现 <<…>> 或一串空格）
             text = spokenCue.text,
-            textOffset = cursor.offset.coerceIn(0, CastMarkers.strip(cue.text).length),
+            textOffset = spokenCue.spokenOf(cursor.offset.coerceIn(0, cue.text.length)),
             nextText = playbackQueue.cues.getOrNull(cursor.cueIndex + 1)
                 ?.let { CastMarkers.strip(it.text) }.orEmpty(),
             engineName = cue.voice?.displayName.orEmpty(),

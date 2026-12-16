@@ -85,8 +85,10 @@ object CastCapsuleStyleStore {
     private fun CastCapsuleStyle.resolved(night: Boolean) = copy(
         bgColor = backgroundColor(night),
         bgImage = backgroundImage(night),
+        textColor = textColor(night),
         bgColorNight = 0,
         bgImageNight = "",
+        textColorNight = 0,
     )
 
     // ---------- 底图 ----------

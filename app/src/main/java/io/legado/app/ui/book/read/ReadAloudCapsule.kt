@@ -119,21 +119,7 @@ fun ReadAloudCapsule(
     /** 系统窗口由平台宿主管理位置，组件只报告拖拽，不创建 WindowManager。 */
     onWindowPositionChanged: ((xDp: Float, yDp: Float, expansion: Float) -> Unit)? = null,
 ) {
-    if (floatingTextOnly) {
-        val lyrics = floatingReadAloudText(currentText, currentTextOffset, nextText)
-        if (lyrics.isNotBlank()) {
-            Text(
-                text = lyrics,
-                modifier = Modifier.wrapContentSize().padding(horizontal = 16.dp, vertical = 8.dp)
-                    .widthIn(max = 320.dp),
-                color = capsuleContentColor(capsuleTextColorDay, capsuleTextColorNight),
-                style = LegadoTheme.typography.bodyLarge,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-            )
-        }
-        return
-    }
+    val textOnlyLyrics = floatingReadAloudText(currentText, currentTextOffset, nextText)
     val density = LocalDensity.current
     val hostView = LocalView.current
     val configuration = LocalConfiguration.current
@@ -196,7 +182,9 @@ fun ReadAloudCapsule(
         derivedStateOf { (morph?.progress?.value ?: 0f) > 0f }
     }
     val screenWidthDp = screenSize.width / density.density
-    var collapsed by remember { mutableStateOf(capsuleDockSide(offsetXDp, screenWidthDp) != 0) }
+    var collapsed by remember(floatingTextOnly, offsetXDp, screenWidthDp) {
+        mutableStateOf(!floatingTextOnly && capsuleDockSide(offsetXDp, screenWidthDp) != 0)
+    }
     var dragging by remember { mutableStateOf(false) }
     var touchTimestamp by remember { mutableIntStateOf(0) }
     val settledOffsetX by animateFloatAsState(
@@ -221,7 +209,7 @@ fun ReadAloudCapsule(
 
     // Auto-collapse timer
     LaunchedEffect(autoCollapse, collapsed, morphActive, dragging, touchTimestamp) {
-        if (autoCollapse && !collapsed && !morphActive && !dragging) {
+        if (autoCollapse && !floatingTextOnly && !collapsed && !morphActive && !dragging) {
             delay(3000.milliseconds)
             collapsed = true
         }
@@ -277,20 +265,24 @@ fun ReadAloudCapsule(
                 .pointerInput(density, screenSize) {
                     detectDragGestures(
                         onDragStart = {
-                            offsetX = capsulePresentationOffsetX(
-                                settledOffsetX / density.density, screenWidthDp,
-                                capsuleSize.width / density.density + 32f, expansion
-                            ) * density.density
+                            if (!floatingTextOnly) {
+                                offsetX = capsulePresentationOffsetX(
+                                    settledOffsetX / density.density, screenWidthDp,
+                                    capsuleSize.width / density.density + 32f, expansion
+                                ) * density.density
+                            }
                             dragging = true
                             onTouched()
                         },
                         onDragCancel = { dragging = false; onTouched() },
                         onDragEnd = {
-                            offsetX = snapCapsuleOffsetX(
-                                offsetX / density.density,
-                                screenWidthDp
-                            ) * density.density
-                            if (capsuleDockSide(
+                            if (!floatingTextOnly) {
+                                offsetX = snapCapsuleOffsetX(
+                                    offsetX / density.density,
+                                    screenWidthDp
+                                ) * density.density
+                            }
+                            if (!floatingTextOnly && capsuleDockSide(
                                     offsetX / density.density,
                                     screenWidthDp
                                 ) != 0
@@ -323,17 +315,30 @@ fun ReadAloudCapsule(
             shape = RoundedCornerShape(cornerRadius),
             // 胶囊走极简日夜配色：日间纯白 + 深色内容，夜间纯黑 + 浅色内容。
             // 不跟随主题取色，避免在阅读页/听书页的背景之上忽明忽暗。
-            color = capsuleFaceColor.copy(alpha = expansion * capsuleOpacityFraction),
+            color = if (floatingTextOnly) Color.Transparent else capsuleFaceColor.copy(alpha = expansion * capsuleOpacityFraction),
             contentColor = capsuleTextColor,
             tonalElevation = 0.dp,
-            // 形变期间不留原位投影，完全收回后才恢复。
-            shadowElevation = 12.dp * shadowStrength * expansion,
+            // 应用外纯正文不画底色和投影；应用内继续使用完整胶囊外观。
+            shadowElevation = if (floatingTextOnly) 0.dp else 12.dp * shadowStrength * expansion,
         ) {
             androidx.compose.foundation.layout.Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (showFloatingLyrics && currentText.isNotBlank()) {
+                if (floatingTextOnly) {
+                    if (textOnlyLyrics.isNotBlank()) {
+                        Text(
+                            text = textOnlyLyrics,
+                            modifier = Modifier
+                                .widthIn(max = 320.dp)
+                                .padding(horizontal = 16.dp, vertical = 8.dp),
+                            color = capsuleTextColor,
+                            style = LegadoTheme.typography.bodyLarge,
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                        )
+                    }
+                } else if (showFloatingLyrics && currentText.isNotBlank()) {
                     Surface(
                         modifier = Modifier.width(300.dp),
                         shape = RoundedCornerShape(18.dp),
@@ -363,7 +368,7 @@ fun ReadAloudCapsule(
                         }
                     }
                 }
-                CapsuleContent(
+                if (!floatingTextOnly) CapsuleContent(
                     bookName = bookName,
                     author = author,
                     coverPath = coverPath,
