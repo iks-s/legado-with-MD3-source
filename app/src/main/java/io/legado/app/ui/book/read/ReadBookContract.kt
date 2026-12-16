@@ -328,6 +328,9 @@ data class ReadBookUiState(
     val readAloudKeepOnExit: Boolean = false,
     val showReadAloudCapsule: Boolean = true,
     val capsuleAutoCollapse: Boolean = true,
+    val capsuleOpacity: Int = 100,
+    val capsuleTextColorDay: Int = 0,
+    val capsuleTextColorNight: Int = 0,
     val readAloudCapsuleOffsetX: Float = 0f,
     val readAloudCapsuleOffsetY: Float = 0f,
     val readAloudMediaButtonPerNext: Boolean = false,
@@ -1026,6 +1029,8 @@ sealed interface ReadBookIntent {
     data class SetReadAloudKeepOnExit(val value: Boolean) : ReadBookIntent
     data class SetShowReadAloudCapsule(val value: Boolean) : ReadBookIntent
     data class SetCapsuleAutoCollapse(val value: Boolean) : ReadBookIntent
+    data class SetCapsuleOpacity(val value: Int) : ReadBookIntent
+    data class SetCapsuleTextColor(val night: Boolean, val value: Int) : ReadBookIntent
     data object ResetReadAloudCapsulePosition : ReadBookIntent
     data class SetReadAloudCapsulePosition(val x: Float, val y: Float) : ReadBookIntent
     data class SetReadAloudMediaButtonPerNext(val value: Boolean) : ReadBookIntent

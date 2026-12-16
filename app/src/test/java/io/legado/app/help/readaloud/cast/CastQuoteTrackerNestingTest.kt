@@ -52,6 +52,37 @@ class CastQuoteTrackerNestingTest {
     }
 
     @Test
+    fun `前一句漏闭引号且已到句末时后续对话仍各自获得锚点`() {
+        val text = "程皓舟摇摇头。“不对不对，那怎么能一样呢？我可是41星区的。" +
+            "“有什么区别？”徐教练不在意道。“不都是下72星区？”" +
+            "程皓舟忍不住辩解。“41星区已经是半步发达星区了，和105星区还是有区别的。”"
+
+        assertEquals(listOf(0, 1, 2, 3), anchorsOf(text))
+    }
+
+    @Test
+    fun `漏闭引号恢复后的分配范围不会吞掉下一句旁白`() {
+        val text = "程皓舟摇摇头。“不对不对，那怎么能一样呢？我可是41星区的。" +
+            "“有什么区别？”徐教练不在意道。“不都是下72星区？”" +
+            "程皓舟忍不住辩解。“41星区已经是半步发达星区了，和105星区还是有区别的。”"
+        val labels = (0..3).associateWith { ordinal ->
+            CastMarkers.markerText("角色$ordinal", "声音池")!!
+        }
+        val tracker = CastMarkers.CastQuoteTracker()
+        val marked = CastMarkers.injectParagraph(text, tracker, labels)
+        val paragraph = CanonicalSpeechParagraph(0, marked, 0)
+
+        val spans = CastSpeechOverlay.spansOf(listOf(paragraph)).sortedBy { it.ordinal }
+
+        assertEquals(listOf(0, 1, 2, 3), spans.map { it.ordinal })
+        assertEquals(listOf("角色0", "角色1", "角色2", "角色3"), spans.map { it.name })
+        assertEquals(marked.indexOf("“有什么区别？”"), spans[0].end)
+        assertEquals(marked.indexOf("“不都是下72星区？"), spans[1].end)
+        assertEquals(marked.indexOf("程皓舟忍不住辩解"), spans[2].end)
+        assertEquals(marked.length, spans[3].end)
+    }
+
+    @Test
     fun `标记只落在一级开引号后，台词范围在自己的闭引号处收口`() {
         val labels = mapOf(
             0 to CastMarkers.markerText("小王", "男青年")!!,

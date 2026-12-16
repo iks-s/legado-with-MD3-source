@@ -401,9 +401,28 @@ object CastSpeechOverlay {
             for ((offset, ch) in text.withIndex()) {
                 val isAnchor = tracker.feed(ch)
                 // 收口判据与 CastMarkers.CastQuoteTracker.feed 同规则：栈顶等这个闭号就收，
-                // 只作闭符号的字符在更下面那层等着也要一路弹过去。内层引号等不到自己的闭号
-                // （台词里混进的英文撇号）时不弹，这份镜像栈会永久卡住，之后的台词只能靠章末
-                // 兜底收口，范围就错了。
+                // 只作闭符号的字符在更下面那层等着也要一路弹过去。源文漏掉闭引号时，
+                // 同样的开引号会在句末恢复上一句，避免后续台词和旁白被吞进同一范围。
+                val recoveredSpan = tracker.lastClosedSpan
+                if (isAnchor && recoveredSpan != null) {
+                    val recoveredAt = stack.indexOfLast { it.ordinal == recoveredSpan.ordinal }
+                    if (recoveredAt >= 0) {
+                        while (stack.size - 1 > recoveredAt) stack.removeAt(stack.lastIndex)
+                        val recovered = stack.removeAt(stack.lastIndex)
+                        recovered.marker?.let { (markerParagraph, markerIndex) ->
+                            claimed[markerParagraph][markerIndex] = true
+                            val marker = markers[markerParagraph][markerIndex]
+                            spans += Span(
+                                start = recovered.at,
+                                end = base + offset,
+                                name = marker.name,
+                                pool = marker.voicePoolLabel,
+                                ordinal = recovered.ordinal,
+                                effect = effectsOfQuote[recovered.ordinal].orEmpty(),
+                            )
+                        }
+                    }
+                }
                 val top = stack.lastOrNull()
                 val closingAt = when {
                     top != null && ch == top.close -> stack.size - 1

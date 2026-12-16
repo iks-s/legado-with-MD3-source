@@ -3664,6 +3664,13 @@
     <string name="tts_cache_unknown_text">Unknown text</string>
     <string name="capsule_auto_collapse">Auto-collapse capsule</string>
     <string name="capsule_auto_collapse_summary">Collapse to mini capsule after 3 seconds of inactivity</string>
+    <string name="read_aloud_capsule_opacity">Read-aloud capsule opacity</string>
+    <string name="read_aloud_capsule_opacity_summary">Adjust the capsule background opacity. Current: %1$d%%.</string>
+    <string name="read_aloud_capsule_text_color">Read-aloud capsule text color</string>
+    <string name="read_aloud_capsule_text_color_summary">Set separate text colors for day and night.</string>
+    <string name="read_aloud_capsule_text_color_day">Day text</string>
+    <string name="read_aloud_capsule_text_color_night">Night text</string>
+    <string name="read_aloud_capsule_text_color_default">Default high-contrast color</string>
     <string name="read_aloud_bg_solid">Solid</string>
     <string name="read_aloud_player_background">Player background</string>
     <string name="read_aloud_bg_blur">Blur</string>

@@ -59,6 +59,12 @@ data class ReadAloudSettings(
     val keepReadAloudOnExit: Boolean = false,
     val showReadAloudCapsule: Boolean = true,
     val capsuleAutoCollapse: Boolean = true,
+    /** 朗读胶囊背景不透明度，百分比存储。 */
+    val capsuleOpacity: Int = 100,
+    /** 日间文字颜色，0 表示默认颜色。 */
+    val capsuleTextColorDay: Int = 0,
+    /** 夜间文字颜色，0 表示默认颜色。 */
+    val capsuleTextColorNight: Int = 0,
     /** 相对屏幕底部中央默认中心的 dp 偏移；应用内外共用，尺寸/系统栏不参与。 */
     val capsuleOffsetX: Float = 0f,
     val capsuleOffsetY: Float = 0f,

@@ -48,6 +48,10 @@ data class ReadAloudPlaybackInfo(
     val roleType: SpeechRoleType = SpeechRoleType.Narrator,
     val chapterTitle: String = "",
     val chapterIndex: Int = -1,
+    /** Offset in [text] for lyric-style external overlays. */
+    val textOffset: Int = 0,
+    /** Following cue text, used to keep a two-line lyric window at cue boundaries. */
+    val nextText: String = "",
 )
 
 /** Position-based playback queue independent from reader pagination. */

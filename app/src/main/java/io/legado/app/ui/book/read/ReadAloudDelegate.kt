@@ -116,6 +116,9 @@ class ReadAloudDelegate(
                         readAloudKeepOnExit = prefs.keepReadAloudOnExit,
                         showReadAloudCapsule = prefs.showReadAloudCapsule,
                         capsuleAutoCollapse = prefs.capsuleAutoCollapse,
+                        capsuleOpacity = prefs.capsuleOpacity,
+                        capsuleTextColorDay = prefs.capsuleTextColorDay,
+                        capsuleTextColorNight = prefs.capsuleTextColorNight,
                         readAloudCapsuleOffsetX = prefs.capsuleOffsetX,
                         readAloudCapsuleOffsetY = prefs.capsuleOffsetY,
                         readAloudMediaButtonPerNext = prefs.mediaButtonPerNext,
@@ -421,6 +424,13 @@ class ReadAloudDelegate(
 
     fun setCapsuleAutoCollapse(value: Boolean) =
         updateSettings { it.copy(capsuleAutoCollapse = value) }
+
+    fun setCapsuleOpacity(value: Int) =
+        updateSettings { it.copy(capsuleOpacity = value.coerceIn(0, 100)) }
+
+    fun setCapsuleTextColor(night: Boolean, value: Int) = updateSettings {
+        if (night) it.copy(capsuleTextColorNight = value) else it.copy(capsuleTextColorDay = value)
+    }
 
     fun setMediaButtonPerNext(value: Boolean) = updateSettings { it.copy(mediaButtonPerNext = value) }
 

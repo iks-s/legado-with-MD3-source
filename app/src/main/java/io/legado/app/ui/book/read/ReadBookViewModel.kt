@@ -1394,6 +1394,9 @@ class ReadBookViewModel(
                 readAloudDelegate.setShowCapsule(intent.value)
             is ReadBookIntent.SetCapsuleAutoCollapse ->
                 readAloudDelegate.setCapsuleAutoCollapse(intent.value)
+            is ReadBookIntent.SetCapsuleOpacity -> readAloudDelegate.setCapsuleOpacity(intent.value)
+            is ReadBookIntent.SetCapsuleTextColor ->
+                readAloudDelegate.setCapsuleTextColor(intent.night, intent.value)
             ReadBookIntent.ResetReadAloudCapsulePosition ->
                 readAloudDelegate.resetCapsulePosition()
             is ReadBookIntent.SetReadAloudCapsulePosition ->
