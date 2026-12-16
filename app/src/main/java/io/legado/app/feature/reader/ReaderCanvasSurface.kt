@@ -2309,6 +2309,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawScrollPageConte
             }
         } ?: drawRect(Color.Gray.copy(alpha = .18f), Offset(e.bounds.left, e.bounds.top), Size(e.bounds.width, e.bounds.height))
         is ReaderElement.Review -> if (e.count > 0) drawReview(native, e, data.paints.values.firstOrNull()?.color ?: android.graphics.Color.GRAY)
+        is ReaderElement.NarratorCapsule -> Unit
         is ReaderElement.RoleCast -> Unit
         is ReaderElement.BgmScene -> drawBgmScene(native, e, castColorArgb, castVariantArgb)
         is ReaderElement.Action -> Unit

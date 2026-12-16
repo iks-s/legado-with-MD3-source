@@ -486,7 +486,8 @@ internal class ReaderPaginationSession(
             )
 
             is ReaderElement.Action -> element.copy(bounds = element.bounds.offsetY(deltaY))
-        is ReaderElement.RoleCast -> element.copy(bounds = element.bounds.offsetY(deltaY))
+            is ReaderElement.NarratorCapsule -> element.copy(bounds = element.bounds.offsetY(deltaY))
+            is ReaderElement.RoleCast -> element.copy(bounds = element.bounds.offsetY(deltaY))
             is ReaderElement.BgmScene -> element.copy(bounds = element.bounds.offsetY(deltaY))
             is ReaderElement.Spacer -> element.copy(bounds = element.bounds.offsetY(deltaY))
             is ReaderElement.Rule -> element.copy(bounds = element.bounds.offsetY(deltaY))
