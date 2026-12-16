@@ -651,6 +651,10 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
             },
         )
         state.settings.presets.forEach { preset ->
+            val togglePresetDescription = stringResource(
+                R.string.scene_media_toggle_preset,
+                preset.name,
+            )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 ClickableSettingItem(
                     title = preset.name.ifBlank { stringResource(R.string.scene_media_edit_prompt) },
@@ -662,7 +666,7 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
                              checked = preset.enabled,
                              onCheckedChange = { onIntent(SceneMediaIntent.TogglePreset(preset.id, it)) },
                              modifier = Modifier.semantics {
-                                 contentDescription = stringResource(R.string.scene_media_toggle_preset, preset.name)
+                                 contentDescription = togglePresetDescription
                              },
                          )
                      },
