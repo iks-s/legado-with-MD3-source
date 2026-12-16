@@ -312,6 +312,7 @@ class CloudTtsViewModel(
             CloudTtsIntent.TestEngine -> testEngine()
             CloudTtsIntent.Preview -> preview()
             is CloudTtsIntent.PreviewVoice -> previewVoice(intent.id, intent.text)
+             is CloudTtsIntent.PreviewDiscoveredVoice -> previewDiscoveredVoice(intent.id, intent.text)
             is CloudTtsIntent.SavePreviewText -> savePreviewText(intent.text)
             CloudTtsIntent.Save -> if (_uiState.value.engineEditor != null) saveEngine() else saveVoice()
             CloudTtsIntent.DismissError -> _uiState.update { it.copy(activeDialog = null) }
@@ -782,6 +783,19 @@ class CloudTtsViewModel(
     }
 
     /** 列表行上的试听按钮：拿这一行音色自己的参数合成一句，不碰编辑弹窗。 */
+    private fun previewDiscoveredVoice(id: String, text: String? = null) {
+        val editor = _uiState.value.voiceEditor ?: return
+        val voice = _uiState.value.discoveredVoices.firstOrNull { it.id == id } ?: return
+        previewWith(
+            editor.copy(
+                voiceId = voice.id,
+                voiceName = voice.label.substringBefore(" · "),
+                locale = voice.locale,
+            ),
+            text,
+        )
+    }
+
     private fun previewVoice(id: String, text: String? = null) {
         val voice = voices.firstOrNull { it.id == id } ?: return
         val engine = _uiState.value.availableEngines.firstOrNull {

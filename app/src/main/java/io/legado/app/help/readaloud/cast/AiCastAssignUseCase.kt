@@ -117,9 +117,17 @@ class AiCastAssignUseCase(
             val chapter = toc[index]
             if (automatic) {
                 val complete = AiCastAutoStore.isComplete(book.bookUrl, index, chapter.url)
-                val legacyAssigned = !AiCastAutoStore.wasStarted(book.bookUrl, index, chapter.url) &&
+                val alreadyAssigned = withContext(Dispatchers.IO) {
                     appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, index).isNotEmpty()
-                if (complete || legacyAssigned) continue
+                }
+                if (complete || alreadyAssigned) {
+                    // Manual/previous AI assignments win even if the auto ledger has a stale
+                    // pending marker. Marking complete prevents a retry on every page advance.
+                    if (alreadyAssigned && !complete) {
+                        AiCastAutoStore.markComplete(book.bookUrl, index, chapter.url)
+                    }
+                    continue
+                }
             }
             currentCoroutineContext().ensureActive()
             AiCastAutoStore.markStarted(book.bookUrl, index, chapter.url)

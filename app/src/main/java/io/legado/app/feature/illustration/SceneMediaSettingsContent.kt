@@ -39,6 +39,7 @@ import io.legado.app.domain.model.SceneMediaPromptTarget
 import io.legado.app.domain.model.SceneVisualState
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
+import io.legado.app.ui.widget.components.TinySwitch
 import io.legado.app.ui.widget.components.button.SecondaryButton
 import io.legado.app.ui.widget.components.SplicedColumnGroup
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
@@ -655,6 +656,15 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
                     description = preset.text.take(160),
                     modifier = Modifier.weight(1f),
                     onClick = { editing = preset },
+                     trailingContent = {
+                         TinySwitch(
+                             checked = preset.enabled,
+                             onCheckedChange = { onIntent(SceneMediaIntent.TogglePreset(preset.id, it)) },
+                             modifier = Modifier.semantics {
+                                 contentDescription = stringResource(R.string.scene_media_toggle_preset, preset.name)
+                             },
+                         )
+                     },
                 )
                 IconButton(onClick = { onIntent(SceneMediaIntent.DeletePreset(preset.id)) }) {
                     AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.scene_media_delete))

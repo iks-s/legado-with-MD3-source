@@ -210,6 +210,7 @@ sealed interface CloudTtsIntent {
      * [text] 非空 = 用这句（试听悬浮窗里正在编辑的草稿），否则用已保存的默认文本。
      */
     data class PreviewVoice(val id: String, val text: String? = null) : CloudTtsIntent
+     data class PreviewDiscoveredVoice(val id: String, val text: String? = null) : CloudTtsIntent
     /** 保存默认试听文本（试听悬浮窗的「确定」）。 */
     data class SavePreviewText(val text: String) : CloudTtsIntent
     data object Save : CloudTtsIntent

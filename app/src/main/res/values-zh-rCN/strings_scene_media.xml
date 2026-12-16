@@ -75,6 +75,7 @@
     <string name="scene_media_character_prompt">人物一致性要求</string>
     <string name="scene_media_presets">提示词规则与画风预设</string>
     <string name="scene_media_add_preset">添加预设</string>
+    <string name="scene_media_toggle_preset">切换预设 %1$s</string>
     <string name="scene_media_edit_name">预设名称</string>
     <string name="scene_media_edit_prompt">提示词或规则内容</string>
     <string name="scene_media_draft_english">用 AI 草拟英文提示词</string>

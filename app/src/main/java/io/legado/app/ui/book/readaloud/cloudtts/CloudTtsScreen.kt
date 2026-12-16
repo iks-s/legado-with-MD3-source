@@ -1233,22 +1233,29 @@ private fun TtsVoicePresetEditorContent(
                                     append(stringResource(R.string.cloud_tts_selected))
                                 }
                             },
-                            trailingContent = if (editor.engineType == ReadAloudVoice.ENGINE_CLOUD) {
-                                {
+                            trailingContent = {
+                                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                     MediumTonalButton(
-                                        onClick = {
-                                            onIntent(CloudTtsIntent.ToggleDiscoveredVoiceSelection(voice.id))
-                                        },
-                                        modifier = Modifier.semantics { selected = isBatchSelected },
-                                        selected = isBatchSelected,
-                                        icon = Icons.Default.Check,
-                                        contentDescription = stringResource(
-                                            R.string.cloud_tts_batch_select_voice_a11y,
-                                            titleText,
-                                        ),
+                                        onClick = { onIntent(CloudTtsIntent.PreviewDiscoveredVoice(voice.id)) },
+                                        icon = Icons.Default.PlayArrow,
+                                        contentDescription = stringResource(R.string.cloud_tts_preview_a11y),
                                     )
+                                    if (editor.engineType == ReadAloudVoice.ENGINE_CLOUD) {
+                                        MediumTonalButton(
+                                            onClick = {
+                                                onIntent(CloudTtsIntent.ToggleDiscoveredVoiceSelection(voice.id))
+                                            },
+                                            modifier = Modifier.semantics { selected = isBatchSelected },
+                                            selected = isBatchSelected,
+                                            icon = Icons.Default.Check,
+                                            contentDescription = stringResource(
+                                                R.string.cloud_tts_batch_select_voice_a11y,
+                                                titleText,
+                                            ),
+                                        )
+                                    }
                                 }
-                            } else null,
+                            },
                             onClick = { onIntent(CloudTtsIntent.SelectVoice(voice.id)) },
                         )
                     }

@@ -43,11 +43,6 @@ class ReaderAutoCast(
         if (BaseReadAloudService.isRun) return
         job?.cancel()
         job = scope.launch {
-            val already = withContext(Dispatchers.IO) {
-                runCatching { CastAssignmentStore.labelsForChapter(bookUrl, chapterIndex) }
-                    .getOrDefault(emptyMap())
-            }
-            if (already.isNotEmpty()) return@launch
             val book = ReadBook.book?.takeIf { it.bookUrl == bookUrl }?.copy() ?: return@launch
             if (chapterIndex !in 0 until book.totalChapterNum) return@launch
             val settings = AiCastAutoStore.settings.value

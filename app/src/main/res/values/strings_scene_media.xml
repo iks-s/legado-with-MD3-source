@@ -75,6 +75,7 @@
     <string name="scene_media_character_prompt">Character consistency instructions</string>
     <string name="scene_media_presets">Prompt rules and style presets</string>
     <string name="scene_media_add_preset">Add preset</string>
+    <string name="scene_media_toggle_preset">Toggle preset %1$s</string>
     <string name="scene_media_edit_name">Preset name</string>
     <string name="scene_media_edit_prompt">Prompt or rule text</string>
     <string name="scene_media_draft_english">Draft English prompt with AI</string>
