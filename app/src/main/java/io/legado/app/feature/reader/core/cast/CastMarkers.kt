@@ -33,6 +33,8 @@ object CastMarkers {
     val CloseOnlyQuotes: Set<Char> =
         QuotePairs.map { it.second }.toSet() - QuotePairs.map { it.first }.toSet()
 
+    private val SENTENCE_TERMINATORS = setOf('。', '！', '？', '…', '!', '?')
+
     /**
      * [QuotePairs] 里「单引号」那一类的**开**字符（弯单引号 `‘` 与直单引号 `'`）。
      *
@@ -45,7 +47,9 @@ object CastMarkers {
     val SingleQuoteOpens: Set<Char> = setOf('‘', '\'')
 
     /** 一个还没闭合的引号：期望的闭符号、它占用的锚点序号（非锚点为 -1）、开符号在流里的下标。 */
-    private class Frame(val close: Char, val ordinal: Int, val openAt: Int)
+    private class Frame(val close: Char, val ordinal: Int, val openAt: Int) {
+        var sentenceEnded = false
+    }
 
     /** 一段锚点对话：[start] 是开引号在喂入流里的下标，[endExclusive] 是闭引号后一位。 */
     data class ClosedSpan(val ordinal: Int, val start: Int, val endExclusive: Int)
@@ -92,6 +96,9 @@ object CastMarkers {
             lastClosedSpan = null
             val at = position++
             val top = stack.lastOrNull()
+            if (top != null && ch in SENTENCE_TERMINATORS) {
+                top.sentenceEnded = true
+            }
             if (top != null && ch == top.close) {
                 stack.removeLast()
                 if (top.ordinal >= 0) {
@@ -112,6 +119,19 @@ object CastMarkers {
             }
             for ((open, close) in QuotePairs) {
                 if (ch == open) {
+                    // Only recover a same-style opening quote after its current utterance has
+                    // ended. This handles missing closing quotes without treating nested quoted
+                    // terms inside a continuing sentence as a new speaker.
+                    if (stack.lastOrNull()?.let { it.close == close && it.sentenceEnded } == true) {
+                        var recovered: Frame? = null
+                        while (stack.lastOrNull()?.let { it.close == close && it.sentenceEnded } == true) {
+                            val frame = stack.removeLast()
+                            if (frame.ordinal >= 0) recovered = frame
+                        }
+                        recovered?.let { frame ->
+                            lastClosedSpan = ClosedSpan(frame.ordinal, frame.openAt, at)
+                        }
+                    }
                     val numbered = stack.isEmpty()
                     stack.addLast(Frame(close, if (numbered) nextOrdinal else -1, at))
                     if (numbered) {

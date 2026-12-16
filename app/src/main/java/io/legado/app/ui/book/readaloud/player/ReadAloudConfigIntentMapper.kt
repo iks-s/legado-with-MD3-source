@@ -84,6 +84,14 @@ internal fun ReadAloudPlayerViewModel.applyReadBookConfigIntent(
         is ReadBookIntent.SetCapsuleAutoCollapse ->
             onConfigIntent(ReadAloudConfigOption.CapsuleAutoCollapse, selected = intent.value)
 
+        is ReadBookIntent.SetCapsuleOpacity ->
+            onConfigIntent(ReadAloudConfigOption.CapsuleOpacity, intValue = intent.value)
+
+        is ReadBookIntent.SetCapsuleTextColor -> onConfigIntent(
+            ReadAloudConfigOption.CapsuleTextColor,
+            value = (if (intent.night) "night:" else "day:") + intent.value,
+        )
+
         is ReadBookIntent.SetReadAloudIgnoreAudioFocus ->
             onConfigIntent(ReadAloudConfigOption.IgnoreAudioFocus, selected = intent.value)
 

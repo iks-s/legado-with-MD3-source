@@ -102,6 +102,8 @@ class PlaybackCapsuleGatewayAdapter(
             chapterTitle = session.playback.chapterTitle,
             chapterIndex = session.playback.chapterIndex,
             currentText = session.playback.text,
+            currentTextOffset = session.playback.textOffset,
+            nextText = session.playback.nextText,
             speakerName = session.playback.characterName,
         )
     }

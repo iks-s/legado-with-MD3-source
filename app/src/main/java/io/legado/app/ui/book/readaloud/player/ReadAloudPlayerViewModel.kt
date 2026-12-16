@@ -135,6 +135,18 @@ class ReadAloudPlayerViewModel(
                 ReadAloudConfigOption.CapsuleAutoCollapse ->
                     readAloudSettingsGateway.update { it.copy(capsuleAutoCollapse = selected) }
 
+                ReadAloudConfigOption.CapsuleOpacity ->
+                    readAloudSettingsGateway.update { it.copy(capsuleOpacity = intValue.coerceIn(0, 100)) }
+
+                ReadAloudConfigOption.CapsuleTextColor ->
+                    readAloudSettingsGateway.update {
+                        if (value.startsWith("night:")) {
+                            it.copy(capsuleTextColorNight = value.removePrefix("night:").toIntOrNull() ?: 0)
+                        } else {
+                            it.copy(capsuleTextColorDay = value.removePrefix("day:").toIntOrNull() ?: 0)
+                        }
+                    }
+
                 ReadAloudConfigOption.IgnoreAudioFocus ->
                     readAloudSettingsGateway.update { it.copy(ignoreAudioFocus = selected) }
 
@@ -321,6 +333,9 @@ private fun toReadAloudSettingsUiState(
     defaultReadAloudInterface = aloud.defaultInterface,
     showReadAloudCapsule = aloud.showReadAloudCapsule,
     capsuleAutoCollapse = aloud.capsuleAutoCollapse,
+    capsuleOpacity = aloud.capsuleOpacity,
+    capsuleTextColorDay = aloud.capsuleTextColorDay,
+    capsuleTextColorNight = aloud.capsuleTextColorNight,
     readAloudIgnoreAudioFocus = aloud.ignoreAudioFocus,
     readAloudPauseOnPhoneCall = aloud.pauseReadAloudWhilePhoneCalls,
     readAloudWakeLock = aloud.readAloudWakeLock,

@@ -105,6 +105,9 @@ private fun readAloudMappingSamples(): List<ReadAloudSettings> {
         contentSelectSpeakMode = 55,
         audioPreDownloadNum = 66,
         capsuleAutoCollapse = false,
+        capsuleOpacity = 72,
+        capsuleTextColorDay = 0xFF102030.toInt(),
+        capsuleTextColorNight = 0xFFE0E0E0.toInt(),
         ttsPreSynthesisConcurrency = 7,
     )
     return listOf(
@@ -149,6 +152,9 @@ private fun ReadAloudSettings.expectedPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.keepReadAloudOnExit to keepReadAloudOnExit,
     PreferKey.showReadAloudCapsule to showReadAloudCapsule,
     PreferKey.capsuleAutoCollapse to capsuleAutoCollapse,
+    PreferKey.capsuleOpacity to capsuleOpacity,
+    PreferKey.capsuleTextColorDay to capsuleTextColorDay,
+    PreferKey.capsuleTextColorNight to capsuleTextColorNight,
     CAPSULE_OFFSET_X to capsuleOffsetX,
     CAPSULE_OFFSET_Y to capsuleOffsetY,
     MEDIA_BUTTON_PER_NEXT to mediaButtonPerNext,

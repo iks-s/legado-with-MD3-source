@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
@@ -35,8 +37,10 @@ import io.legado.app.ui.book.read.ReadBookUiState
 import io.legado.app.ui.book.readaloud.player.ReadAloudPlayerIntent
 import io.legado.app.ui.book.readaloud.player.ReadAloudPlayerUiState
 import io.legado.app.ui.widget.components.SectionTitle
+import io.legado.app.ui.widget.components.dialog.ColorPickerSheet
 import io.legado.app.ui.widget.components.modalBottomSheet.AppModalBottomSheet
 import io.legado.app.ui.widget.components.settingItem.SliderSettingItem
+import io.legado.app.ui.widget.components.settingItem.TinyClearColorModeSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinyDropdownSettingItem
 import io.legado.app.ui.widget.components.settingItem.TinySettingItem
@@ -77,6 +81,8 @@ fun ReadAloudConfigContent(
 ) {
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 3 })
     val scope = rememberCoroutineScope()
+    var colorNight by remember { mutableStateOf(false) }
+    var showColorPicker by remember { mutableStateOf(false) }
     // 双向：宿主给的 tab 推着 pager 走（弹层重建后停在原页），滑页/点 tab 再写回宿主
     LaunchedEffect(selectedTab) {
         if (pagerState.currentPage != selectedTab) pagerState.scrollToPage(selectedTab)
@@ -164,6 +170,25 @@ fun ReadAloudConfigContent(
                     )
                     if (state.showReadAloudCapsule) {
                         ReadAloudOverlayPermissionRoute()
+                        SliderSettingItem(
+                            title = stringResource(R.string.read_aloud_capsule_opacity),
+                            description = stringResource(
+                                R.string.read_aloud_capsule_opacity_summary, state.capsuleOpacity,
+                            ),
+                            value = state.capsuleOpacity.toFloat(),
+                            defaultValue = 100f,
+                            valueRange = 0f..100f,
+                            valueLabel = { "${it.toInt()}%" },
+                            onValueChange = { onIntent(ReadBookIntent.SetCapsuleOpacity(it.toInt())) },
+                        )
+                        TinyClearColorModeSettingItem(
+                            title = stringResource(R.string.read_aloud_capsule_text_color),
+                            description = stringResource(R.string.read_aloud_capsule_text_color_summary),
+                            dayColor = state.capsuleTextColorDay,
+                            nightColor = state.capsuleTextColorNight,
+                            onClickColor = { night -> colorNight = night; showColorPicker = true },
+                            onClearColor = { night -> onIntent(ReadBookIntent.SetCapsuleTextColor(night, 0)) },
+                        )
                         TinySwitchSettingItem(
                             title = stringResource(R.string.capsule_auto_collapse),
                             description = stringResource(R.string.capsule_auto_collapse_summary),
@@ -526,6 +551,16 @@ fun ReadAloudConfigContent(
             }
         }
     }
+    ColorPickerSheet(
+        show = showColorPicker,
+        initialColor = (if (colorNight) state.capsuleTextColorNight else state.capsuleTextColorDay)
+            .takeIf { it != 0 }
+            ?: if (colorNight) Color.White.toArgb() else Color.Black.toArgb(),
+        onDismissRequest = { showColorPicker = false },
+        onColorSelected = { color ->
+            onIntent(ReadBookIntent.SetCapsuleTextColor(colorNight, color))
+        },
+    )
 }
 
 /**

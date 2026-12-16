@@ -89,6 +89,9 @@ internal fun Preferences.toReadAloudSettings(): ReadAloudSettings = ReadAloudSet
     keepReadAloudOnExit = compatDsValue(ReadAloudKeys.KeepReadAloudOnExit, false),
     showReadAloudCapsule = compatDsValue(ReadAloudKeys.ShowReadAloudCapsule, true),
     capsuleAutoCollapse = compatDsValue(ReadAloudKeys.CapsuleAutoCollapse, true),
+    capsuleOpacity = compatDsValue(ReadAloudKeys.CapsuleOpacity, 100).coerceIn(0, 100),
+    capsuleTextColorDay = compatDsValue(ReadAloudKeys.CapsuleTextColorDay, 0),
+    capsuleTextColorNight = compatDsValue(ReadAloudKeys.CapsuleTextColorNight, 0),
     capsuleOffsetX = compatDsValue(ReadAloudKeys.CapsuleOffsetX, 0f),
     capsuleOffsetY = compatDsValue(ReadAloudKeys.CapsuleOffsetY, 0f),
     mediaButtonPerNext = compatDsValue(ReadAloudKeys.MediaButtonPerNext, false),
@@ -167,6 +170,9 @@ internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.keepReadAloudOnExit to keepReadAloudOnExit,
     PreferKey.showReadAloudCapsule to showReadAloudCapsule,
     PreferKey.capsuleAutoCollapse to capsuleAutoCollapse,
+    PreferKey.capsuleOpacity to capsuleOpacity.coerceIn(0, 100),
+    PreferKey.capsuleTextColorDay to capsuleTextColorDay,
+    PreferKey.capsuleTextColorNight to capsuleTextColorNight,
     ReadAloudKeys.CapsuleOffsetX.name to capsuleOffsetX,
     ReadAloudKeys.CapsuleOffsetY.name to capsuleOffsetY,
     PreferKey.mediaButtonPerNext to mediaButtonPerNext,
@@ -209,6 +215,9 @@ private object ReadAloudKeys {
     val KeepReadAloudOnExit = booleanPreferencesKey(PreferKey.keepReadAloudOnExit)
     val ShowReadAloudCapsule = booleanPreferencesKey(PreferKey.showReadAloudCapsule)
     val CapsuleAutoCollapse = booleanPreferencesKey(PreferKey.capsuleAutoCollapse)
+    val CapsuleOpacity = intPreferencesKey(PreferKey.capsuleOpacity)
+    val CapsuleTextColorDay = intPreferencesKey(PreferKey.capsuleTextColorDay)
+    val CapsuleTextColorNight = intPreferencesKey(PreferKey.capsuleTextColorNight)
     val CapsuleOffsetX = floatPreferencesKey("read_aloud_capsule_offset_x")
     val CapsuleOffsetY = floatPreferencesKey("read_aloud_capsule_offset_y")
     val MediaButtonPerNext = booleanPreferencesKey(PreferKey.mediaButtonPerNext)

@@ -3641,6 +3641,13 @@
     <string name="tts_cache_logs_empty_summary">朗读合成和预下载的日志会显示在这里</string>
     <string name="tts_cache_unknown_text">未知文本</string>
     <string name="capsule_auto_collapse">自动收缩胶囊</string>
+    <string name="read_aloud_capsule_opacity">朗读胶囊透明度</string>
+    <string name="read_aloud_capsule_opacity_summary">调整朗读胶囊背景不透明度，当前 %1$d%%。</string>
+    <string name="read_aloud_capsule_text_color">朗读胶囊文字颜色</string>
+    <string name="read_aloud_capsule_text_color_summary">分别设置日间和夜间文字颜色。</string>
+    <string name="read_aloud_capsule_text_color_day">日间文字</string>
+    <string name="read_aloud_capsule_text_color_night">夜间文字</string>
+    <string name="read_aloud_capsule_text_color_default">默认高对比色</string>
     <string name="capsule_auto_collapse_summary">3秒无操作后收缩为迷你胶囊</string>
     <string name="read_aloud_bg_solid">纯色</string>
     <string name="read_aloud_player_background">播放器背景</string>

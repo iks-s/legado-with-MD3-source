@@ -861,13 +861,16 @@ abstract class BaseReadAloudService : BaseService(),
             playbackQueue.cursorAt(chapterPosition)?.let(::publishPlaybackInfo)
         } else {
             val chapterLength = readerReadAloudChapter?.chapterLength ?: chapterPosition
+             val spoken = CastMarkers.stripKeepingOffsets(contentList.getOrNull(nowSpeak).orEmpty())
             sessionStore.updatePlayback(
                 ReadAloudPlaybackInfo(
                     chapterTitle = readerReadAloudChapter?.title.orEmpty(),
                     chapterIndex = readerReadAloudChapter?.chapterIndex ?: -1,
                     chapterPosition = chapterPosition,
                     chapterLength = chapterLength.coerceAtLeast(1),
-                    text = contentList.getOrNull(nowSpeak).orEmpty(),
+                    text = spoken.text,
+                     textOffset = spoken.spokenOf(paragraphStartPos.coerceAtLeast(0)),
+                     nextText = CastMarkers.strip(contentList.getOrNull(nowSpeak + 1).orEmpty()),
                 )
             )
             refreshMediaSessionPlaybackState()
@@ -1219,13 +1222,17 @@ abstract class BaseReadAloudService : BaseService(),
 
     private fun publishPlaybackInfo(cursor: ReadAloudPlaybackCursor) {
         val cue = playbackQueue.cues.getOrNull(cursor.cueIndex) ?: return
+        val spokenCue = CastMarkers.stripKeepingOffsets(cue.text)
         sessionStore.updatePlayback(ReadAloudPlaybackInfo(
             chapterTitle = readerReadAloudChapter?.title.orEmpty(),
             chapterIndex = readerReadAloudChapter?.chapterIndex ?: -1,
             chapterPosition = cue.chapterStart + cursor.offset,
             chapterLength = playbackQueue.cues.lastOrNull()?.chapterEnd ?: cue.chapterEnd,
             // 这一份是给人看的，标记整段去掉（通知栏/悬浮窗里都不该出现 <<…>> 或一串空格）
-            text = CastMarkers.strip(cue.text),
+            text = spokenCue.text,
+            textOffset = cursor.offset.coerceIn(0, CastMarkers.strip(cue.text).length),
+            nextText = playbackQueue.cues.getOrNull(cursor.cueIndex + 1)
+                ?.let { CastMarkers.strip(it.text) }.orEmpty(),
             engineName = cue.voice?.displayName.orEmpty(),
             characterName = speechPlan.getOrNull(
                 cursor.cueIndex - playbackQueue.leadingTitleCueCount

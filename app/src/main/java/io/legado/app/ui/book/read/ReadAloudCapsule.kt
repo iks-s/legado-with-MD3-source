@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,6 +65,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,7 @@ import io.legado.app.feature.readaloud.overlay.CapsuleDefaultCenterFromBottomDp
 import io.legado.app.feature.readaloud.overlay.capsuleDockSide
 import io.legado.app.feature.readaloud.overlay.capsulePresentationOffsetX
 import io.legado.app.feature.readaloud.overlay.snapCapsuleOffsetX
+import io.legado.app.domain.model.readaloud.floatingReadAloudText
 import io.legado.app.ui.book.readaloud.morph.CapsuleAnchorKind
 import io.legado.app.ui.book.readaloud.morph.LocalReadAloudMorph
 import io.legado.app.ui.book.readaloud.morph.computeCapsuleCoverAlpha
@@ -100,9 +103,15 @@ fun ReadAloudCapsule(
     progress: Float,
     autoCollapse: Boolean,
     currentText: String = "",
+    currentTextOffset: Int = 0,
+    nextText: String = "",
     chapterTitle: String = "",
     speakerName: String = "",
     showFloatingLyrics: Boolean = false,
+    capsuleOpacity: Int = 100,
+    capsuleTextColorDay: Int = 0,
+    capsuleTextColorNight: Int = 0,
+    floatingTextOnly: Boolean = false,
     onPositionChanged: (xDp: Float, yDp: Float) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
@@ -110,6 +119,21 @@ fun ReadAloudCapsule(
     /** 系统窗口由平台宿主管理位置，组件只报告拖拽，不创建 WindowManager。 */
     onWindowPositionChanged: ((xDp: Float, yDp: Float, expansion: Float) -> Unit)? = null,
 ) {
+    if (floatingTextOnly) {
+        val lyrics = floatingReadAloudText(currentText, currentTextOffset, nextText)
+        if (lyrics.isNotBlank()) {
+            Text(
+                text = lyrics,
+                modifier = Modifier.wrapContentSize().padding(horizontal = 16.dp, vertical = 8.dp)
+                    .widthIn(max = 320.dp),
+                color = capsuleContentColor(capsuleTextColorDay, capsuleTextColorNight),
+                style = LegadoTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+            )
+        }
+        return
+    }
     val density = LocalDensity.current
     val hostView = LocalView.current
     val configuration = LocalConfiguration.current
@@ -143,6 +167,9 @@ fun ReadAloudCapsule(
     val shadowStrength = if (showCapsuleShadow) restoredShadow else 0f
     // 胶囊脸色要上报给形变宿主：面板从胶囊长出来时，进度 0 必须是同一个颜色。
     val capsuleFaceColor = capsuleSurfaceColor()
+    val capsuleTextColor = capsuleContentColor(capsuleTextColorDay, capsuleTextColorNight)
+    val capsuleMutedTextColor = capsuleMutedColor(capsuleTextColorDay, capsuleTextColorNight)
+    val capsuleOpacityFraction = capsuleOpacity.coerceIn(0, 100) / 100f
 
     val coverRotation = remember { Animatable(0f) }
     LaunchedEffect(isPaused) {
@@ -296,8 +323,8 @@ fun ReadAloudCapsule(
             shape = RoundedCornerShape(cornerRadius),
             // 胶囊走极简日夜配色：日间纯白 + 深色内容，夜间纯黑 + 浅色内容。
             // 不跟随主题取色，避免在阅读页/听书页的背景之上忽明忽暗。
-            color = capsuleFaceColor.copy(alpha = expansion),
-            contentColor = capsuleContentColor(),
+            color = capsuleFaceColor.copy(alpha = expansion * capsuleOpacityFraction),
+            contentColor = capsuleTextColor,
             tonalElevation = 0.dp,
             // 形变期间不留原位投影，完全收回后才恢复。
             shadowElevation = 12.dp * shadowStrength * expansion,
@@ -310,8 +337,8 @@ fun ReadAloudCapsule(
                     Surface(
                         modifier = Modifier.width(300.dp),
                         shape = RoundedCornerShape(18.dp),
-                        color = capsuleFaceColor,
-                        contentColor = capsuleContentColor(),
+                        color = capsuleFaceColor.copy(alpha = capsuleOpacityFraction),
+                        contentColor = capsuleTextColor,
                         shadowElevation = 10.dp,
                     ) {
                         androidx.compose.foundation.layout.Column(
@@ -322,14 +349,14 @@ fun ReadAloudCapsule(
                             if (chapterTitle.isNotBlank() || speakerName.isNotBlank()) {
                                 Text(
                                     text = listOf(chapterTitle, speakerName).filter(String::isNotBlank).joinToString(" · "),
-                                    color = capsuleMutedColor(),
+                                    color = capsuleMutedTextColor,
                                     style = LegadoTheme.typography.labelSmall,
                                     maxLines = 1,
                                 )
                             }
                             Text(
                                 text = currentText,
-                                color = capsuleContentColor(),
+                                color = capsuleTextColor,
                                 style = LegadoTheme.typography.bodyLarge,
                                 maxLines = 4,
                             )
@@ -369,13 +396,15 @@ private fun capsuleSurfaceColor(): Color =
 
 /** 胶囊内容色：与底色构成最高对比。 */
 @Composable
-private fun capsuleContentColor(): Color =
-    if (LegadoTheme.isDark) Color.White else Color.Black
+private fun capsuleContentColor(dayColor: Int = 0, nightColor: Int = 0): Color {
+    val selected = if (LegadoTheme.isDark) nightColor else dayColor
+    return if (selected != 0) Color(selected) else if (LegadoTheme.isDark) Color.White else Color.Black
+}
 
 /** 胶囊上的次要信息（进度圈、分隔线等）用的弱化色。 */
 @Composable
-private fun capsuleMutedColor(): Color =
-    if (LegadoTheme.isDark) Color.White.copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.6f)
+private fun capsuleMutedColor(dayColor: Int = 0, nightColor: Int = 0): Color =
+    capsuleContentColor(dayColor, nightColor).copy(alpha = 0.6f)
 
 @Composable
 private fun CapsuleContent(

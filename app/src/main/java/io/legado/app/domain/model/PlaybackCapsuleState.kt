@@ -19,6 +19,9 @@ data class PlaybackCapsuleState(
     val chapterIndex: Int = -1,
     /** 当前朗读句，供跨应用歌词悬浮窗显示。 */
     val currentText: String = "",
+    val currentTextOffset: Int = 0,
+    /** 下一句正文，供应用外悬浮层在句子边界保持两行。 */
+    val nextText: String = "",
     val speakerName: String = "",
 )
 
