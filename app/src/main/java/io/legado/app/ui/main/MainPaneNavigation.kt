@@ -7,7 +7,10 @@ import androidx.navigation3.runtime.entryProvider
 import io.legado.app.ui.rss.read.MainRouteRssRead
 import kotlin.reflect.KClass
 
-/** 阅读与宿主浮层拥有专门的呈现，不参与普通页面的父子双栏。 */
+/**
+ * 这些页面必须占满导航窗口。
+ * 设置页如果参与普通父子双栏，会被 Nav3 当成右侧 detail pane，表现为只显示窗口的一部分。
+ */
 private val standaloneMainRoutes = setOf(
     MainRouteReadBook::class,
     MainRouteReadManga::class,
@@ -18,6 +21,29 @@ private val standaloneMainRoutes = setOf(
     MainRouteSourceLogin::class,
     MainRouteWebView::class,
     MainRouteRssRead::class,
+    MainRouteSettings::class,
+    MainRouteSettingsSearch::class,
+    MainRouteSettingsOther::class,
+    MainRouteSettingsRead::class,
+    MainRouteSettingsManga::class,
+    MainRouteSettingsCover::class,
+    MainRouteSettingsCoverAlbums::class,
+    MainRouteSettingsTheme::class,
+    MainRouteSettingsBackup::class,
+    MainRouteSettingsAi::class,
+    MainRouteSettingsAiSummary::class,
+    MainRouteSettingsAiPrompt::class,
+    MainRouteSettingsCustomTheme::class,
+    MainRouteSettingsThemeManage::class,
+    MainRouteSettingsBubble::class,
+    MainRouteSettingsPrivate::class,
+    MainRouteSettingsLabConfig::class,
+    MainRouteSettingsDownloadCache::class,
+    MainRouteSettingsTranslation::class,
+    MainRouteSettingsTarget::class,
+    MainRouteSettingsReadTarget::class,
+    MainRouteSettingsAiProviderEdit::class,
+    MainRouteSettingsAiModelEdit::class,
 )
 
 internal fun supportsMainPanes(type: KClass<out NavKey>): Boolean = type !in standaloneMainRoutes
