@@ -331,6 +331,11 @@ data class ReadBookUiState(
     val capsuleOpacity: Int = 100,
     val capsuleTextColorDay: Int = 0,
     val capsuleTextColorNight: Int = 0,
+    val floatingLyricsLocked: Boolean = false,
+    val floatingLyricsFontSize: Int = 18,
+    val floatingLyricsTextColorDay: Int = 0,
+    val floatingLyricsTextColorNight: Int = 0,
+    val floatingLyricsShowNext: Boolean = true,
     val readAloudCapsuleOffsetX: Float = 0f,
     val readAloudCapsuleOffsetY: Float = 0f,
     val readAloudMediaButtonPerNext: Boolean = false,
@@ -1031,6 +1036,10 @@ sealed interface ReadBookIntent {
     data class SetCapsuleAutoCollapse(val value: Boolean) : ReadBookIntent
     data class SetCapsuleOpacity(val value: Int) : ReadBookIntent
     data class SetCapsuleTextColor(val night: Boolean, val value: Int) : ReadBookIntent
+    data class SetFloatingLyricsLocked(val value: Boolean) : ReadBookIntent
+    data class SetFloatingLyricsFontSize(val value: Int) : ReadBookIntent
+    data class SetFloatingLyricsShowNext(val value: Boolean) : ReadBookIntent
+    data class SetFloatingLyricsTextColor(val night: Boolean, val value: Int) : ReadBookIntent
     data object ResetReadAloudCapsulePosition : ReadBookIntent
     data class SetReadAloudCapsulePosition(val x: Float, val y: Float) : ReadBookIntent
     data class SetReadAloudMediaButtonPerNext(val value: Boolean) : ReadBookIntent

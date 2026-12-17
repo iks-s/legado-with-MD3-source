@@ -758,6 +758,8 @@ internal fun HomeDashboardContent(
                         author = book.author,
                         cover = book.coverPath,
                         origin = book.origin,
+                         readingProgress = book.chapterProgress,
+                         chapterTitle = book.chapterTitle,
                     )
                 }.toImmutableList()
             }
@@ -767,6 +769,11 @@ internal fun HomeDashboardContent(
                 diagonalHeight = diagonalHeaderHeight,
                 onOpen = { onIntent(HomeIntent.RecentHistoryBookClick(shelfBooks[it].bookUrl)) },
                 onPreview = { onBookDetails(books[it]) },
+                showNumbers = state.dimensionalShelfShowNumbers,
+                coverOverSpine = state.dimensionalShelfCoverOverSpine,
+                showProgress = state.dimensionalShelfShowProgress,
+                showChapter = state.dimensionalShelfShowChapter,
+                showTopOnly = state.dimensionalShelfOnly && state.headerStyle != BookshelfHeaderStyle.Hidden,
                 modifier = Modifier.extendIntoHorizontalPadding(sidePadding),
             )
         }
@@ -1722,6 +1729,8 @@ private fun HomeDashboardSettingsSheet(
     visibleSections: Set<HomeDashboardSection>,
     headerStyle: BookshelfHeaderStyle,
     dimensionalShelfOnly: Boolean,
+    dimensionalShelfShowProgress: Boolean,
+    dimensionalShelfShowChapter: Boolean,
     dimensionalShelfShowNumbers: Boolean,
     dimensionalShelfCoverOverSpine: Boolean,
     onIntent: (HomeIntent) -> Unit,
@@ -1754,6 +1763,8 @@ private fun HomeDashboardSettingsSheet(
                     onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfCoverOverSpine(it)) },
                 )
             }
+            TinySwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_progress), checked = dimensionalShelfShowProgress, onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowProgress(it)) })
+            TinySwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_chapter), checked = dimensionalShelfShowChapter, onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowChapter(it)) })
             for (section in HomeDashboardSection.entries) {
                 TinySwitchSettingItem(
                     title = stringResource(section.labelRes()),
@@ -1831,6 +1842,8 @@ private fun HomeSheets(
     visibleSections: Set<HomeDashboardSection>,
     headerStyle: BookshelfHeaderStyle,
     dimensionalShelfOnly: Boolean,
+    dimensionalShelfShowProgress: Boolean,
+    dimensionalShelfShowChapter: Boolean,
     dimensionalShelfShowNumbers: Boolean,
     dimensionalShelfCoverOverSpine: Boolean,
     onIntent: (HomeIntent) -> Unit,
@@ -1840,10 +1853,12 @@ private fun HomeSheets(
         onDismissRequest = { onIntent(HomeIntent.DismissSheet) },
         visibleSections = visibleSections,
         headerStyle = headerStyle,
-         dimensionalShelfOnly = dimensionalShelfOnly,
-         dimensionalShelfShowNumbers = dimensionalShelfShowNumbers,
-         dimensionalShelfCoverOverSpine = dimensionalShelfCoverOverSpine,
-         onIntent = onIntent,
+        dimensionalShelfOnly = dimensionalShelfOnly,
+        dimensionalShelfShowProgress = dimensionalShelfShowProgress,
+        dimensionalShelfShowChapter = dimensionalShelfShowChapter,
+        dimensionalShelfShowNumbers = dimensionalShelfShowNumbers,
+        dimensionalShelfCoverOverSpine = dimensionalShelfCoverOverSpine,
+        onIntent = onIntent,
         onHeaderStyleChanged = { onIntent(HomeIntent.SetHeaderStyle(it)) },
         onSectionVisibilityChanged = { section, visible ->
             onIntent(HomeIntent.SetSectionVisible(section, visible))

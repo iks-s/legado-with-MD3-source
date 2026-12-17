@@ -69,6 +69,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.legado.app.R
 import io.legado.app.feature.readaloud.overlay.CapsuleDefaultCenterFromBottomDp
 import io.legado.app.feature.readaloud.overlay.capsuleDockSide
@@ -112,6 +113,13 @@ fun ReadAloudCapsule(
     capsuleTextColorDay: Int = 0,
     capsuleTextColorNight: Int = 0,
     floatingTextOnly: Boolean = false,
+    floatingLyricsLocked: Boolean = false,
+    floatingLyricsFontSize: Int = 18,
+    floatingLyricsTextColorDay: Int = 0,
+    floatingLyricsTextColorNight: Int = 0,
+    floatingLyricsShowNext: Boolean = true,
+    onPreviousChapter: (() -> Unit)? = null,
+    onNextChapter: (() -> Unit)? = null,
     onPositionChanged: (xDp: Float, yDp: Float) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
@@ -119,7 +127,8 @@ fun ReadAloudCapsule(
     /** 系统窗口由平台宿主管理位置，组件只报告拖拽，不创建 WindowManager。 */
     onWindowPositionChanged: ((xDp: Float, yDp: Float, expansion: Float) -> Unit)? = null,
 ) {
-    val textOnlyLyrics = floatingReadAloudText(currentText, currentTextOffset, nextText)
+    val textOnlyLyrics = floatingReadAloudText(currentText, currentTextOffset, if (floatingLyricsShowNext) nextText else "")
+    val floatingLyricsColor = capsuleContentColor(floatingLyricsTextColorDay, floatingLyricsTextColorNight)
     val density = LocalDensity.current
     val hostView = LocalView.current
     val configuration = LocalConfiguration.current
@@ -262,8 +271,8 @@ fun ReadAloudCapsule(
                         surfaceColor = capsuleFaceColor,
                     )
                 }
-                .pointerInput(density, screenSize) {
-                    detectDragGestures(
+                .pointerInput(density, screenSize, floatingLyricsLocked) {
+                    if (!floatingLyricsLocked) detectDragGestures(
                         onDragStart = {
                             if (!floatingTextOnly) {
                                 offsetX = capsulePresentationOffsetX(
@@ -332,11 +341,21 @@ fun ReadAloudCapsule(
                             modifier = Modifier
                                 .widthIn(max = 320.dp)
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
-                            color = capsuleTextColor,
-                            style = LegadoTheme.typography.bodyLarge,
+                            color = floatingLyricsColor,
+                            style = LegadoTheme.typography.bodyLarge.copy(fontSize = floatingLyricsFontSize.sp),
                             textAlign = TextAlign.Center,
                             maxLines = 2,
                         )
+                        if (onPreviousChapter != null || onNextChapter != null) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                onPreviousChapter?.let { previous ->
+                                    Text(text = stringResource(R.string.previous_chapter), modifier = Modifier.clickable(enabled = !floatingLyricsLocked, onClick = previous), color = floatingLyricsColor.copy(alpha = 0.72f), style = LegadoTheme.typography.labelSmall)
+                                }
+                                onNextChapter?.let { next ->
+                                    Text(text = stringResource(R.string.next_chapter), modifier = Modifier.clickable(enabled = !floatingLyricsLocked, onClick = next), color = floatingLyricsColor.copy(alpha = 0.72f), style = LegadoTheme.typography.labelSmall)
+                                }
+                            }
+                        }
                     }
                 } else if (showFloatingLyrics && currentText.isNotBlank()) {
                     Surface(

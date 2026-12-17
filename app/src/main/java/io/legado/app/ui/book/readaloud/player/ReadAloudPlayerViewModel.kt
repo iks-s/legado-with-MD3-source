@@ -138,6 +138,14 @@ class ReadAloudPlayerViewModel(
                 ReadAloudConfigOption.CapsuleOpacity ->
                     readAloudSettingsGateway.update { it.copy(capsuleOpacity = intValue.coerceIn(0, 100)) }
 
+                ReadAloudConfigOption.FloatingLyricsLocked -> readAloudSettingsGateway.update { it.copy(floatingLyricsLocked = selected) }
+                ReadAloudConfigOption.FloatingLyricsFontSize -> readAloudSettingsGateway.update { it.copy(floatingLyricsFontSize = intValue.coerceIn(12, 48)) }
+                ReadAloudConfigOption.FloatingLyricsShowNext -> readAloudSettingsGateway.update { it.copy(floatingLyricsShowNext = selected) }
+                ReadAloudConfigOption.FloatingLyricsTextColor -> readAloudSettingsGateway.update {
+                    if (value.startsWith("night:")) it.copy(floatingLyricsTextColorNight = value.removePrefix("night:").toIntOrNull() ?: 0)
+                    else it.copy(floatingLyricsTextColorDay = value.removePrefix("day:").toIntOrNull() ?: 0)
+                }
+
                 ReadAloudConfigOption.CapsuleTextColor ->
                     readAloudSettingsGateway.update {
                         if (value.startsWith("night:")) {
@@ -336,6 +344,12 @@ private fun toReadAloudSettingsUiState(
     capsuleOpacity = aloud.capsuleOpacity,
     capsuleTextColorDay = aloud.capsuleTextColorDay,
     capsuleTextColorNight = aloud.capsuleTextColorNight,
+    floatingLyricsLocked = aloud.floatingLyricsLocked,
+    floatingLyricsFontSize = aloud.floatingLyricsFontSize,
+    floatingLyricsTextColorDay = aloud.floatingLyricsTextColorDay,
+    floatingLyricsTextColorNight = aloud.floatingLyricsTextColorNight,
+    floatingLyricsShowNext = aloud.floatingLyricsShowNext,
+
     readAloudIgnoreAudioFocus = aloud.ignoreAudioFocus,
     readAloudPauseOnPhoneCall = aloud.pauseReadAloudWhilePhoneCalls,
     readAloudWakeLock = aloud.readAloudWakeLock,

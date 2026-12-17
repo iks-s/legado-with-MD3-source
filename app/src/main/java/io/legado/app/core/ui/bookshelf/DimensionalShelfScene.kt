@@ -146,6 +146,7 @@ internal fun DimensionalShelfScene(
     onOpen: (Int) -> Unit,
     onPreview: (Int) -> Unit,
     preferCache: Boolean,
+    showNumbers: Boolean = true,
     coverOverSpine: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -291,8 +292,8 @@ internal fun DimensionalShelfScene(
                         }
                         ShelfVolume(
                             book = book,
-                            number = ordinal,
-                           coverOverSpine = coverOverSpine,
+                            number = if (showNumbers) ordinal else "",
+                          coverOverSpine = coverOverSpine,
                             coverColor = accent,
                             onCoverLoaded = if (paletteKey != null && accent == null) {
                                 { image -> sampleCoverColor(paletteKey, image) }
@@ -505,9 +506,6 @@ private fun ShelfVolume(
                 )
             } else {
                 ShelfSpine(
-                    book = book,
-                    coverOverSpine = coverOverSpine,
-                    preferCache = preferCache,
                     title = book.title,
                     number = number,
                     brush = spineBrush,
@@ -542,10 +540,11 @@ private fun ShelfVolume(
         },
     ) { measurables, constraints ->
         val spine = measurables[0].measure(Constraints.fixed(dimensions.spineWidth, dimensions.bodyHeight))
-        val cover = measurables[1].measure(Constraints.fixed(dimensions.coverWidth, dimensions.bodyHeight))
+        val coverWidth = if (coverOverSpine) dimensions.spineWidth + dimensions.coverWidth else dimensions.coverWidth
+        val cover = measurables[1].measure(Constraints.fixed(coverWidth, dimensions.bodyHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
             spine.place(0, dimensions.rise)
-            cover.place(dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
+            cover.place(if (coverOverSpine) 0 else dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
         }
     }
 }
@@ -613,9 +612,6 @@ private fun ShelfFallbackCover(title: String, author: String) {
 
 @Composable
 private fun ShelfSpine(
-    book: BookshelfHeaderBook,
-    coverOverSpine: Boolean,
-    preferCache: Boolean,
     title: String,
     number: String,
     brush: Brush,
@@ -707,19 +703,6 @@ private fun ShelfSpine(
                 }
             },
     ) {
-        if (coverOverSpine) {
-            CoilBookCover(
-                name = book.title,
-                author = book.author,
-                path = book.cover,
-                modifier = Modifier.fillMaxSize(),
-                sourceOrigin = book.origin,
-                bookUrl = book.bookUrl,
-                preferCache = preferCache,
-                radius = 0.dp,
-                showLoadingPlaceholder = false,
-            )
-        }
         AppText(
             text = number,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 5.dp),

@@ -1949,7 +1949,7 @@ fun BookshelfPage(
     // 搜索态要能直接看到命中的那一卷，不能被收纳夹吞掉。
     val collapseSeries = !uiState.isEditMode && !uiState.isSearch
     val headerStyle = uiState.settings.headerStyle
-    val showDimensionalOnly = uiState.settings.dimensionalShelfOnly && headerStyle == BookshelfHeaderStyle.Dimensional
+    val showTopOnly = uiState.settings.dimensionalShelfOnly && headerStyle != BookshelfHeaderStyle.Hidden
     val leadingContent: (@Composable (Dp) -> Unit)? =
         if (headerStyle != BookshelfHeaderStyle.Hidden && collapseSeries && !canReorderBooks) {
             val featuredBooks = remember(books, uiState.privateAccess, uiState.privateSettings) {
@@ -1966,6 +1966,7 @@ fun BookshelfPage(
                         author = book.author,
                         cover = book.getDisplayCover(),
                         origin = book.origin,
+                         chapterTitle = book.durChapterTitle,
                     )
                 }.toImmutableList()
             }
@@ -1976,7 +1977,10 @@ fun BookshelfPage(
                         books = shelfBooks,
                         diagonalHeight = diagonalHeight,
                         showNumbers = uiState.settings.dimensionalShelfShowNumbers,
-                         coverOverSpine = uiState.settings.dimensionalShelfCoverOverSpine,
+                        coverOverSpine = uiState.settings.dimensionalShelfCoverOverSpine,
+                        showTopOnly = showTopOnly,
+                        showProgress = uiState.settings.dimensionalShelfShowProgress,
+                        showChapter = uiState.settings.dimensionalShelfShowChapter,
                          onOpen = { onBookClick(featuredBooks[it], null) },
                         onPreview = { onBookLongClick(featuredBooks[it], null) },
                         modifier = Modifier
@@ -1991,14 +1995,14 @@ fun BookshelfPage(
     val expandedSeriesName = uiState.expandedSeriesName
     val entries = remember(
         displayBooks,
-        showDimensionalOnly,
+        showTopOnly,
         collapseSeries,
         uiState.seriesCovers,
         expandedSeriesName,
     ) {
         buildBookshelfEntries(
-            books = if (showDimensionalOnly) persistentListOf() else displayBooks,
-            collapseSeries = collapseSeries && !showDimensionalOnly,
+            books = if (showTopOnly) persistentListOf() else displayBooks,
+            collapseSeries = collapseSeries && !showTopOnly,
             seriesCovers = uiState.seriesCovers,
             expandedSeries = expandedSeriesName,
         )
@@ -2057,7 +2061,7 @@ fun BookshelfPage(
             val shelfHeight = if (headerStyle == BookshelfHeaderStyle.Diagonal) {
                 diagonalHeight
             } else {
-                dimensionalBookshelfHeight(maxWidth)
+                dimensionalBookshelfHeight(maxWidth, uiState.settings.dimensionalShelfOnly)
             }
             with(LocalDensity.current) {
                 (shelfHeight.roundToPx() + 2 * BookshelfLeadingVerticalPadding.roundToPx()).toDp()

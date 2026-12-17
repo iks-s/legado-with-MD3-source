@@ -46,8 +46,12 @@ data class BookshelfSettings(
     val bookshelfTitleMaxLines: Int = 2,
     val bookshelfCoverShadow: Boolean = false,
     val headerStyle: BookshelfHeaderStyle = BookshelfHeaderStyle.Hidden,
-    /** 立体书架独立成一块时隐藏下面的普通封面书架。 */
+    /** 只显示顶部展示区域（立体或斜向），隐藏下面普通书架。 */
     val dimensionalShelfOnly: Boolean = false,
+    /** 顶部展示详情中显示阅读进度。 */
+    val dimensionalShelfShowProgress: Boolean = true,
+    /** 顶部展示详情中显示当前章节。 */
+    val dimensionalShelfShowChapter: Boolean = true,
     /** 立体书架封面下方显示书籍序号。 */
     val dimensionalShelfShowNumbers: Boolean = true,
     /** 立体书架封面覆盖到书脊区域。 */

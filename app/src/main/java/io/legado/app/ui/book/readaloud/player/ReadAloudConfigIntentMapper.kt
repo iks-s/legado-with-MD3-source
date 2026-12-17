@@ -92,6 +92,11 @@ internal fun ReadAloudPlayerViewModel.applyReadBookConfigIntent(
             value = (if (intent.night) "night:" else "day:") + intent.value,
         )
 
+        is ReadBookIntent.SetFloatingLyricsLocked -> onConfigIntent(ReadAloudConfigOption.FloatingLyricsLocked, selected = intent.value)
+        is ReadBookIntent.SetFloatingLyricsFontSize -> onConfigIntent(ReadAloudConfigOption.FloatingLyricsFontSize, intValue = intent.value)
+        is ReadBookIntent.SetFloatingLyricsShowNext -> onConfigIntent(ReadAloudConfigOption.FloatingLyricsShowNext, selected = intent.value)
+        is ReadBookIntent.SetFloatingLyricsTextColor -> onConfigIntent(ReadAloudConfigOption.FloatingLyricsTextColor, value = (if (intent.night) "night:" else "day:") + intent.value)
+
         is ReadBookIntent.SetReadAloudIgnoreAudioFocus ->
             onConfigIntent(ReadAloudConfigOption.IgnoreAudioFocus, selected = intent.value)
 

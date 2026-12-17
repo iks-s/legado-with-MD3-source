@@ -83,6 +83,8 @@ class HomeViewModel(
                 .toImmutableList(),
             headerStyle = headerStyle,
           dimensionalShelfOnly = bookshelfSettings.dimensionalShelfOnly,
+             dimensionalShelfShowProgress = bookshelfSettings.dimensionalShelfShowProgress,
+             dimensionalShelfShowChapter = bookshelfSettings.dimensionalShelfShowChapter,
           dimensionalShelfShowNumbers = bookshelfSettings.dimensionalShelfShowNumbers,
           dimensionalShelfCoverOverSpine = bookshelfSettings.dimensionalShelfCoverOverSpine,
             headerBooks = if (headerStyle != BookshelfHeaderStyle.Hidden) {
@@ -144,6 +146,8 @@ class HomeViewModel(
             is HomeIntent.SetDimensionalShelfOnly -> viewModelScope.launch {
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfOnly = intent.enabled) }
             }
+            is HomeIntent.SetDimensionalShelfShowProgress -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowProgress = intent.enabled) } }
+             is HomeIntent.SetDimensionalShelfShowChapter -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowChapter = intent.enabled) } }
             is HomeIntent.SetDimensionalShelfShowNumbers -> viewModelScope.launch {
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowNumbers = intent.enabled) }
             }

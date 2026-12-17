@@ -22,6 +22,8 @@ data class HomeUiState(
     val recentBooks: ImmutableList<HomeRecentBookUi> = persistentListOf(),
     val headerStyle: BookshelfHeaderStyle = BookshelfHeaderStyle.Hidden,
     val dimensionalShelfOnly: Boolean = false,
+    val dimensionalShelfShowProgress: Boolean = true,
+    val dimensionalShelfShowChapter: Boolean = true,
     val dimensionalShelfShowNumbers: Boolean = true,
     val dimensionalShelfCoverOverSpine: Boolean = false,
     val headerBooks: ImmutableList<HomeRecentBookUi> = persistentListOf(),
@@ -62,6 +64,8 @@ sealed interface HomeIntent {
     data object DashboardSettingsClick : HomeIntent
     data class SetHeaderStyle(val style: BookshelfHeaderStyle) : HomeIntent
     data class SetDimensionalShelfOnly(val enabled: Boolean) : HomeIntent
+    data class SetDimensionalShelfShowProgress(val enabled: Boolean) : HomeIntent
+    data class SetDimensionalShelfShowChapter(val enabled: Boolean) : HomeIntent
     data class SetDimensionalShelfShowNumbers(val enabled: Boolean) : HomeIntent
     data class SetDimensionalShelfCoverOverSpine(val enabled: Boolean) : HomeIntent
     data class SetSectionVisible(

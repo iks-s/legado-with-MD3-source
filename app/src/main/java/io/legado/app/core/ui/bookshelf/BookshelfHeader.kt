@@ -95,6 +95,10 @@ internal data class BookshelfHeaderBook(
     val author: String,
     val cover: String?,
     val origin: String?,
+    val readingProgress: Float? = null,
+    val chapterTitle: String? = null,
+    val chapterIndex: Int? = null,
+    val chapterCount: Int? = null,
 )
 
 @Composable
@@ -152,6 +156,9 @@ internal fun BookshelfHeader(
     modifier: Modifier = Modifier,
     showNumbers: Boolean = true,
     coverOverSpine: Boolean = false,
+    showProgress: Boolean = false,
+    showChapter: Boolean = false,
+    showTopOnly: Boolean = false,
 ) {
     if (books.isEmpty()) return
     when (style) {
@@ -164,6 +171,9 @@ internal fun BookshelfHeader(
             preferCache = true,
             showNumbers = showNumbers,
             coverOverSpine = coverOverSpine,
+            showProgress = showProgress,
+            showChapter = showChapter,
+            showTopOnly = showTopOnly,
         )
         BookshelfHeaderStyle.Diagonal -> if (diagonalHeight > 0.dp) {
             DiagonalCoverGrid(books, diagonalHeight, onOpen, onPreview, modifier)

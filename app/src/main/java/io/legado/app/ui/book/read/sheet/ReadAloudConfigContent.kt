@@ -190,6 +190,34 @@ fun ReadAloudConfigContent(
                             onClearColor = { night -> onIntent(ReadBookIntent.SetCapsuleTextColor(night, 0)) },
                         )
                         TinySwitchSettingItem(
+                            title = stringResource(R.string.floating_lyrics_lock),
+                            description = stringResource(R.string.floating_lyrics_lock_summary),
+                            checked = state.floatingLyricsLocked,
+                            onCheckedChange = { onIntent(ReadBookIntent.SetFloatingLyricsLocked(it)) },
+                        )
+                        SliderSettingItem(
+                            title = stringResource(R.string.floating_lyrics_font_size),
+                            description = stringResource(R.string.floating_lyrics_font_size_summary, state.floatingLyricsFontSize),
+                            value = state.floatingLyricsFontSize.toFloat(),
+                            defaultValue = 18f,
+                            valueRange = 12f..48f,
+                            valueLabel = { it.toInt().toString() },
+                            onValueChange = { onIntent(ReadBookIntent.SetFloatingLyricsFontSize(it.toInt())) },
+                        )
+                        TinyClearColorModeSettingItem(
+                            title = stringResource(R.string.floating_lyrics_text_color),
+                            description = stringResource(R.string.floating_lyrics_text_color_summary),
+                            dayColor = state.floatingLyricsTextColorDay,
+                            nightColor = state.floatingLyricsTextColorNight,
+                            onClickColor = { night -> colorNight = night; showColorPicker = true },
+                            onClearColor = { night -> onIntent(ReadBookIntent.SetFloatingLyricsTextColor(night, 0)) },
+                        )
+                        TinySwitchSettingItem(
+                            title = stringResource(R.string.floating_lyrics_show_next),
+                            checked = state.floatingLyricsShowNext,
+                            onCheckedChange = { onIntent(ReadBookIntent.SetFloatingLyricsShowNext(it)) },
+                        )
+                        TinySwitchSettingItem(
                             title = stringResource(R.string.capsule_auto_collapse),
                             description = stringResource(R.string.capsule_auto_collapse_summary),
                             checked = state.capsuleAutoCollapse,

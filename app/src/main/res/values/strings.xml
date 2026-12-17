@@ -4163,7 +4163,16 @@
     <string name="bookshelf_series">Book series</string>
     <string name="dimensional_bookshelf">3D bookshelf</string>
     <string name="dimensional_shelf_only">Show dimensional bookshelf only</string>
-    <string name="dimensional_shelf_only_summary">Selecting this also enables the dimensional bookshelf header.</string>
+    <string name="dimensional_shelf_only_summary">Selecting this also enables the top bookshelf display.</string>
+    <string name="dimensional_shelf_show_progress">Show reading progress</string>
+    <string name="dimensional_shelf_show_chapter">Show chapter information</string>
+    <string name="floating_lyrics_lock">Lock floating lyrics position</string>
+    <string name="floating_lyrics_lock_summary">Prevent dragging the desktop lyrics window.</string>
+    <string name="floating_lyrics_font_size">Floating lyrics font size</string>
+    <string name="floating_lyrics_font_size_summary">Current size: %1$dsp</string>
+    <string name="floating_lyrics_show_next">Show next sentence</string>
+    <string name="floating_lyrics_text_color">Floating lyrics text color</string>
+    <string name="floating_lyrics_text_color_summary">Separate day and night colors.</string>
     <string name="dimensional_shelf_show_numbers">Show shelf numbers</string>
     <string name="dimensional_shelf_cover_over_spine">Cover extends over spine</string>
     <string name="bookshelf_header_style">Top display</string>

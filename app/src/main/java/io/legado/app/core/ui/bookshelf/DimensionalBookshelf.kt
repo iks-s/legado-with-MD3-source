@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.ui.theme.LegadoTheme
+import io.legado.app.ui.widget.components.button.series.SmallTonalButton
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.text.AnimatedTextLine
 import io.legado.app.ui.widget.components.text.AppText
@@ -67,8 +69,8 @@ private val ShelfCaptionSpacing = 2.dp
 private val ShelfPagerSpacing = 4.dp
 
 @Composable
-internal fun dimensionalBookshelfHeight(viewportWidth: Dp): Dp =
-    dimensionalShelfSceneHeight(viewportWidth) + rememberShelfCaptionHeights().total
+internal fun dimensionalBookshelfHeight(viewportWidth: Dp, showTopOnly: Boolean = false): Dp =
+    dimensionalShelfSceneHeight(viewportWidth) + if (showTopOnly) 0.dp else rememberShelfCaptionHeights().total
 
 @Composable
 internal fun DimensionalBookshelf(
@@ -79,6 +81,9 @@ internal fun DimensionalBookshelf(
     preferCache: Boolean = false,
     showNumbers: Boolean = true,
     coverOverSpine: Boolean = false,
+    showProgress: Boolean = false,
+    showChapter: Boolean = false,
+    showTopOnly: Boolean = false,
 ) {
     if (books.isEmpty()) return
     var selectedKey by rememberSaveable { mutableStateOf(books.first().bookUrl) }
@@ -129,7 +134,8 @@ internal fun DimensionalBookshelf(
                     onOpen = onOpen,
                     onPreview = onPreview,
                     preferCache = preferCache,
-                    coverOverSpine = coverOverSpine,
+                    showNumbers = showNumbers,
+                   coverOverSpine = coverOverSpine,
                     modifier = Modifier.scrollable(
                         state = scrollState,
                         orientation = Orientation.Horizontal,
@@ -138,11 +144,14 @@ internal fun DimensionalBookshelf(
                         flingBehavior = flingBehavior,
                     ),
                 )
-                ShelfSelectionDetails(
+                if (!showTopOnly) ShelfSelectionDetails(
                     book = books[selectedIndex],
                     index = selectedIndex,
                     count = books.size,
                     showNumbers = showNumbers,
+                   showProgress = showProgress,
+                   showChapter = showChapter,
+                    onOpen = { onOpen(selectedIndex) },
                     onSelect = { step ->
                             scope.launch {
                                 val start = position.doubleValue
@@ -244,11 +253,20 @@ private fun ShelfSelectionDetails(
     index: Int,
     count: Int,
     showNumbers: Boolean,
+    showProgress: Boolean,
+    showChapter: Boolean,
+    onOpen: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
     val colors = LegadoTheme.colorScheme
     val typography = LegadoTheme.typography
     val heights = rememberShelfCaptionHeights()
+    val progressText = book.readingProgress?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
+    val chapterText = when {
+        book.chapterTitle?.isNotBlank() == true -> book.chapterTitle
+        book.chapterIndex != null && book.chapterCount != null -> "第 ${book.chapterIndex + 1}/${book.chapterCount} 章"
+        else -> null
+    }
     Column(
         modifier = Modifier.fillMaxWidth().height(heights.total).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(ShelfPagerSpacing),
@@ -274,6 +292,23 @@ private fun ShelfSelectionDetails(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (showChapter && chapterText != null) {
+                AnimatedTextLine(
+                    text = chapterText,
+                    modifier = Modifier.height(heights.author),
+                    style = typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (showProgress && progressText != null) {
+                AppText(
+                    text = progressText,
+                    style = typography.labelSmall,
+                    color = colors.primary,
+                )
+            }
         }
         if (count > 1 && showNumbers) {
             Row(
@@ -309,5 +344,11 @@ private fun ShelfSelectionDetails(
         } else {
             Spacer(Modifier.height(heights.pager))
         }
+        SmallTonalButton(
+            onClick = onOpen,
+            icon = Icons.Default.MenuBook,
+            text = stringResource(R.string.open_book),
+            contentDescription = stringResource(R.string.dimensional_bookshelf_open_book),
+        )
     }
 }

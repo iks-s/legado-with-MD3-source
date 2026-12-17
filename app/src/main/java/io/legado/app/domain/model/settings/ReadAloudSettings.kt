@@ -68,6 +68,12 @@ data class ReadAloudSettings(
     /** 相对屏幕底部中央默认中心的 dp 偏移；应用内外共用，尺寸/系统栏不参与。 */
     val capsuleOffsetX: Float = 0f,
     val capsuleOffsetY: Float = 0f,
+    /** 桌面歌词样式与锁定状态。 */
+    val floatingLyricsLocked: Boolean = false,
+    val floatingLyricsFontSize: Int = 18,
+    val floatingLyricsTextColorDay: Int = 0,
+    val floatingLyricsTextColorNight: Int = 0,
+    val floatingLyricsShowNext: Boolean = true,
     val mediaButtonPerNext: Boolean = false,
     val readAloudByPage: Boolean = false,
     val contentSplitMode: String = ReadAloudContentSplitMode.Default.storageValue,
