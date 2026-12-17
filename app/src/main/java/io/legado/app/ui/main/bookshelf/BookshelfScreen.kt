@@ -1966,6 +1966,7 @@ fun BookshelfPage(
                         author = book.author,
                         cover = book.getDisplayCover(),
                         origin = book.origin,
+                         readingProgress = book.totalChapterNum.takeIf { it > 0 }?.let { (book.durChapterIndex + 1f) / it },
                          chapterTitle = book.durChapterTitle,
                     )
                 }.toImmutableList()

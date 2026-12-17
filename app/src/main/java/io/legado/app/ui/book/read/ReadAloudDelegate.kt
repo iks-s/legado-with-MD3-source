@@ -432,6 +432,16 @@ class ReadAloudDelegate(
         if (night) it.copy(capsuleTextColorNight = value) else it.copy(capsuleTextColorDay = value)
     }
 
+    fun setFloatingLyricsLocked(value: Boolean) = updateSettings { it.copy(floatingLyricsLocked = value) }
+
+    fun setFloatingLyricsFontSize(value: Int) = updateSettings { it.copy(floatingLyricsFontSize = value.coerceIn(12, 48)) }
+
+    fun setFloatingLyricsShowNext(value: Boolean) = updateSettings { it.copy(floatingLyricsShowNext = value) }
+
+    fun setFloatingLyricsTextColor(night: Boolean, value: Int) = updateSettings {
+        if (night) it.copy(floatingLyricsTextColorNight = value) else it.copy(floatingLyricsTextColorDay = value)
+    }
+
     fun setMediaButtonPerNext(value: Boolean) = updateSettings { it.copy(mediaButtonPerNext = value) }
 
     fun setSystemMediaCompat(value: Boolean) =

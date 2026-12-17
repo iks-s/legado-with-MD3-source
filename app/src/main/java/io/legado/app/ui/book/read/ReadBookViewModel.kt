@@ -1397,6 +1397,10 @@ class ReadBookViewModel(
             is ReadBookIntent.SetCapsuleOpacity -> readAloudDelegate.setCapsuleOpacity(intent.value)
             is ReadBookIntent.SetCapsuleTextColor ->
                 readAloudDelegate.setCapsuleTextColor(intent.night, intent.value)
+            is ReadBookIntent.SetFloatingLyricsLocked -> readAloudDelegate.setFloatingLyricsLocked(intent.value)
+            is ReadBookIntent.SetFloatingLyricsFontSize -> readAloudDelegate.setFloatingLyricsFontSize(intent.value)
+            is ReadBookIntent.SetFloatingLyricsShowNext -> readAloudDelegate.setFloatingLyricsShowNext(intent.value)
+            is ReadBookIntent.SetFloatingLyricsTextColor -> readAloudDelegate.setFloatingLyricsTextColor(intent.night, intent.value)
             ReadBookIntent.ResetReadAloudCapsulePosition ->
                 readAloudDelegate.resetCapsulePosition()
             is ReadBookIntent.SetReadAloudCapsulePosition ->

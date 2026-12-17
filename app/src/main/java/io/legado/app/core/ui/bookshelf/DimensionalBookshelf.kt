@@ -70,7 +70,7 @@ private val ShelfPagerSpacing = 4.dp
 
 @Composable
 internal fun dimensionalBookshelfHeight(viewportWidth: Dp, showTopOnly: Boolean = false): Dp =
-    dimensionalShelfSceneHeight(viewportWidth) + if (showTopOnly) 0.dp else rememberShelfCaptionHeights().total
+    dimensionalShelfSceneHeight(viewportWidth) + rememberShelfCaptionHeights().total + if (showTopOnly) 8.dp else 0.dp
 
 @Composable
 internal fun DimensionalBookshelf(
@@ -347,7 +347,7 @@ private fun ShelfSelectionDetails(
         SmallTonalButton(
             onClick = onOpen,
             icon = Icons.Default.MenuBook,
-            text = stringResource(R.string.open_book),
+            text = stringResource(R.string.dimensional_bookshelf_open_book),
             contentDescription = stringResource(R.string.dimensional_bookshelf_open_book),
         )
     }

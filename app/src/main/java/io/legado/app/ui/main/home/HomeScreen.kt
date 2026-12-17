@@ -701,6 +701,8 @@ fun HomeScreen(
             visibleSections = state.visibleSections,
             headerStyle = state.headerStyle,
           dimensionalShelfOnly = state.dimensionalShelfOnly,
+            dimensionalShelfShowProgress = state.dimensionalShelfShowProgress,
+            dimensionalShelfShowChapter = state.dimensionalShelfShowChapter,
           dimensionalShelfShowNumbers = state.dimensionalShelfShowNumbers,
           dimensionalShelfCoverOverSpine = state.dimensionalShelfCoverOverSpine,
             onIntent = onIntent,
