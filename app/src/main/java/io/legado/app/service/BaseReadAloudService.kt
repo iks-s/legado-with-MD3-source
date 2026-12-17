@@ -208,7 +208,7 @@ abstract class BaseReadAloudService : BaseService(),
     protected val bookSession get() = ReadAloud.bookSession
     private val automaticCast by lazy {
         ReadAloudAutoCast(lifecycleScope, bookSession,
-            get(AiCastAssignUseCase::class.java), ::refreshCastInPlace)
+            get(AiCastAssignUseCase::class.java))
     }
 
     private val useWakeLock = ReadConfig.readAloudWakeLock

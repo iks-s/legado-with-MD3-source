@@ -67,8 +67,8 @@ private val ShelfCaptionSpacing = 2.dp
 private val ShelfPagerSpacing = 4.dp
 
 @Composable
-internal fun dimensionalBookshelfHeight(viewportWidth: Dp, showNumbers: Boolean = true): Dp =
-    dimensionalShelfSceneHeight(viewportWidth) + if (showNumbers) rememberShelfCaptionHeights().total else 0.dp
+internal fun dimensionalBookshelfHeight(viewportWidth: Dp): Dp =
+    dimensionalShelfSceneHeight(viewportWidth) + rememberShelfCaptionHeights().total
 
 @Composable
 internal fun DimensionalBookshelf(
@@ -129,7 +129,6 @@ internal fun DimensionalBookshelf(
                     onOpen = onOpen,
                     onPreview = onPreview,
                     preferCache = preferCache,
-                    showNumbers = showNumbers,
                     coverOverSpine = coverOverSpine,
                     modifier = Modifier.scrollable(
                         state = scrollState,
@@ -139,21 +138,20 @@ internal fun DimensionalBookshelf(
                         flingBehavior = flingBehavior,
                     ),
                 )
-                if (showNumbers) {
-                    ShelfSelectionDetails(
-                        book = books[selectedIndex],
-                        index = selectedIndex,
-                        count = books.size,
-                        onSelect = { step ->
+                ShelfSelectionDetails(
+                    book = books[selectedIndex],
+                    index = selectedIndex,
+                    count = books.size,
+                    showNumbers = showNumbers,
+                    onSelect = { step ->
                             scope.launch {
                                 val start = position.doubleValue
                                 val next = nearestBookSlot(start, books.size) + step
                                 val target = if (next.mod(books.size + 1) == books.size) next + step else next
                                 scrollState.animateScrollBy(((target - start) * dragStep).toFloat(), animation)
                             }
-                        },
-                    )
-                }
+                    },
+                )
             }
         }
     }
@@ -245,6 +243,7 @@ private fun ShelfSelectionDetails(
     book: BookshelfHeaderBook,
     index: Int,
     count: Int,
+    showNumbers: Boolean,
     onSelect: (Int) -> Unit,
 ) {
     val colors = LegadoTheme.colorScheme
@@ -276,7 +275,7 @@ private fun ShelfSelectionDetails(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        if (count > 1) {
+        if (count > 1 && showNumbers) {
             Row(
                 modifier = Modifier
                     .align(Alignment.End)

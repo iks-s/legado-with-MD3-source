@@ -80,6 +80,7 @@ data class SceneCharacterReferenceUi(
 @Stable
 data class SceneVisualProfileUi(
     val id: String, val name: String, val chapterIndex: Int, val prompt: String, val assumptions: String,
+    val gender: String = "unknown",
     val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
     val manualPrompt: String? = null, val currentState: String = "", val currentClothing: String = "",
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
@@ -344,6 +345,7 @@ class SceneMediaViewModel(
                         chapterIndex = profile.firstChapter,
                         prompt = profile.promptAt(chapter),
                         assumptions = profile.assumptions,
+                         gender = profile.gender,
                         edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,

@@ -38,13 +38,15 @@ import kotlinx.coroutines.launch
 class AiChatViewModel(
     private val aiChatGateway: AiChatGateway,
     private val aiProfileGateway: AiProfileGateway,
-    private val generationUseCase: AiChatGenerationUseCase
+    private val generationUseCase: AiChatGenerationUseCase,
+    private val backgroundTasks: AiChatBackgroundCoordinator,
 ) : ViewModel() {
 
     private val currentConversationId = MutableStateFlow<String?>(null)
     private var lastMessages: List<AiChatMessageUi> = emptyList()
     private var streamingJob: Job? = null
     private var pendingToolRun: PendingToolRun? = null
+    private var pendingApprovalId: String? = null
     private var thinkingStartTime: Long = 0L
 
     private val _uiState = MutableStateFlow(AiChatUiState())
@@ -247,7 +249,9 @@ class AiChatViewModel(
     private fun confirmPendingTool() {
         val pending = pendingToolRun ?: return
         pendingToolRun = null
-        streamingJob = viewModelScope.launch {
+        pendingApprovalId?.let(backgroundTasks::clearApproval)
+        pendingApprovalId = null
+        streamingJob = backgroundTasks.launch {
             _uiState.update {
                 it.copy(isSending = true, pendingToolConfirmation = null)
             }
@@ -258,6 +262,8 @@ class AiChatViewModel(
     private fun rejectPendingTool() {
         val pending = pendingToolRun ?: return
         pendingToolRun = null
+        pendingApprovalId?.let(backgroundTasks::clearApproval)
+        pendingApprovalId = null
         val rejectionText = "工具调用已被你拒绝，我不会执行这些操作。还需要我继续帮你做什么？"
         val assistantText = buildString {
             pending.fullText.trim().takeIf { it.isNotBlank() }?.let {
@@ -268,7 +274,7 @@ class AiChatViewModel(
         }
         val rejectedToolParts = pending.deniedToolParts()
         val reasoning = pending.fullReasoning.takeIf { it.isNotBlank() }
-        streamingJob = viewModelScope.launch {
+        streamingJob = backgroundTasks.launch {
             _uiState.update {
                 it.copy(
                     isSending = false,
@@ -361,7 +367,7 @@ class AiChatViewModel(
             ?: return
         val historyBeforeParent = lastMessages.filter { it.createdAt < parentUserMsg.createdAt }
         streamingJob?.cancel()
-        streamingJob = viewModelScope.launch {
+        streamingJob = backgroundTasks.launch {
             _uiState.update { it.copy(isSending = true) }
             val conversationId = currentConversationId.value ?: return@launch
             val fullText = StringBuilder()
@@ -454,7 +460,7 @@ class AiChatViewModel(
         if (content.isBlank() || _uiState.value.isSending) return
         streamingJob?.cancel()
         val historySnapshot = lastMessages
-        streamingJob = viewModelScope.launch {
+        streamingJob = backgroundTasks.launch {
             _uiState.update { it.copy(isSending = true) }
             var conversationIdForMsg: String? = null
             var parentMessageId: String? = null
@@ -632,15 +638,28 @@ class AiChatViewModel(
                     round = currentRound,
                     parentMessageId = parentMessageId
                 )
+                val approvalId = "${conversationId.orEmpty()}:${parentMessageId.orEmpty()}:$currentRound"
+                pendingApprovalId = approvalId
+                val approvalTitle = toolCalls.joinToString { call -> call.name }
+                val approvalDescription = toolTrace.toString().take(2000)
                 _uiState.update {
                     it.copy(
                         isSending = false,
                         pendingToolConfirmation = AiToolConfirmationUi(
-                            title = toolCalls.joinToString { call -> call.name },
-                            description = toolTrace.toString().take(2000)
+                            title = approvalTitle,
+                            description = approvalDescription
                         )
                     )
                 }
+                backgroundTasks.requestApproval(
+                    AiChatBackgroundCoordinator.Approval(
+                        id = approvalId,
+                        title = approvalTitle,
+                        description = approvalDescription,
+                        confirm = { onIntent(AiChatIntent.ConfirmPendingTool) },
+                        reject = { onIntent(AiChatIntent.RejectPendingTool) },
+                    ),
+                )
                 return true
             }
             currentRequest = generationUseCase.executeToolCalls(

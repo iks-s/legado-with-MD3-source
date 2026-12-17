@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.data.repository.BookRepository
 import io.legado.app.domain.gateway.BackupSettingsGateway
+import io.legado.app.domain.gateway.BookshelfSettingsGateway
 import io.legado.app.domain.model.HomeDashboardSection
 import io.legado.app.domain.model.HomeReadingBook
 import io.legado.app.domain.model.WebDavBackup
@@ -37,6 +38,7 @@ class HomeViewModel(
     private val webDavBackupUseCase: WebDavBackupUseCase,
     private val backupRestoreUseCase: BackupRestoreUseCase,
     private val backupSettingsGateway: BackupSettingsGateway,
+    private val bookshelfSettingsGateway: BookshelfSettingsGateway,
 ) : ViewModel() {
 
     private val _backupState = MutableStateFlow(HomeBackupState())
@@ -55,13 +57,18 @@ class HomeViewModel(
         Triple(dashboard, selectedSourceUrl, visibleSections)
     }
 
+    private val dashboardSettings = combine(dashboardData, bookshelfSettingsGateway.settings) { data, settings ->
+        data to settings
+    }
+
     val uiState = combine(
-        dashboardData,
+        dashboardSettings,
         _backupState,
         _activeDialog,
         _activeSheet,
         homeDashboardUseCase.observeHeaderStyle(),
-    ) { dashboardData, backup, dialog, sheet, headerStyle ->
+    ) { dashboardSettings, backup, dialog, sheet, headerStyle ->
+        val (dashboardData, bookshelfSettings) = dashboardSettings
         val (dashboard, selectedSourceUrl, visibleSections) = dashboardData
         val recentBooks = dashboard.recentBooks.take(7)
         HomeUiState(
@@ -75,6 +82,9 @@ class HomeViewModel(
                 .map { it.toUi() }
                 .toImmutableList(),
             headerStyle = headerStyle,
+          dimensionalShelfOnly = bookshelfSettings.dimensionalShelfOnly,
+          dimensionalShelfShowNumbers = bookshelfSettings.dimensionalShelfShowNumbers,
+          dimensionalShelfCoverOverSpine = bookshelfSettings.dimensionalShelfCoverOverSpine,
             headerBooks = if (headerStyle != BookshelfHeaderStyle.Hidden) {
                 val headerCandidates = if (headerStyle == BookshelfHeaderStyle.Diagonal) {
                     dashboard.recentBooks
@@ -131,6 +141,15 @@ class HomeViewModel(
                 homeDashboardUseCase.updateHeaderStyle(intent.style)
             }
 
+            is HomeIntent.SetDimensionalShelfOnly -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfOnly = intent.enabled) }
+            }
+            is HomeIntent.SetDimensionalShelfShowNumbers -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowNumbers = intent.enabled) }
+            }
+            is HomeIntent.SetDimensionalShelfCoverOverSpine -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfCoverOverSpine = intent.enabled) }
+            }
             is HomeIntent.SetSectionVisible -> {
                 setSectionVisible(intent.section, intent.visible)
             }

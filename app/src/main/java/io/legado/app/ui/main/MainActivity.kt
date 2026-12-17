@@ -24,6 +24,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -49,6 +52,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -93,6 +97,7 @@ import io.legado.app.model.VideoPlay
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.modalBottomSheet.MarkdownSheet
 import io.legado.app.ui.about.UpdateDialog
+import io.legado.app.ui.ai.chat.AiChatBackgroundCoordinator
 import io.legado.app.ui.book.audio.AudioPlayViewModel
 import io.legado.app.ui.book.video.enterVideoPip
 import io.legado.app.ui.book.read.ReadAloudControlsRequestBus
@@ -625,6 +630,8 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             }
         }
         val backStack = rememberNavBackStack(*startRoutes)
+        val aiChatBackgroundCoordinator: AiChatBackgroundCoordinator = org.koin.compose.koinInject()
+        val backgroundApproval by aiChatBackgroundCoordinator.approval.collectAsStateWithLifecycle()
         val paneStack = backStack.dropLastWhile {
             it is MainRouteSourceLogin || it is MainRouteSearchContent ||
                     it is MainRouteAudioPlay || it == MainRouteReadAloudPlayer
@@ -1155,6 +1162,25 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                     )
                 ) {
                     MainNavigator.navigateBack(this@MainActivity, backStack)
+                }
+                backgroundApproval?.takeIf { backStack.lastOrNull() !is MainRouteAiChat }?.let { approval ->
+                    AlertDialog(
+                        onDismissRequest = {
+                            aiChatBackgroundCoordinator.resolveApproval(approval.id, approved = false)
+                        },
+                        title = { Text(stringResource(R.string.ai_tool_confirmation)) },
+                        text = { Text(approval.description) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                aiChatBackgroundCoordinator.resolveApproval(approval.id, approved = true)
+                            }) { Text(stringResource(R.string.confirm)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                aiChatBackgroundCoordinator.resolveApproval(approval.id, approved = false)
+                            }) { Text(stringResource(R.string.cancel)) }
+                        },
+                    )
                 }
             }
         }

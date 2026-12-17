@@ -1,8 +1,6 @@
 package io.legado.app.service.readaloud
 
 import io.legado.app.constant.AppLog
-import io.legado.app.constant.EventBus
-import io.legado.app.utils.postEvent
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiCastAutoScheduler
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
@@ -23,7 +21,6 @@ class ReadAloudAutoCast(
     parentScope: CoroutineScope,
     private val bookSession: ReadAloudBookSession,
     private val useCase: AiCastAssignUseCase,
-    private val onCurrentChapterAssigned: () -> Unit,
 ) {
     private val job = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + job)
@@ -65,7 +62,7 @@ class ReadAloudAutoCast(
         val book = bookSession.book?.takeIf { it.bookUrl == bookUrl }?.copy() ?: return
         val settings = AiCastAutoStore.settings.value
         var failure: String? = null
-        val assigned = withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO) {
             useCase.execute(
                 book = book, startChapter = index, chapterCount = 1, reassign = false,
                 presetId = settings.presetId,
@@ -77,11 +74,7 @@ class ReadAloudAutoCast(
         }
         currentCoroutineContext().ensureActive()
         failure?.let { error(it) }
-        if (assigned > 0) {
-            withContext(Dispatchers.Main) { postEvent(EventBus.REFRESH_BOOK_CONTENT, true) }
-        }
-        if (assigned > 0 && playing.value && AiCastAutoStore.settings.value.enabled &&
-            bookSession.owns(bookUrl) && bookSession.chapterIndex == index
-        ) onCurrentChapterAssigned()
+        // This worker only preassigns future chapters. Never refresh or restart the chapter
+        // currently being spoken when a future chapter's assignment finishes.
     }
 }

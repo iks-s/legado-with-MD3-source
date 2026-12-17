@@ -82,6 +82,7 @@ internal data class SceneVisualProfile(
 
 @Serializable
 data class SceneVisualProfileAiProposal(
+    val gender: String = "unknown",
     val stableAppearance: String = "",
     val clothing: String = "",
     val expression: String = "",
@@ -233,7 +234,7 @@ internal fun mergeSceneVisualProfiles(
                     .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
-            if (enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
+            if (profile.gender != existing.value.gender || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
                 profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance)
             }
             continue
@@ -250,6 +251,7 @@ internal fun mergeSceneVisualProfiles(
             newId(), name, aliases, chapter, start, evidence, end,
             observed = observed,
             stableAppearance = stableAppearance,
+            gender = gender,
             timeline = timeline,
             assumptions = assumptions,
             dynamicStates = listOf(dynamicState).takeIf { hasDynamicState }.orEmpty(),

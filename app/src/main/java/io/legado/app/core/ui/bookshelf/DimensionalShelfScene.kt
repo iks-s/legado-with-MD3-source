@@ -119,7 +119,7 @@ private fun rememberShelfDimensions(viewportWidth: Dp): ShelfDimensions {
     val density = LocalDensity.current
     return remember(viewportWidth, density) {
         with(density) {
-            val cover = coverWidth(viewportWidth)
+          val cover = coverWidth(viewportWidth)
             ShelfDimensions(
                 viewportWidth = viewportWidth.toPx(),
                 coverWidth = cover.roundToPx().coerceAtLeast(1),
@@ -146,7 +146,6 @@ internal fun DimensionalShelfScene(
     onOpen: (Int) -> Unit,
     onPreview: (Int) -> Unit,
     preferCache: Boolean,
-    showNumbers: Boolean = true,
     coverOverSpine: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
@@ -292,8 +291,8 @@ internal fun DimensionalShelfScene(
                         }
                         ShelfVolume(
                             book = book,
-                            number = if (showNumbers) ordinal else "",
-                            coverOverSpine = coverOverSpine,
+                            number = ordinal,
+                           coverOverSpine = coverOverSpine,
                             coverColor = accent,
                             onCoverLoaded = if (paletteKey != null && accent == null) {
                                 { image -> sampleCoverColor(paletteKey, image) }
@@ -303,7 +302,7 @@ internal fun DimensionalShelfScene(
                             slot = slot,
                             position = position,
                             dimensions = dimensions,
-                            preferCache = preferCache,
+                           preferCache = preferCache,
                             modifier = semantics.then(actions),
                         )
                     }
@@ -449,7 +448,7 @@ private fun ShelfVolume(
                 val top = dimensions.topFace()
                 val upperCorner = Offset(0f, dimensions.rise.toFloat())
                 val bindingCorner = Offset(dimensions.spineWidth.toFloat(), (dimensions.rise + dimensions.spineTilt).toFloat())
-                val coverTop = Offset(dimensions.volumeWidth.toFloat(), dimensions.spineTilt.toFloat())
+              val coverTop = Offset(dimensions.volumeWidth.toFloat(), dimensions.spineTilt.toFloat())
                 val bindingFoot = Offset(bindingCorner.x, dimensions.volumeHeight.toFloat())
                 val paper = Brush.linearGradient(
                     colors = listOf(paperColor, lerp(paperColor, faceColor, 0.48f)),
@@ -506,6 +505,9 @@ private fun ShelfVolume(
                 )
             } else {
                 ShelfSpine(
+                    book = book,
+                    coverOverSpine = coverOverSpine,
+                    preferCache = preferCache,
                     title = book.title,
                     number = number,
                     brush = spineBrush,
@@ -516,7 +518,7 @@ private fun ShelfVolume(
             Box(
                 modifier = Modifier
                     .clearAndSetSemantics { }
-                    .projectFace(if (coverOverSpine) 1f else CoverProjection, CoverShear)
+                    .projectFace(CoverProjection, CoverShear)
                     .background(faceColor)
                     .padding(horizontal = 8.dp, vertical = 14.dp),
             ) {
@@ -528,7 +530,7 @@ private fun ShelfVolume(
                         modifier = Modifier.fillMaxSize(),
                         sourceOrigin = book.origin,
                         bookUrl = book.bookUrl,
-                        preferCache = preferCache,
+                       preferCache = preferCache,
                         radius = 1.5.dp,
                         onImageLoaded = onCoverLoaded,
                         builtInFallback = { ShelfFallbackCover(book.title, book.author) },
@@ -540,11 +542,10 @@ private fun ShelfVolume(
         },
     ) { measurables, constraints ->
         val spine = measurables[0].measure(Constraints.fixed(dimensions.spineWidth, dimensions.bodyHeight))
-        val coverWidth = if (coverOverSpine) dimensions.coverWidth + dimensions.spineWidth else dimensions.coverWidth
-         val cover = measurables[1].measure(Constraints.fixed(coverWidth, dimensions.bodyHeight))
+        val cover = measurables[1].measure(Constraints.fixed(dimensions.coverWidth, dimensions.bodyHeight))
         layout(constraints.maxWidth, constraints.maxHeight) {
             spine.place(0, dimensions.rise)
-            cover.place(if (coverOverSpine) 0 else dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
+            cover.place(dimensions.spineWidth, dimensions.rise + dimensions.spineTilt)
         }
     }
 }
@@ -612,6 +613,9 @@ private fun ShelfFallbackCover(title: String, author: String) {
 
 @Composable
 private fun ShelfSpine(
+    book: BookshelfHeaderBook,
+    coverOverSpine: Boolean,
+    preferCache: Boolean,
     title: String,
     number: String,
     brush: Brush,
@@ -673,7 +677,8 @@ private fun ShelfSpine(
                     val center = size.width / 2f
                     val firstBaseline = (size.height - (glyphs.size - 1) * cellHeight -
                         paint.ascent() - paint.descent()) / 2f
-                    onDrawBehind {
+                    onDrawWithContent {
+                        drawContent()
                         frame()
                         drawIntoCanvas { canvas ->
                             glyphs.forEachIndexed { index, glyph ->
@@ -702,6 +707,19 @@ private fun ShelfSpine(
                 }
             },
     ) {
+        if (coverOverSpine) {
+            CoilBookCover(
+                name = book.title,
+                author = book.author,
+                path = book.cover,
+                modifier = Modifier.fillMaxSize(),
+                sourceOrigin = book.origin,
+                bookUrl = book.bookUrl,
+                preferCache = preferCache,
+                radius = 0.dp,
+                showLoadingPlaceholder = false,
+            )
+        }
         AppText(
             text = number,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 5.dp),

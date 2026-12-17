@@ -430,7 +430,7 @@ class SceneMediaCoordinator(
                                 now.bookUrl == session.bookUrl && chapter.index > now.index &&
                                 chapter.index.toLong() <= now.index.toLong() + live.lookahead + 1L
                         },
-                        onAssetsChanged = assetsChanged(session.bookUrl, chapter.index, key),
+                        onAssetsChanged = assetsChanged(session.bookUrl, chapter.index, key, refreshCurrentPage = false),
                     )
                 }
                 if (task.complete && task.assets.isNotEmpty()) {
@@ -469,7 +469,12 @@ class SceneMediaCoordinator(
     }
 
     /** Capture only outputs completed by this call, never old assets loaded from disk. */
-    private fun assetsChanged(bookUrl: String, chapterIndex: Int, key: String): () -> Unit {
+    private fun assetsChanged(
+         bookUrl: String,
+         chapterIndex: Int,
+         key: String,
+         refreshCurrentPage: Boolean = true,
+     ): () -> Unit {
         val known = repository.task(key).assets.mapTo(mutableSetOf()) { it.id }
         return {
             val completed = repository.task(key).assets.filter { known.add(it.id) }
@@ -480,7 +485,7 @@ class SceneMediaCoordinator(
                     }
                 }
             }
-            if (ReadBook.snapshot.value.chapterIndex == chapterIndex) {
+            if (refreshCurrentPage && ReadBook.snapshot.value.chapterIndex == chapterIndex) {
                 changed.update { it + 1 }
             }
         }

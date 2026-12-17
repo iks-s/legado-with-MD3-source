@@ -523,6 +523,13 @@ private fun SceneVisualProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(stringResource(R.string.scene_media_visual_profile_kind, profile.kind))
+                 AppText(stringResource(R.string.scene_media_visual_profile_gender, stringResource(
+                     when (profile.gender.lowercase()) {
+                         "male" -> R.string.voice_gender_male
+                         "female" -> R.string.voice_gender_female
+                         else -> R.string.voice_gender_unknown
+                     },
+                 )))
                 if (profile.stableAppearance.isNotBlank()) AppText("稳定外观：${profile.stableAppearance}")
                 AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
                 AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))

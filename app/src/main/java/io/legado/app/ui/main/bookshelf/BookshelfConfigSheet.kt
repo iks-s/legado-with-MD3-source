@@ -139,11 +139,32 @@ fun BookshelfConfigSheet(
                 onStyleChange = onHeaderStyleChange,
             )
 
-             if (settings.headerStyle == BookshelfHeaderStyle.Dimensional) {
-                 CompactSwitchSettingItem(title = stringResource(R.string.dimensional_shelf_only), checked = settings.dimensionalShelfOnly, color = LegadoTheme.colorScheme.surface, onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfOnly = value) } })
-                 CompactSwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_numbers), checked = settings.dimensionalShelfShowNumbers, color = LegadoTheme.colorScheme.surface, onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfShowNumbers = value) } })
-                 CompactSwitchSettingItem(title = stringResource(R.string.dimensional_shelf_cover_over_spine), checked = settings.dimensionalShelfCoverOverSpine, color = LegadoTheme.colorScheme.surface, onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfCoverOverSpine = value) } })
-             }
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_only),
+                description = stringResource(R.string.dimensional_shelf_only_summary),
+                checked = settings.dimensionalShelfOnly,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value ->
+                    if (value && settings.headerStyle != BookshelfHeaderStyle.Dimensional) {
+                        onHeaderStyleChange(BookshelfHeaderStyle.Dimensional)
+                    }
+                    onUpdate { it.copy(dimensionalShelfOnly = value) }
+                },
+            )
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_show_numbers),
+                checked = settings.dimensionalShelfShowNumbers,
+                enabled = settings.headerStyle == BookshelfHeaderStyle.Dimensional,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfShowNumbers = value) } },
+            )
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_cover_over_spine),
+                checked = settings.dimensionalShelfCoverOverSpine,
+                enabled = settings.headerStyle == BookshelfHeaderStyle.Dimensional,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfCoverOverSpine = value) } },
+            )
 
             // Layout Mode (non-folder)
             val layoutMode =

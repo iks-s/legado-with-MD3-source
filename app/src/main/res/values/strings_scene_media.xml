@@ -181,6 +181,7 @@
     <string name="scene_media_generation_group">Generation</string>
     <string name="scene_media_display_group">Reader display</string>
     <string name="scene_media_visual_profile_kind">Kind: %1$s</string>
+    <string name="scene_media_visual_profile_gender">Gender: %1$s</string>
     <string name="scene_media_visual_profile_observed">Observed: %1$s</string>
     <string name="scene_media_visual_profile_evidence">Evidence: %1$s</string>
     <string name="scene_media_visual_profile_assumptions">Assumptions: %1$s</string>

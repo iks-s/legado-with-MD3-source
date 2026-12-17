@@ -3,7 +3,7 @@
     <string name="feature_reading_cast_auto_title">阅读翻页时自动分配角色</string>
     <string name="feature_reading_cast_auto_summary">翻到新章节时自动分配当前章，并按下方设置预取后续章节；无需朗读或手动点击分配。</string>
     <string name="feature_readaloud_cast_auto_title">朗读时自动分配角色</string>
-    <string name="feature_readaloud_cast_auto_summary">自动补齐当前章及后续章节，沿用上次手动分配的预设和本书人物记忆。后台朗读同样生效，暂停、停止或关闭开关时取消任务。</string>
+    <string name="feature_readaloud_cast_auto_summary">阅读当前章时提前分配后续未分配章节；已存在角色分配的章节跳过，不刷新或重启当前章节。沿用上次手动分配的预设和人物记忆。</string>
     <string name="feature_readaloud_cast_auto_ahead">提前分配的后续章数</string>
-    <string name="feature_readaloud_cast_auto_ahead_summary">当前章之外再预取 %1$d 章（0 表示只处理当前章）</string>
+    <string name="feature_readaloud_cast_auto_ahead_summary">从下一章起预取 %1$d 章（0 表示不预取）</string>
 </resources>

@@ -181,6 +181,7 @@
     <string name="scene_media_generation_group">生成</string>
     <string name="scene_media_display_group">阅读器显示</string>
     <string name="scene_media_visual_profile_kind">类型：%1$s</string>
+    <string name="scene_media_visual_profile_gender">性别：%1$s</string>
     <string name="scene_media_visual_profile_observed">已观察：%1$s</string>
     <string name="scene_media_visual_profile_evidence">依据：%1$s</string>
     <string name="scene_media_visual_profile_assumptions">假设：%1$s</string>

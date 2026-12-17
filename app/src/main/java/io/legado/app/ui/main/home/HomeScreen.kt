@@ -700,6 +700,9 @@ fun HomeScreen(
             sheet = state.activeSheet,
             visibleSections = state.visibleSections,
             headerStyle = state.headerStyle,
+          dimensionalShelfOnly = state.dimensionalShelfOnly,
+          dimensionalShelfShowNumbers = state.dimensionalShelfShowNumbers,
+          dimensionalShelfCoverOverSpine = state.dimensionalShelfCoverOverSpine,
             onIntent = onIntent,
         )
         AppAlertDialog(
@@ -1284,7 +1287,7 @@ private fun RecentBookStack(
             val isSettledBook = index == settledPage
             key(book.recentBookKey()) {
                 val colorKey = book.recentCoverColorKey()
-                val coverColor = coverColors[colorKey]
+              val coverColor = coverColors[colorKey]
                 var image by remember(colorKey) { mutableStateOf<Image?>(null) }
                 LaunchedEffect(image, coverColors) {
                     val loaded = image ?: return@LaunchedEffect
@@ -1718,6 +1721,10 @@ private fun HomeDashboardSettingsSheet(
     onDismissRequest: () -> Unit,
     visibleSections: Set<HomeDashboardSection>,
     headerStyle: BookshelfHeaderStyle,
+    dimensionalShelfOnly: Boolean,
+    dimensionalShelfShowNumbers: Boolean,
+    dimensionalShelfCoverOverSpine: Boolean,
+    onIntent: (HomeIntent) -> Unit,
     onHeaderStyleChanged: (BookshelfHeaderStyle) -> Unit,
     onSectionVisibilityChanged: (HomeDashboardSection, Boolean) -> Unit,
 ) {
@@ -1730,6 +1737,23 @@ private fun HomeDashboardSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             BookshelfHeaderSetting(style = headerStyle, onStyleChange = onHeaderStyleChanged)
+            if (headerStyle == BookshelfHeaderStyle.Dimensional) {
+                TinySwitchSettingItem(
+                    title = stringResource(R.string.dimensional_shelf_only),
+                    checked = dimensionalShelfOnly,
+                    onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfOnly(it)) },
+                )
+                TinySwitchSettingItem(
+                    title = stringResource(R.string.dimensional_shelf_show_numbers),
+                    checked = dimensionalShelfShowNumbers,
+                    onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowNumbers(it)) },
+                )
+                TinySwitchSettingItem(
+                    title = stringResource(R.string.dimensional_shelf_cover_over_spine),
+                    checked = dimensionalShelfCoverOverSpine,
+                    onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfCoverOverSpine(it)) },
+                )
+            }
             for (section in HomeDashboardSection.entries) {
                 TinySwitchSettingItem(
                     title = stringResource(section.labelRes()),
@@ -1806,6 +1830,9 @@ private fun HomeSheets(
     sheet: HomeSheet?,
     visibleSections: Set<HomeDashboardSection>,
     headerStyle: BookshelfHeaderStyle,
+    dimensionalShelfOnly: Boolean,
+    dimensionalShelfShowNumbers: Boolean,
+    dimensionalShelfCoverOverSpine: Boolean,
     onIntent: (HomeIntent) -> Unit,
 ) {
     HomeDashboardSettingsSheet(
@@ -1813,6 +1840,10 @@ private fun HomeSheets(
         onDismissRequest = { onIntent(HomeIntent.DismissSheet) },
         visibleSections = visibleSections,
         headerStyle = headerStyle,
+         dimensionalShelfOnly = dimensionalShelfOnly,
+         dimensionalShelfShowNumbers = dimensionalShelfShowNumbers,
+         dimensionalShelfCoverOverSpine = dimensionalShelfCoverOverSpine,
+         onIntent = onIntent,
         onHeaderStyleChanged = { onIntent(HomeIntent.SetHeaderStyle(it)) },
         onSectionVisibilityChanged = { section, visible ->
             onIntent(HomeIntent.SetSectionVisible(section, visible))

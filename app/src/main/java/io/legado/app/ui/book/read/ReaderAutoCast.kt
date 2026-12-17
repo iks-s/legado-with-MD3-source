@@ -1,14 +1,12 @@
 package io.legado.app.ui.book.read
 
 import io.legado.app.constant.AppLog
-import io.legado.app.constant.EventBus
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
 import io.legado.app.help.readaloud.cast.CastAssignmentStore
 import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
-import io.legado.app.utils.postEvent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -47,9 +45,11 @@ class ReaderAutoCast(
             if (chapterIndex !in 0 until book.totalChapterNum) return@launch
             val settings = AiCastAutoStore.settings.value
             val ahead = settings.aheadChapters.coerceIn(0, 100)
+            val firstChapter = chapterIndex + 1
+            if (ahead == 0 || firstChapter >= book.totalChapterNum) return@launch
             val endChapter = (chapterIndex + ahead).coerceAtMost(book.totalChapterNum - 1)
             val missing = withContext(Dispatchers.IO) {
-                (chapterIndex..endChapter).filter { index ->
+                (firstChapter..endChapter).filter { index ->
                     runCatching { CastAssignmentStore.labelsForChapter(bookUrl, index) }
                         .getOrDefault(emptyMap()).isEmpty()
                 }
@@ -73,10 +73,8 @@ class ReaderAutoCast(
                 }
             }
             val assigned = result.getOrDefault(0)
-            if (assigned > 0) {
-                // 让正文重新取一次已分配标记；不打断当前阅读位置。
-                withContext(Dispatchers.Main) { postEvent(EventBus.REFRESH_BOOK_CONTENT, true) }
-            }
+            // 新章节的自动分配只提前写入数据库；阅读页在下一章节进入时自然读取新标记，
+            // 不对当前页面发送 refresh，避免第一页重新构建和朗读从头开始。
         }
     }
 }

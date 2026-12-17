@@ -20,8 +20,12 @@ class AiCastAutoScheduler(
         val aheadChapters: Int = 5,
         val active: Boolean = true,
     ) {
-        val range: IntRange get() = if (chapterIndex < 0 || chapterTotal <= 0) IntRange.EMPTY else
-            chapterIndex..minOf(chapterTotal - 1, chapterIndex + aheadChapters.coerceIn(0, 100))
+        /** Prefetch only chapters after the one currently being read, so role changes cannot restart it. */
+        val range: IntRange get() {
+            val first = chapterIndex + 1
+            val last = minOf(chapterTotal - 1, chapterIndex + aheadChapters.coerceIn(0, 100))
+            return if (chapterIndex < 0 || chapterTotal <= 0 || first > last) IntRange.EMPTY else first..last
+        }
     }
 
     private class Session(val bookUrl: String) {
