@@ -335,24 +335,65 @@ fun ReadAloudCapsule(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (floatingTextOnly) {
-                    if (textOnlyLyrics.isNotBlank()) {
-                        Text(
-                            text = textOnlyLyrics,
-                            modifier = Modifier
-                                .widthIn(max = 320.dp)
-                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                            color = floatingLyricsColor,
-                            style = LegadoTheme.typography.bodyLarge.copy(fontSize = floatingLyricsFontSize.sp),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                        )
-                        if (onPreviousChapter != null || onNextChapter != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                onPreviousChapter?.let { previous ->
-                                    Text(text = stringResource(R.string.previous_chapter), modifier = Modifier.clickable(enabled = !floatingLyricsLocked, onClick = previous), color = floatingLyricsColor.copy(alpha = 0.72f), style = LegadoTheme.typography.labelSmall)
+                    val lyricLines = textOnlyLyrics.lines().filter(String::isNotBlank)
+                    if (lyricLines.isNotEmpty()) {
+                        Surface(
+                            modifier = Modifier.widthIn(max = 380.dp),
+                            shape = RoundedCornerShape(18.dp),
+                            color = capsuleFaceColor.copy(alpha = 0.88f * capsuleOpacityFraction),
+                            contentColor = floatingLyricsColor,
+                            shadowElevation = 8.dp,
+                        ) {
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                if (chapterTitle.isNotBlank() || speakerName.isNotBlank()) {
+                                    Text(
+                                        text = listOf(chapterTitle, speakerName).filter(String::isNotBlank).joinToString(" · "),
+                                        color = floatingLyricsColor.copy(alpha = 0.62f),
+                                        style = LegadoTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                    )
                                 }
-                                onNextChapter?.let { next ->
-                                    Text(text = stringResource(R.string.next_chapter), modifier = Modifier.clickable(enabled = !floatingLyricsLocked, onClick = next), color = floatingLyricsColor.copy(alpha = 0.72f), style = LegadoTheme.typography.labelSmall)
+                                Text(
+                                    text = lyricLines.first(),
+                                    modifier = Modifier.widthIn(max = 344.dp),
+                                    color = floatingLyricsColor,
+                                    style = LegadoTheme.typography.bodyLarge.copy(fontSize = floatingLyricsFontSize.sp),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
+                                )
+                                if (floatingLyricsShowNext) lyricLines.getOrNull(1)?.let { nextLine ->
+                                    Text(
+                                        text = nextLine,
+                                        modifier = Modifier.widthIn(max = 344.dp),
+                                        color = floatingLyricsColor.copy(alpha = 0.66f),
+                                        style = LegadoTheme.typography.bodyMedium.copy(fontSize = (floatingLyricsFontSize * 0.78f).sp),
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                    )
+                                }
+                                if (onPreviousChapter != null || onNextChapter != null) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                                        onPreviousChapter?.let { previous ->
+                                            Text(
+                                                text = stringResource(R.string.previous_chapter),
+                                                modifier = Modifier.clickable(onClick = previous),
+                                                color = floatingLyricsColor.copy(alpha = 0.72f),
+                                                style = LegadoTheme.typography.labelSmall,
+                                            )
+                                        }
+                                        onNextChapter?.let { next ->
+                                            Text(
+                                                text = stringResource(R.string.next_chapter),
+                                                modifier = Modifier.clickable(onClick = next),
+                                                color = floatingLyricsColor.copy(alpha = 0.72f),
+                                                style = LegadoTheme.typography.labelSmall,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

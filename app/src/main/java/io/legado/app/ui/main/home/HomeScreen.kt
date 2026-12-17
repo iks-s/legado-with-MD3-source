@@ -1748,12 +1748,12 @@ private fun HomeDashboardSettingsSheet(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             BookshelfHeaderSetting(style = headerStyle, onStyleChange = onHeaderStyleChanged)
+            TinySwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_only),
+                checked = dimensionalShelfOnly,
+                onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfOnly(it)) },
+            )
             if (headerStyle == BookshelfHeaderStyle.Dimensional) {
-                TinySwitchSettingItem(
-                    title = stringResource(R.string.dimensional_shelf_only),
-                    checked = dimensionalShelfOnly,
-                    onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfOnly(it)) },
-                )
                 TinySwitchSettingItem(
                     title = stringResource(R.string.dimensional_shelf_show_numbers),
                     checked = dimensionalShelfShowNumbers,

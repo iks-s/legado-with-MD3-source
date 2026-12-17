@@ -2054,15 +2054,23 @@ fun BookshelfPage(
             immersive = immersiveGrid,
         )
         val verticalSpacing = if (isGridMode) gridSpacing else 0.dp
-        val diagonalHeight = diagonalBookshelfHeaderHeight(
+        val diagonalHeightFull = diagonalBookshelfHeaderHeight(
             viewportHeight = diagonalViewportHeight,
             spacing = BookshelfLeadingVerticalPadding * 2 + verticalSpacing,
         )
+        val diagonalHeight = if (showTopOnly && headerStyle == BookshelfHeaderStyle.Diagonal) {
+            minOf(diagonalHeightFull, maxWidth * 0.9f)
+        } else diagonalHeightFull
         val leadingItemHeight = if (showFastScroll && leadingContent != null) {
             val shelfHeight = if (headerStyle == BookshelfHeaderStyle.Diagonal) {
                 diagonalHeight
             } else {
-                dimensionalBookshelfHeight(maxWidth, uiState.settings.dimensionalShelfOnly)
+                dimensionalBookshelfHeight(
+                    viewportWidth = maxWidth,
+                    showNumbers = uiState.settings.dimensionalShelfShowNumbers,
+                    showChapter = uiState.settings.dimensionalShelfShowChapter,
+                    showProgress = uiState.settings.dimensionalShelfShowProgress,
+                )
             }
             with(LocalDensity.current) {
                 (shelfHeight.roundToPx() + 2 * BookshelfLeadingVerticalPadding.roundToPx()).toDp()

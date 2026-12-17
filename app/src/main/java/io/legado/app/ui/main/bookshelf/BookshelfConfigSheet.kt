@@ -145,11 +145,20 @@ fun BookshelfConfigSheet(
                 checked = settings.dimensionalShelfOnly,
                 color = LegadoTheme.colorScheme.surface,
                 onCheckedChange = { value ->
-                    if (value && settings.headerStyle != BookshelfHeaderStyle.Dimensional) {
-                        onHeaderStyleChange(BookshelfHeaderStyle.Dimensional)
-                    }
                     onUpdate { it.copy(dimensionalShelfOnly = value) }
                 },
+            )
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_show_progress),
+                checked = settings.dimensionalShelfShowProgress,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfShowProgress = value) } },
+            )
+            CompactSwitchSettingItem(
+                title = stringResource(R.string.dimensional_shelf_show_chapter),
+                checked = settings.dimensionalShelfShowChapter,
+                color = LegadoTheme.colorScheme.surface,
+                onCheckedChange = { value -> onUpdate { it.copy(dimensionalShelfShowChapter = value) } },
             )
             CompactSwitchSettingItem(
                 title = stringResource(R.string.dimensional_shelf_show_numbers),

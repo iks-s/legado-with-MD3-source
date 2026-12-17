@@ -92,11 +92,11 @@ internal fun Preferences.toReadAloudSettings(): ReadAloudSettings = ReadAloudSet
     capsuleOpacity = compatDsValue(ReadAloudKeys.CapsuleOpacity, 100).coerceIn(0, 100),
     capsuleTextColorDay = compatDsValue(ReadAloudKeys.CapsuleTextColorDay, 0),
     capsuleTextColorNight = compatDsValue(ReadAloudKeys.CapsuleTextColorNight, 0),
-    floatingLyricsLocked = compatDsValue(PreferKey.floatingLyricsLocked, false),
-    floatingLyricsFontSize = compatDsValue(PreferKey.floatingLyricsFontSize, 18).coerceIn(12, 48),
-    floatingLyricsTextColorDay = compatDsValue(PreferKey.floatingLyricsTextColorDay, 0),
-    floatingLyricsTextColorNight = compatDsValue(PreferKey.floatingLyricsTextColorNight, 0),
-    floatingLyricsShowNext = compatDsValue(PreferKey.floatingLyricsShowNext, true),
+    floatingLyricsLocked = compatDsValue(ReadAloudKeys.FloatingLyricsLocked, false),
+    floatingLyricsFontSize = compatDsValue(ReadAloudKeys.FloatingLyricsFontSize, 18).coerceIn(12, 48),
+    floatingLyricsTextColorDay = compatDsValue(ReadAloudKeys.FloatingLyricsTextColorDay, 0),
+    floatingLyricsTextColorNight = compatDsValue(ReadAloudKeys.FloatingLyricsTextColorNight, 0),
+    floatingLyricsShowNext = compatDsValue(ReadAloudKeys.FloatingLyricsShowNext, true),
     capsuleOffsetX = compatDsValue(ReadAloudKeys.CapsuleOffsetX, 0f),
     capsuleOffsetY = compatDsValue(ReadAloudKeys.CapsuleOffsetY, 0f),
     mediaButtonPerNext = compatDsValue(ReadAloudKeys.MediaButtonPerNext, false),
@@ -179,11 +179,11 @@ internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.capsuleOpacity to capsuleOpacity.coerceIn(0, 100),
     PreferKey.capsuleTextColorDay to capsuleTextColorDay,
     PreferKey.capsuleTextColorNight to capsuleTextColorNight,
-    PreferKey.floatingLyricsLocked to floatingLyricsLocked,
-    PreferKey.floatingLyricsFontSize to floatingLyricsFontSize,
-    PreferKey.floatingLyricsTextColorDay to floatingLyricsTextColorDay,
-    PreferKey.floatingLyricsTextColorNight to floatingLyricsTextColorNight,
-    PreferKey.floatingLyricsShowNext to floatingLyricsShowNext,
+    ReadAloudKeys.FloatingLyricsLocked.name to floatingLyricsLocked,
+    ReadAloudKeys.FloatingLyricsFontSize.name to floatingLyricsFontSize,
+    ReadAloudKeys.FloatingLyricsTextColorDay.name to floatingLyricsTextColorDay,
+    ReadAloudKeys.FloatingLyricsTextColorNight.name to floatingLyricsTextColorNight,
+    ReadAloudKeys.FloatingLyricsShowNext.name to floatingLyricsShowNext,
     ReadAloudKeys.CapsuleOffsetX.name to capsuleOffsetX,
     ReadAloudKeys.CapsuleOffsetY.name to capsuleOffsetY,
     PreferKey.mediaButtonPerNext to mediaButtonPerNext,
@@ -230,6 +230,11 @@ private object ReadAloudKeys {
     val CapsuleOpacity = intPreferencesKey(PreferKey.capsuleOpacity)
     val CapsuleTextColorDay = intPreferencesKey(PreferKey.capsuleTextColorDay)
     val CapsuleTextColorNight = intPreferencesKey(PreferKey.capsuleTextColorNight)
+    val FloatingLyricsLocked = booleanPreferencesKey(PreferKey.floatingLyricsLocked)
+    val FloatingLyricsFontSize = intPreferencesKey(PreferKey.floatingLyricsFontSize)
+    val FloatingLyricsTextColorDay = intPreferencesKey(PreferKey.floatingLyricsTextColorDay)
+    val FloatingLyricsTextColorNight = intPreferencesKey(PreferKey.floatingLyricsTextColorNight)
+    val FloatingLyricsShowNext = booleanPreferencesKey(PreferKey.floatingLyricsShowNext)
     val CapsuleOffsetX = floatPreferencesKey("read_aloud_capsule_offset_x")
     val CapsuleOffsetY = floatPreferencesKey("read_aloud_capsule_offset_y")
     val MediaButtonPerNext = booleanPreferencesKey(PreferKey.mediaButtonPerNext)

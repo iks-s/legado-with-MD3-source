@@ -69,8 +69,15 @@ private val ShelfCaptionSpacing = 2.dp
 private val ShelfPagerSpacing = 4.dp
 
 @Composable
-internal fun dimensionalBookshelfHeight(viewportWidth: Dp, showTopOnly: Boolean = false): Dp =
-    dimensionalShelfSceneHeight(viewportWidth) + rememberShelfCaptionHeights().total + if (showTopOnly) 8.dp else 0.dp
+internal fun dimensionalBookshelfHeight(
+    viewportWidth: Dp,
+    showNumbers: Boolean = true,
+    showChapter: Boolean = true,
+    showProgress: Boolean = true,
+): Dp {
+    val heights = rememberShelfCaptionHeights()
+    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress)
+}
 
 @Composable
 internal fun DimensionalBookshelf(
@@ -144,7 +151,7 @@ internal fun DimensionalBookshelf(
                         flingBehavior = flingBehavior,
                     ),
                 )
-                if (!showTopOnly) ShelfSelectionDetails(
+                ShelfSelectionDetails(
                     book = books[selectedIndex],
                     index = selectedIndex,
                     count = books.size,
@@ -218,7 +225,11 @@ private class ShelfFlingBehavior(
     }
 }
 
-private data class ShelfCaptionHeights(val title: Dp, val author: Dp, val pager: Dp, val total: Dp)
+private data class ShelfCaptionHeights(val title: Dp, val author: Dp, val pager: Dp, val total: Dp) {
+    fun selectionHeight(showChapter: Boolean, showProgress: Boolean): Dp = total + 40.dp +
+        (if (showChapter) author + ShelfCaptionSpacing else 0.dp) +
+        (if (showProgress) 18.dp + ShelfCaptionSpacing else 0.dp)
+}
 
 @Composable
 private fun rememberShelfCaptionHeights(): ShelfCaptionHeights {
@@ -261,6 +272,7 @@ private fun ShelfSelectionDetails(
     val colors = LegadoTheme.colorScheme
     val typography = LegadoTheme.typography
     val heights = rememberShelfCaptionHeights()
+    val detailsHeight = heights.selectionHeight(showChapter, showProgress)
     val progressText = book.readingProgress?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
     val chapterText = when {
         book.chapterTitle?.isNotBlank() == true -> book.chapterTitle
@@ -268,7 +280,7 @@ private fun ShelfSelectionDetails(
         else -> null
     }
     Column(
-        modifier = Modifier.fillMaxWidth().height(heights.total).padding(horizontal = 16.dp),
+        modifier = Modifier.fillMaxWidth().height(detailsHeight).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(ShelfPagerSpacing),
     ) {
         Column(
