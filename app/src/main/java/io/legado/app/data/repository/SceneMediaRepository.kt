@@ -840,7 +840,9 @@ class SceneMediaRepository(
                     }.take(10).map(::characterDescription)
                     val visualRoster = visuals.filter { profile ->
                         profile.visibleAt(chapter.index, paragraph?.start ?: 0) && (listOf(profile.name) + profile.aliases).any { sceneVisualMention(it, content) }
-                    }.take(15).map { "${it.name} (aliases: ${it.aliases.joinToString()}): ${it.promptAt(chapter.index, paragraph?.start ?: 0)}" }
+                    }.take(15).map { profile ->
+                             "${profile.name} (aliases: ${profile.aliases.joinToString()}; gender: ${profile.gender}): ${profile.promptAt(chapter.index, paragraph?.start ?: 0)}"
+                         }
                     val presetRules = options.presets.joinToString("\n") { it.referenceRule() }
                     val instructions = buildString {
                         append(when (options.preset) {

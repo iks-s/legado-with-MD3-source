@@ -16,6 +16,8 @@ internal data class SceneVisualProfile(
     val assumptions: String = "",
     /** Stable textual appearance for image consistency: age, face, hair, build and distinctive traits. */
     val stableAppearance: String = "",
+    /** Explicit gender attribute, kept separate so image prompts cannot lose it inside free text. */
+    val gender: String = "unknown",
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
@@ -55,6 +57,7 @@ internal data class SceneVisualProfile(
             latest { it.itemState }?.let { "state: $it" },
         ).joinToString("; ")
         listOfNotNull(
+            gender.takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
             stableAppearance.takeIf(String::isNotBlank),
             manualAppearance?.takeIf(String::isNotBlank),
             observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
@@ -129,6 +132,7 @@ internal data class SceneVisualCandidate(
     val observed: String = "",
     val assumptions: String = "",
     val stableAppearance: String = "",
+    val gender: String = "unknown",
     val kind: String = KIND_CHARACTER,
     val wardrobe: String = "",
     val clothing: String = "",
@@ -147,6 +151,8 @@ internal const val KIND_ITEM = "item"
 internal const val SCENE_VISUAL_LIMIT = 120
 internal const val SCENE_VISUAL_BATCH = 6
 private const val MAX_SCENE_VISUAL_STATES = 32
+private fun profileGenderKnown(value: String): Boolean = value.lowercase(Locale.ROOT) in setOf("male", "female")
+
 private val sceneNamePattern = Regex("[\\p{L}\\p{M}][\\p{L}\\p{M}\\p{N} .·'’\\-]{0,47}")
 private val wordName = Regex("[A-Za-z0-9 .’'\\-]+")
 private val sceneWhitespace = Regex("\\s+")
@@ -179,6 +185,7 @@ internal fun mergeSceneVisualProfiles(
         val observed = candidate.observed.trim().take(320)
         val assumptions = candidate.assumptions.trim().take(320)
         val stableAppearance = candidate.observed.trim().take(800)
+        val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
         val dynamicState = SceneVisualState(
             chapter = chapter,
             offset = end,
@@ -200,7 +207,7 @@ internal fun mergeSceneVisualProfiles(
         if (matches.size > 1) continue
         val existing = matches.singleOrNull()
         if (existing != null) {
-            val profile = existing.value
+            val profile = existing.value.copy(gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender)
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
             // dynamic state can still be extended when the user asks AI to analyze a new chapter.
             if (!profile.visibleAt(chapter, end)) continue

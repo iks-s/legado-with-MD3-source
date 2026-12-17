@@ -480,7 +480,9 @@ class SceneMediaCoordinator(
                     }
                 }
             }
-            changed.update { it + 1 }
+            if (ReadBook.snapshot.value.chapterIndex == chapterIndex) {
+                changed.update { it + 1 }
+            }
         }
     }
 
