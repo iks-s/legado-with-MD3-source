@@ -24,6 +24,12 @@ internal data class SceneVisualProfile(
     val manualGender: String? = null,
     /** Optional anime/game character reference used as a visual continuity hint. */
     val manualAnimeReference: String? = null,
+    /** User-defined property names that chapter analysis must fill when evidence is available. */
+    val customAttributeNames: List<String> = emptyList(),
+    /** AI-filled values for user-defined visual attribute keys. */
+    val customAttributes: Map<String, String> = emptyMap(),
+    /** User-editable definitions and overrides; map keys are the attribute names. */
+    val manualCustomAttributes: Map<String, String> = emptyMap(),
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
@@ -64,6 +70,9 @@ internal data class SceneVisualProfile(
         listOfNotNull(
             (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
             manualAnimeReference?.takeIf(String::isNotBlank)?.let { "anime/game visual reference: $it" },
+            (customAttributes + manualCustomAttributes).entries.mapNotNull { (name, value) ->
+                value.takeIf(String::isNotBlank)?.let { "$name: $it" }
+            }.takeIf { it.isNotEmpty() }?.joinToString("; "),
             (manualAppearance?.takeIf(String::isNotBlank) ?: stableAppearance.takeIf(String::isNotBlank)),
             observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
             stableUpdates.asSequence()
@@ -98,6 +107,7 @@ data class SceneVisualProfileAiProposal(
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
+    val customAttributes: Map<String, String> = emptyMap(),
     val timelineSummary: String = "",
     val stateChanges: String = "",
     val evidence: String = "",
@@ -151,6 +161,7 @@ internal data class SceneVisualCandidate(
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
+    val customAttributes: Map<String, String> = emptyMap(),
     val timelineSummary: String = "",
     val stateChanges: String = "",
     val explicitStableUpdate: Boolean = false,
@@ -219,9 +230,15 @@ internal fun mergeSceneVisualProfiles(
         if (matches.size > 1) continue
         val existing = matches.singleOrNull()
         if (existing != null) {
+            val attributeKeys = existing.value.customAttributeNames + existing.value.manualCustomAttributes.keys + existing.value.customAttributes.keys
+            val generatedAttributes = existing.value.customAttributes + candidate.customAttributes.entries.mapNotNull { (name, value) ->
+                val key = attributeKeys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
+                value.trim().takeIf(String::isNotBlank)?.let { key to it.take(240) }
+            }.toMap()
             val profile = existing.value.copy(
                 gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender,
                 race = if (existing.value.race != "unknown") existing.value.race else race,
+                customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
             // dynamic state can still be extended when the user asks AI to analyze a new chapter.
@@ -248,7 +265,7 @@ internal fun mergeSceneVisualProfiles(
                     .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
-            if (profile.gender != existing.value.gender || profile.race != existing.value.race || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
+            if (profile.gender != existing.value.gender || profile.race != existing.value.race || profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
                 profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
             }
             continue

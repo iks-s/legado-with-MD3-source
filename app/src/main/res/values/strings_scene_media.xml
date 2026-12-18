@@ -217,6 +217,8 @@
     <string name="scene_media_visual_profile_anime_reference">Anime/game visual reference</string>
     <string name="scene_media_visual_profile_search">Search visual profiles</string>
     <string name="scene_media_visual_profile_count">%1$d profiles · tap to expand/collapse</string>
+    <string name="scene_media_visual_profile_add_attribute">Add custom attribute</string>
+    <string name="scene_media_visual_profile_add_attribute_desc">Enter a property name such as hair color or eye color. The next chapter analysis will fill it from the text.</string>
     <string name="scene_media_character_clothing">Clothing: %1$s</string>
     <string name="scene_media_character_scene_item">Scene item: %1$s</string>
     <string name="scene_media_visual_profile_timeline">Chapter timeline</string>

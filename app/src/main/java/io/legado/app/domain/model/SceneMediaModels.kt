@@ -225,11 +225,27 @@ internal fun SceneMediaSettings.forParagraphImage(bookUrl: String): SceneMediaSe
         sceneSelectionPrompt = DEFAULT_SCENE_SELECTION_PROMPT)
 
 @Serializable
+internal data class SceneMediaComposition(
+    val setting: String = "",
+    val location: String = "",
+    val time: String = "",
+    val weather: String = "",
+    val lighting: String = "",
+    val camera: String = "",
+    val framing: String = "",
+    val layout: String = "",
+    val characterPositions: String = "",
+    val action: String = "",
+    val mood: String = "",
+)
+
+@Serializable
 internal data class SceneMediaPlan(
     val anchor: String = "",
     val characters: List<String> = emptyList(),
     val prompt: String,
     val anchorOffset: Int = -1,
+    val composition: SceneMediaComposition = SceneMediaComposition(),
 )
 
 /**

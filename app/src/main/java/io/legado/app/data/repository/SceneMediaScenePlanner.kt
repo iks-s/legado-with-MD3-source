@@ -3,11 +3,12 @@ package io.legado.app.data.repository
 import io.legado.app.data.repository.ai.SceneMediaIssue
 import io.legado.app.data.repository.ai.SceneMediaLocalException
 import io.legado.app.domain.model.SceneMediaPlan
+import io.legado.app.domain.model.SceneMediaComposition
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal const val SCENE_COMPOSITION_RULES = """
-Agnes 3.0 prompt-writing contract: the prompt field must be a self-contained, detailed English image prompt. Write in this exact order: camera and composition; foreground/midground/background; exact character count and confirmed identities; left/right/center positions and depth; body orientation and complete pose including hands, feet and weight; confirmed age, gender and physical traits; facial expression and gaze; weather, time, lighting and atmosphere; then clothing, props and environment. Use short concrete sentences and explicit spatial relations. Never invent an uncertain person, gender, age, feature, pose, prop, weather detail or relationship; omit unknown details. Do not use vague wording, pronouns without an antecedent, or generic phrases such as "dynamic scene" or "some people". Keep confirmed character appearance stable across chapters. Use natural-language sentences for models that prefer prose; when the user’s positive prompt is a tag list, preserve comma-separated tags and do not rewrite them into prose.
+Scene-analysis contract (request one): verify the selected excerpt and return concise structured composition facts: scene setting and exact location; time and visible weather; lighting and atmosphere; camera angle, framing and depth; foreground/midground/background layout; exact characters and their left/center/right positions; body orientation, complete pose, hands, feet, gaze and action; mood and relevant props. Put each fact into its matching structured field. Leave unknown facts empty. Never invent characters, traits, props, weather, location, pose or relationships. Keep prompt as a short scene summary only, not the finished image prompt; the next request will compose the final positive and negative prompts after profile updates. Preserve confirmed character appearance across chapters.
 """
 
 /** Selection priorities are independent of the user's composition/style instructions. */
@@ -21,6 +22,17 @@ private data class SceneCandidate(
     val anchor: String = "",
     val characters: List<String> = emptyList(),
     val prompt: String,
+    val setting: String = "",
+    val location: String = "",
+    val time: String = "",
+    val weather: String = "",
+    val lighting: String = "",
+    val camera: String = "",
+    val framing: String = "",
+    val layout: String = "",
+    val characterPositions: String = "",
+    val action: String = "",
+    val mood: String = "",
     val narrativeImpact: Int = 0,
     val visualClarity: Int = 0,
 )
@@ -125,7 +137,25 @@ internal fun decodeSceneMediaPlans(
         (chapter.indexOf(scene.anchor).toLong() * bucketCount / chapter.length.coerceAtLeast(1)).toInt()
     }
     val plans = selected.map { scene ->
-        SceneMediaPlan(scene.anchor, scene.characters, scene.prompt, chapter.indexOf(scene.anchor) + scene.anchor.length)
+        SceneMediaPlan(
+            anchor = scene.anchor,
+            characters = scene.characters,
+            prompt = scene.prompt,
+            anchorOffset = chapter.indexOf(scene.anchor) + scene.anchor.length,
+            composition = SceneMediaComposition(
+                setting = scene.setting,
+                location = scene.location,
+                time = scene.time,
+                weather = scene.weather,
+                lighting = scene.lighting,
+                camera = scene.camera,
+                framing = scene.framing,
+                layout = scene.layout,
+                characterPositions = scene.characterPositions,
+                action = scene.action,
+                mood = scene.mood,
+            ),
+        )
     }.sortedBy { chapter.indexOf(it.anchor) }
     if (plans.isEmpty()) throw SceneMediaLocalException(
         if (valid.isEmpty() && scenes.any { it.prompt.isNotBlank() }) SceneMediaIssue.SCENE_ANCHOR else SceneMediaIssue.SCENE_EMPTY,

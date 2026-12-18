@@ -78,6 +78,9 @@ data class SceneCharacterReferenceUi(
 )
 
 @Stable
+data class SceneVisualAttributeUi(val name: String, val value: String)
+
+@Stable
 data class SceneVisualProfileUi(
     val id: String, val name: String, val chapterIndex: Int, val prompt: String, val assumptions: String,
     val gender: String = "unknown",
@@ -85,6 +88,7 @@ data class SceneVisualProfileUi(
     val manualRace: String? = null,
     val manualGender: String? = null,
     val animeReference: String? = null,
+    val customAttributes: ImmutableList<SceneVisualAttributeUi> = persistentListOf(),
     val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
     val manualPrompt: String? = null, val currentState: String = "", val currentClothing: String = "",
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
@@ -168,7 +172,9 @@ sealed interface SceneMediaIntent {
     data class EditVisualProfileRace(val bookUrl: String, val id: String, val race: String?) : SceneMediaIntent
     data class EditVisualProfileGender(val bookUrl: String, val id: String, val gender: String?) : SceneMediaIntent
     data class EditVisualProfileAnimeReference(val bookUrl: String, val id: String, val reference: String?) : SceneMediaIntent
-    data class ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
+    data class AddVisualProfileAttribute(val bookUrl: String, val id: String, val name: String) : SceneMediaIntent
+    data class EditVisualProfileAttribute(val bookUrl: String, val id: String, val name: String, val value: String) : SceneMediaIntent
+    data object ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
     data class EditVisualProfileState(val id: String, val bookUrl: String, val clothing: String, val expression: String, val weather: String, val lighting: String, val itemState: String) : SceneMediaIntent
     data class AddPreset(val category: SceneMediaPresetCategory) : SceneMediaIntent
     data class UpdatePreset(val value: SceneMediaPresetEntry) : SceneMediaIntent
@@ -299,6 +305,8 @@ class SceneMediaViewModel(
             is SceneMediaIntent.EditVisualProfileRace -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, race = intent.race)
             is SceneMediaIntent.EditVisualProfileGender -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, gender = intent.gender)
             is SceneMediaIntent.EditVisualProfileAnimeReference -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, animeReference = intent.reference)
+            is SceneMediaIntent.AddVisualProfileAttribute -> viewModelScope.launch { repository.addVisualProfileAttribute(intent.bookUrl, intent.id, intent.name); refreshVisualProfiles(intent.bookUrl) }
+            is SceneMediaIntent.EditVisualProfileAttribute -> viewModelScope.launch { repository.updateVisualProfileAttribute(intent.bookUrl, intent.id, intent.name, intent.value); refreshVisualProfiles(intent.bookUrl) }
             is SceneMediaIntent.ResetVisualProfileState -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, resetState = true)
             is SceneMediaIntent.EditVisualProfileState -> updateVisualProfileState(intent)
             is SceneMediaIntent.EditSavedPrompt -> editSavedPrompt(intent)
@@ -364,7 +372,9 @@ class SceneMediaViewModel(
                          manualRace = profile.manualRace,
                          manualGender = profile.manualGender,
                          animeReference = profile.manualAnimeReference,
-                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualGender != null || profile.manualAnimeReference != null || profile.manualState != null,
+                         customAttributes = (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct()
+                             .map { name -> SceneVisualAttributeUi(name, profile.manualCustomAttributes[name] ?: profile.customAttributes[name].orEmpty()) }.toImmutableList(),
+                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualGender != null || profile.manualAnimeReference != null || profile.manualCustomAttributes.isNotEmpty() || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,
                         stableAppearance = profile.stableAppearance,

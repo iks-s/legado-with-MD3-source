@@ -130,6 +130,9 @@ class AiToolRepository(
         // Validate the complete patch before writing either independent store.
         val before = sceneMediaSettingsGateway.settings.value
         val validation = applyScenePromptSettingsPatch(before, book.bookUrl, args)
+        if (args.has("modelId") || args.has("textModelId") || args.has("kind")) {
+            sceneMediaRepository.validateAiToolModelSettings(validation)
+        }
         val currentProfiles = if (args.has("visualProfilePatches")) {
             sceneMediaRepository.visualProfiles(book.bookUrl)
         } else null
@@ -1026,6 +1029,19 @@ class AiToolRepository(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
                     "bookAuthor" to stringSchema("Book author."),
+                    "enabled" to nullableBooleanSchema("Enable or disable scene image generation."),
+                    "lookahead" to intSchema("Number of chapters to look ahead (1-20)."),
+                    "modelId" to nullableStringSchema("Configured image/video generation model id; must support the selected output kind."),
+                    "textModelId" to nullableStringSchema("Configured text model id for scene analysis and final prompt generation."),
+                    "kind" to stringEnumSchema("Generated media kind.", io.legado.app.domain.model.SceneMediaKind.entries.map { it.name }),
+                    "preset" to stringEnumSchema("Scene composition preset.", io.legado.app.domain.model.SceneMediaPreset.entries.map { it.name }),
+                    "placement" to stringEnumSchema("Chapter image placement.", io.legado.app.domain.model.SceneMediaPlacement.entries.map { it.name }),
+                    "sceneLimit" to intSchema("Maximum distinct scenes per chapter (1-3)."),
+                    "promptFormat" to stringEnumSchema("Final image prompt format.", io.legado.app.domain.model.SceneMediaPromptFormat.entries.map { it.name }),
+                    "imageTimeoutSeconds" to intSchema("Image request timeout in seconds (60-1800)."),
+                    "imageAspectRatio" to stringEnumSchema("Image ratio.", listOf("", "1:1", "3:4", "4:3", "9:16", "16:9")),
+                    "imageSize" to nullableStringSchema("Image dimensions such as 1024x1024; empty restores provider default."),
+                    "imageSeed" to nullableLongSchema("Optional non-negative fixed image seed; null clears it."),
                     "style" to nullableStringSchema("Book-specific image style override; null restores global inheritance."),
                     "positivePrompt" to nullableStringSchema("Global positive prompt; natural language or comma-separated tags; null or empty clears it."),
                      "negativePrompt" to nullableStringSchema("Global negative prompt; null or empty clears it."),
@@ -1053,6 +1069,7 @@ class AiToolRepository(
                         "manualRace" to nullableStringSchema("Manual species/entity type such as human, alien, demon, dog, spaceship, equipment or planet; null or empty restores generated value; maximum 80 characters.", maxLength = 80),
                         "manualGender" to nullableStringSchema("Manual gender value male, female or unknown; null restores generated value.", maxLength = 20),
                         "manualAnimeReference" to nullableStringSchema("Manual anime/game visual reference; null or empty restores generated value; maximum 160 characters.", maxLength = 160),
+                        "customAttributePatches" to arraySchema("Add or update user-defined profile properties. Each name/value is saved to this named person’s archive; max 40 properties, names 48 chars, values 240 chars.", patchObjectSchema(setOf("name", "value"), "name" to stringSchema("Property name, e.g. hair color."), "value" to nullableStringSchema("Chapter-grounded or user-specified value; null clears the value but keeps the property."))),
                         "manualPrompt" to nullableStringSchema("Manual prompt override; null or empty restores generated prompt; maximum 320 characters.", maxLength = 320),
                         "manualState" to nullableStateSchema()
                     ))
@@ -1381,8 +1398,6 @@ class AiToolRepository(
             val properties = linkedMapOf(
                 "clothing" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
                 "expression" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
-                "weather" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
-                "lighting" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
                 "itemState" to stringSchema("Manual state text, maximum 320 characters.", maxLength = 320),
             )
             return mapOf(
@@ -1412,6 +1427,10 @@ class AiToolRepository(
         private fun intSchema(description: String): Map<String, Any?> {
             return mapOf("type" to "integer", "description" to description)
         }
+
+        private fun nullableLongSchema(description: String): Map<String, Any?> = mapOf(
+            "type" to listOf("integer", "null"), "description" to description,
+        )
 
         private fun floatSchema(description: String): Map<String, Any?> {
             return mapOf("type" to "number", "description" to description)

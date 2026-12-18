@@ -441,41 +441,6 @@ private fun SceneMediaCharacterSettingsContent(
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     if (bookUrl != null) {
-        SplicedColumnGroup(title = stringResource(R.string.scene_media_character_references_section)) {
-            if (state.characterReferences.isEmpty()) {
-                AppText(stringResource(R.string.scene_media_character_references_empty), modifier = Modifier.padding(16.dp))
-            } else {
-                state.characterReferences.forEach { reference ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        reference.avatarUri?.takeIf(String::isNotBlank)?.let { uri ->
-                            AsyncImage(
-                                model = uri,
-                                contentDescription = reference.name,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.size(56.dp),
-                            )
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            AppText(reference.name, style = LegadoTheme.typography.titleSmall)
-                            reference.animePrototype.takeIf(String::isNotBlank)?.let {
-                                AppText(stringResource(R.string.scene_media_character_anime_reference, it))
-                            }
-                            reference.appearance.takeIf(String::isNotBlank)?.let { AppText(it) }
-                            reference.clothing.takeIf(String::isNotBlank)?.let {
-                                AppText(stringResource(R.string.scene_media_character_clothing, it))
-                            }
-                            reference.sceneItemPrompt.takeIf(String::isNotBlank)?.let {
-                                AppText(stringResource(R.string.scene_media_character_scene_item, it))
-                            }
-                        }
-                    }
-                }
-            }
-        }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
             ClickableSettingItem(
                 title = stringResource(R.string.scene_media_visual_profiles),
@@ -572,6 +537,24 @@ private fun SceneVisualProfileDialog(
                         onState(listOf(values[0], values[1], "", "", values[2]))
                     }
                 }
+                profile.customAttributes.forEach { attribute ->
+                    SceneMediaProfileEditorField(attribute.name, attribute.value) { value ->
+                        state.currentBookUrl?.let { bookUrl ->
+                            onIntent(SceneMediaIntent.EditVisualProfileAttribute(bookUrl, profile.id, attribute.name, value))
+                        }
+                    }
+                }
+                InputSettingItem(
+                    title = stringResource(R.string.scene_media_visual_profile_add_attribute),
+                    value = "",
+                    defaultValue = "",
+                    description = stringResource(R.string.scene_media_visual_profile_add_attribute_desc),
+                    onConfirm = { name ->
+                        state.currentBookUrl?.let { bookUrl ->
+                            if (name.isNotBlank()) onIntent(SceneMediaIntent.AddVisualProfileAttribute(bookUrl, profile.id, name))
+                        }
+                    },
+                )
                 AppText(stringResource(R.string.scene_media_visual_profile_timeline), style = LegadoTheme.typography.titleSmall)
                 if (profile.timeline.isEmpty()) {
                     AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
@@ -595,20 +578,24 @@ private fun SceneVisualProfileDialog(
 }
 
 @Composable
+private fun SceneMediaProfileEditorField(label: Int, initial: String, onSave: (String) -> Unit) =
+    SceneMediaProfileEditorField(stringResource(label), initial, onSave)
+
+@Composable
 private fun SceneMediaProfileEditorField(
-    label: Int,
+    label: String,
     initial: String,
     onSave: (String) -> Unit,
 ) {
-    var editing by rememberSaveable(initial) { mutableStateOf(false) }
+    var editing by rememberSaveable(label, initial) { mutableStateOf(false) }
     val draft = rememberTextFieldState(initialText = initial)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (editing) {
-            AppText(stringResource(label), style = LegadoTheme.typography.titleSmall)
+            AppText(label, style = LegadoTheme.typography.titleSmall)
             AppTextField(
                 state = draft,
                 modifier = Modifier.fillMaxWidth(),
-                label = stringResource(label),
+                label = label,
                 lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 2, maxHeightInLines = 5),
             )
             Row {
@@ -620,7 +607,7 @@ private fun SceneMediaProfileEditorField(
             }
         } else {
             ClickableSettingItem(
-                title = stringResource(label),
+                title = label,
                 description = initial.ifBlank { stringResource(R.string.scene_media_prompt_empty) },
                 onClick = { editing = true },
             )

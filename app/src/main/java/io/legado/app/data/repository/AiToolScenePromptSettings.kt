@@ -4,7 +4,12 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonNull
 import com.google.gson.JsonObject
 import io.legado.app.domain.model.SceneMediaBookSettings
+import io.legado.app.domain.model.SceneMediaKind
+import io.legado.app.domain.model.SceneMediaPlacement
+import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaPresetCategory
+import io.legado.app.domain.model.SceneMediaPromptFormat
+import io.legado.app.domain.model.normalizeImageSize
 import io.legado.app.domain.model.SceneMediaPromptTarget
 import io.legado.app.domain.model.SceneMediaSettings
 import io.legado.app.domain.model.SceneVisualProfile
@@ -19,6 +24,19 @@ internal fun scenePromptSettingsSnapshot(
     val book = settings.bookSettings[bookUrl]
     return mapOf(
         "global" to mapOf(
+            "enabled" to settings.enabled,
+            "lookahead" to settings.lookahead,
+            "modelId" to settings.modelId,
+            "textModelId" to settings.textModelId,
+            "kind" to settings.kind.name,
+            "preset" to settings.preset.name,
+            "placement" to settings.placement.name,
+            "sceneLimit" to settings.sceneLimit,
+            "promptFormat" to settings.promptFormat.name,
+            "imageTimeoutSeconds" to settings.imageTimeoutSeconds,
+            "imageAspectRatio" to settings.imageAspectRatio,
+            "imageSize" to settings.imageSize,
+            "imageSeed" to settings.imageSeed,
             "style" to settings.style,
             "positivePrompt" to settings.positivePrompt,
             "negativePrompt" to settings.negativePrompt,
@@ -46,20 +64,20 @@ internal fun scenePromptSettingsSnapshot(
                 "name" to profile.name,
                 "aliases" to profile.aliases,
                 "kind" to profile.kind,
-                "gender" to profile.gender,
-                "race" to (profile.manualRace ?: profile.race),
                 "gender" to (profile.manualGender ?: profile.gender),
+                "race" to (profile.manualRace ?: profile.race),
                 "animeReference" to profile.manualAnimeReference,
+                "customAttributeNames" to (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct(),
+                "customAttributes" to (profile.customAttributes + profile.manualCustomAttributes),
                 "firstChapter" to profile.firstChapter,
                 "manualAppearance" to profile.manualAppearance,
                 "manualPrompt" to profile.manualPrompt,
                 "manualState" to profile.manualState?.let { state ->
-                    mapOf("clothing" to state.clothing, "expression" to state.expression,
-                        "weather" to state.weather, "lighting" to state.lighting, "itemState" to state.itemState)
+                    mapOf("clothing" to state.clothing, "expression" to state.expression, "itemState" to state.itemState)
                 },
             )
         },
-        "profileEditSemantics" to "manualAppearance/manualRace/manualState nullable resets to the generated profile; manualPrompt nullable restores the generated prompt; source identity, evidence, assumptions and model observations are read-only",
+        "profileEditSemantics" to "manualAppearance/manualRace/manualGender/manualAnimeReference/manualState/customAttributes are editable visual archive fields; manualPrompt nullable restores the generated prompt; source identity, evidence and model observations are read-only",
         "storageSemantics" to "Settings and profile files are saved independently; no cross-store atomicity is promised",
         "profilePatchLimits" to mapOf("patchesPerCall" to 120),
     )
@@ -79,7 +97,7 @@ internal fun applyScenePromptSettingsPatch(
     args: JsonObject,
     currentBookUrl: String = bookUrl,
 ): SceneMediaSettings {
-    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "style", "positivePrompt", "negativePrompt", "contentGuard",
+    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
         "visualProfilePatches")
@@ -96,6 +114,25 @@ internal fun applyScenePromptSettingsPatch(
         if (value is JsonNull) return null
         require(value.isJsonPrimitive && value.asJsonPrimitive.isBoolean) { "$key must be boolean or null" }
         return value.asBoolean
+    }
+    fun intValue(key: String, old: Int, range: IntRange): Int {
+        if (!args.has(key)) return old
+        val value = args.get(key)
+        require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) { "$key must be integer" }
+        return value.asInt.also { require(it in range) { "$key out of range" } }
+    }
+    fun enumValue(key: String, old: String, values: List<String>): String {
+        if (!args.has(key)) return old
+        val value = args.scenePromptText(key)?.trim().orEmpty()
+        require(value in values) { "$key has an unsupported value" }
+        return value
+    }
+    fun seedValue(): Long? {
+        if (!args.has("imageSeed")) return before.imageSeed
+        val value = args.get("imageSeed")
+        if (value is JsonNull) return null
+        require(value.isJsonPrimitive && value.asJsonPrimitive.isNumber) { "imageSeed must be an integer or null" }
+        return value.asLong.also { require(it >= 0L) { "imageSeed must be non-negative" } }
     }
     var presets = before.presets
     val updates = args.get("presetUpdates")
@@ -155,7 +192,30 @@ internal fun applyScenePromptSettingsPatch(
         autoVisualProfiles = if (args.has("autoVisualProfiles")) nullableBoolean("autoVisualProfiles", currentBook.autoVisualProfiles) else currentBook.autoVisualProfiles,
     )
     val books = (before.bookSettings - currentBookUrl + if (updatedBook == SceneMediaBookSettings()) emptyMap() else mapOf(currentBookUrl to updatedBook))
+    val imageSize = if (args.has("imageSize")) {
+        val raw = text("imageSize", before.imageSize).trim()
+        require(raw.isEmpty() || normalizeImageSize(raw) != null) { "imageSize has an unsupported value" }
+        normalizeImageSize(raw).orEmpty()
+    } else before.imageSize
+    val aspectRatio = if (args.has("imageAspectRatio")) {
+        val raw = text("imageAspectRatio", before.imageAspectRatio).trim()
+        require(raw in setOf("", "1:1", "3:4", "4:3", "9:16", "16:9")) { "imageAspectRatio has an unsupported value" }
+        raw
+    } else before.imageAspectRatio
     return before.copy(
+        enabled = if (args.has("enabled")) nullableBoolean("enabled", before.enabled) ?: false else before.enabled,
+        lookahead = intValue("lookahead", before.lookahead, 1..20),
+        modelId = text("modelId", before.modelId).trim(),
+        textModelId = text("textModelId", before.textModelId).trim(),
+        kind = SceneMediaKind.entries.first { it.name == enumValue("kind", before.kind.name, SceneMediaKind.entries.map { value -> value.name }) },
+        preset = SceneMediaPreset.entries.first { it.name == enumValue("preset", before.preset.name, SceneMediaPreset.entries.map { value -> value.name }) },
+        placement = SceneMediaPlacement.entries.first { it.name == enumValue("placement", before.placement.name, SceneMediaPlacement.entries.map { value -> value.name }) },
+        sceneLimit = intValue("sceneLimit", before.sceneLimit, 1..3),
+        promptFormat = enumValue("promptFormat", before.promptFormat.name, SceneMediaPromptFormat.entries.map { it.name }).let(SceneMediaPromptFormat::valueOf),
+        imageTimeoutSeconds = intValue("imageTimeoutSeconds", before.imageTimeoutSeconds, 60..1800),
+        imageAspectRatio = aspectRatio,
+        imageSize = imageSize,
+        imageSeed = seedValue(),
         positivePrompt = text("positivePrompt", before.positivePrompt),
         negativePrompt = text("negativePrompt", before.negativePrompt),
         contentGuard = text("contentGuard", before.contentGuard),
@@ -181,7 +241,7 @@ internal fun applyVisualProfilePatches(
     for (element in patches.asJsonArray) {
         require(element.isJsonObject) { "profile patch must be an object" }
         val patch = element.asJsonObject
-        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState") }) { "profile field is read-only or unknown" }
+        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState", "customAttributePatches") }) { "profile field is read-only or unknown" }
         val id = requiredString(patch, "id")
         require(ids.add(id)) { "duplicate profile id" }
         val originalIndex = profiles.indexOfFirst { it.id == id }
@@ -203,7 +263,7 @@ internal fun applyVisualProfilePatches(
             state = if (stateElement is JsonNull) null else {
                 require(stateElement.isJsonObject) { "manualState must be object or null" }
                 val statePatch = stateElement.asJsonObject
-                val keys = setOf("clothing", "expression", "weather", "lighting", "itemState")
+                val keys = setOf("clothing", "expression", "itemState")
                 require(statePatch.keySet().all { it in keys }) { "manualState contains read-only field" }
                 val previous = state ?: SceneVisualState(profile.firstChapter, profile.firstOffset, profile.evidence)
                 fun part(key: String, old: String): String {
@@ -217,7 +277,28 @@ internal fun applyVisualProfilePatches(
                     .takeIf { listOf(it.clothing, it.expression, it.weather, it.lighting, it.itemState).any(String::isNotEmpty) }
             }
         }
+        var customAttributes = profile.manualCustomAttributes
+        var customAttributeNames = profile.customAttributeNames
+        if (patch.has("customAttributePatches")) {
+            val customPatch = patch.get("customAttributePatches")
+            require(customPatch.isJsonArray && customPatch.asJsonArray.size() <= 40) { "customAttributePatches exceeds limit" }
+            val names = mutableSetOf<String>()
+            for (customElement in customPatch.asJsonArray) {
+                require(customElement.isJsonObject) { "custom attribute patch must be object" }
+                val custom = customElement.asJsonObject
+                require(custom.keySet() == setOf("name", "value")) { "custom attribute patch requires name and value" }
+                val name = strictString(custom.get("name"), "name").trim().take(48)
+                require(name.isNotBlank() && names.add(name.lowercase())) { "custom attribute name is empty or duplicated" }
+                val valueElement = custom.get("value")
+                val value = if (valueElement is JsonNull) "" else strictString(valueElement, "value").trim().take(240)
+                customAttributes = customAttributes + (name to value)
+                customAttributeNames = (customAttributeNames + name).distinct()
+            }
+            require((profile.customAttributes.keys + customAttributes.keys + customAttributeNames).distinct().size <= 40) { "too many custom attributes" }
+        }
         result[index] = profile.copy(
+            customAttributeNames = customAttributeNames,
+            manualCustomAttributes = customAttributes,
             manualAppearance = manualText("manualAppearance", profile.manualAppearance),
             manualRace = manualText("manualRace", profile.manualRace)?.take(80),
             manualGender = manualText("manualGender", profile.manualGender)?.lowercase()?.takeIf { it in setOf("male", "female", "unknown") },
