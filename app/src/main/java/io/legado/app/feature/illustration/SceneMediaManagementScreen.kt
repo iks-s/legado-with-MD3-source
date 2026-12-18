@@ -5,8 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -427,12 +425,8 @@ private fun SceneMediaTaskCard(
 
 @Composable
 private fun SceneMediaCopyableText(text: String, clipboard: androidx.compose.ui.platform.ClipboardManager) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        AppText(text, Modifier.weight(1f))
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AppText(text, Modifier.fillMaxWidth())
         SecondaryButton(
             text = stringResource(R.string.copy_text),
             onClick = { clipboard.setText(AnnotatedString(text)) },
