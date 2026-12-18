@@ -14,6 +14,8 @@ enum class SceneMediaPreset { DIRECTOR, ILLUSTRATION }
 @Serializable
 enum class SceneMediaPromptFormat { NATURAL_LANGUAGE, TAGS }
 
+const val DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS = 600
+
 @Serializable
 enum class SceneMediaPlacement { SCENE, START, END }
 
@@ -75,7 +77,7 @@ data class SceneMediaSettings(
     val style: String = "",
     val negativePrompt: String = "",
     val promptFormat: SceneMediaPromptFormat = SceneMediaPromptFormat.NATURAL_LANGUAGE,
-    val imageTimeoutSeconds: Int = 600,
+    val imageTimeoutSeconds: Int = DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val presets: List<SceneMediaPresetEntry> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -170,6 +172,8 @@ data class SceneMediaSettings(
             imageAspectRatio = effective.imageAspectRatio.trim(),
             imageSize = normalizeImageSize(effective.imageSize) ?: effective.imageSize.trim(),
             imageSeed = effective.imageSeed,
+            // Transport timeout changes should affect retry behavior, not paid task identity.
+            imageTimeoutSeconds = DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS,
         )
     }
 }

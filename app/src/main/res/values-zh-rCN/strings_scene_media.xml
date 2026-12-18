@@ -161,7 +161,8 @@
     <string name="scene_media_seed_returned">服务返回的种子：%1$s</string>
     <string name="scene_media_seed_not_returned">种子：服务未返回</string>
     <string name="scene_media_seed_use_returned">将此种子用于后续生图</string>
-    <string name="scene_media_asset_prompt">已保存的图片提示词</string>
+    <string name="scene_media_asset_prompt">正面提示词</string>
+    <string name="scene_media_asset_negative_prompt">负面提示词</string>
     <string name="scene_media_generated_prompt">场景提示词 %1$d</string>
     <string name="scene_media_saved_prompt_edit_desc">仅保存原始提示词，不发起生成请求；现有图片在手动重新生成前保留。</string>
     <string name="scene_media_prompt_target">适用范围</string>
@@ -188,6 +189,7 @@
     <string name="scene_media_visual_profile_kind">类型：%1$s</string>
     <string name="scene_media_visual_profile_gender">性别：%1$s</string>
     <string name="scene_media_visual_profile_race">种族/主体类型：%1$s</string>
+    <string name="scene_media_visual_profile_race_help">例如：人类、外星人、恶魔、半恶魔、小狗、飞船、装备、星球。</string>
     <string name="scene_media_visual_profile_observed">已观察：%1$s</string>
     <string name="scene_media_visual_profile_evidence">依据：%1$s</string>
     <string name="scene_media_visual_profile_assumptions">假设：%1$s</string>

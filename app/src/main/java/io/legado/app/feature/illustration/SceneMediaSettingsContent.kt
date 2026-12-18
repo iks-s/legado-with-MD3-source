@@ -546,6 +546,7 @@ private fun SceneVisualProfileDialog(
                          else -> R.string.voice_gender_unknown
                      },
                  )))
+                 AppText(stringResource(R.string.scene_media_visual_profile_race_help), style = LegadoTheme.typography.bodySmall)
                  SceneMediaProfileEditorField(
                      R.string.scene_media_visual_profile_race,
                      profile.manualRace ?: profile.race,

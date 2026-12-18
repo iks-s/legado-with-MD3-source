@@ -10,6 +10,7 @@ import io.legado.app.domain.model.settings.BookshelfHeaderStyle
 import io.legado.app.domain.model.settings.BookshelfSettings
 import io.legado.app.help.config.AppConfigStore
 import io.legado.app.help.config.compatDsBoolean
+import io.legado.app.help.config.compatDsFloat
 import io.legado.app.help.config.compatDsInt
 import io.legado.app.help.config.compatDsLong
 import io.legado.app.help.config.compatDsString
@@ -85,7 +86,7 @@ internal fun Preferences.toBookshelfSettings() = BookshelfSettings(
     dimensionalShelfShowChapter = compatDsBoolean(PreferKey.dimensionalShelfShowChapter) ?: true,
     dimensionalShelfShowNumbers = compatDsBoolean(PreferKey.dimensionalShelfShowNumbers) ?: true,
     dimensionalShelfCoverOverSpine = compatDsBoolean(PreferKey.dimensionalShelfCoverOverSpine) ?: false,
-    dimensionalShelfOffsetDp = compatDsValue(PreferKey.dimensionalShelfOffsetDp, 0f).coerceIn(-120f, 120f),
+    dimensionalShelfOffsetDp = (compatDsFloat(PreferKey.dimensionalShelfOffsetDp) ?: 0f).coerceIn(-120f, 120f),
     bookshelfCardColor = compatDsInt(PreferKey.bookshelfCardColor) ?: 0,
     bookshelfCardColorDark = compatDsInt(PreferKey.bookshelfCardColorDark) ?: 0,
     bookshelfGroupListStyle = compatDsInt(PreferKey.bookshelfGroupListStyle) ?: 0,

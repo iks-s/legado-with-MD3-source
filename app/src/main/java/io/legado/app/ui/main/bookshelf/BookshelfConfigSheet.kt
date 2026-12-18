@@ -144,6 +144,7 @@ fun BookshelfConfigSheet(
                 value = settings.dimensionalShelfOffsetDp,
                 valueRange = -120f..120f,
                 steps = 23,
+                description = stringResource(R.string.dimensional_shelf_offset_summary, settings.dimensionalShelfOffsetDp.toInt()),
                 onValueChange = { value -> onUpdate { it.copy(dimensionalShelfOffsetDp = value) } },
             )
             CompactSwitchSettingItem(

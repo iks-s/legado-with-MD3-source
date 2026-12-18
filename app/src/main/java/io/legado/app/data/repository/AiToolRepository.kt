@@ -1050,6 +1050,7 @@ class AiToolRepository(
                         setOf("id"),
                         "id" to stringSchema("Existing visual profile id."),
                         "manualAppearance" to nullableStringSchema("Manual appearance override; null or empty restores generated appearance; maximum 320 characters.", maxLength = 320),
+                        "manualRace" to nullableStringSchema("Manual species/entity type such as human, alien, demon, dog, spaceship, equipment or planet; null or empty restores generated value; maximum 80 characters.", maxLength = 80),
                         "manualPrompt" to nullableStringSchema("Manual prompt override; null or empty restores generated prompt; maximum 320 characters.", maxLength = 320),
                         "manualState" to nullableStateSchema()
                     ))

@@ -26,7 +26,7 @@ import kotlinx.coroutines.launch
 data class SceneMediaModelOption(val id: String, val name: String, val text: Boolean, val image: Boolean, val video: Boolean)
 
 @Stable
-data class SceneMediaAssetUi(val id: String, val kind: SceneMediaKind, val previewUri: String?, val videoUri: String?, val prompt: String = "", val seed: Long? = null)
+data class SceneMediaAssetUi(val id: String, val kind: SceneMediaKind, val previewUri: String?, val videoUri: String?, val prompt: String = "", val seed: Long? = null, val negativePrompt: String = "")
 
 @Stable
 data class SceneMediaImageTestUiResult(val generationHttpStatus: Int?, val downloadHttpStatus: Int?, val width: Int, val height: Int, val byteCount: Int, val mimeType: String)
@@ -388,7 +388,7 @@ class SceneMediaViewModel(
             _uiState.update { current -> current.copy(tasks = records.map { r ->
                 SceneMediaTaskUi(r.key, r.key, r.bookUrl, r.bookName, r.chapterIndex, r.chapterTitle, r.complete, r.inFlight,
                     if (r.complete) "Complete" else r.error ?: "Pending", r.error, r.retryable,
-                    r.assets.map { SceneMediaAssetUi(it.id, it.kind, it.previewUri, it.videoUri, it.prompt, it.seed) }.toImmutableList(),
+                    r.assets.map { SceneMediaAssetUi(it.id, it.kind, it.previewUri, it.videoUri, it.prompt, it.seed, it.negativePrompt) }.toImmutableList(),
                     r.updatedAt, r.startedAt, r.finishedAt, r.stage, r.prompts.toImmutableList(), r.prompts.map { promptTranslations[it] ?: it }.toImmutableList(),
                     r.analysisRequest, r.analysisReasoning, r.analysisResponse, r.assets.firstNotNullOfOrNull { it.seed })
             }.toImmutableList()) }

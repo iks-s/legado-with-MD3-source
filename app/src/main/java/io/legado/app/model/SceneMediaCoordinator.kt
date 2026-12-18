@@ -283,7 +283,9 @@ class SceneMediaCoordinator(
                             error = "请先打开此书，再从阅读器场景管理中重试")
                         return@withLock
                     }
-                    val options = pending.generationSettings ?: settings.settings.value.effectiveForBook(bookUrl)
+                    val liveOptions = settings.settings.value.effectiveForBook(bookUrl)
+                    val options = (pending.generationSettings ?: liveOptions)
+                        .copy(imageTimeoutSeconds = liveOptions.imageTimeoutSeconds)
                     if (options.modelId.isBlank()) return@withLock
                     val chapter = repository.chapters(bookUrl, chapterIndex, chapterIndex).firstOrNull()
                         ?: return@withLock

@@ -423,19 +423,26 @@ class ReadBookController(
         ReadBook.readerChapterInputWindow.current?.source
     )
     val chapterImagesSource = _chapterImagesSource.asStateFlow()
+    private val _chapterImagesRevision = MutableStateFlow(0L)
+    val chapterImagesRevision = _chapterImagesRevision.asStateFlow()
 
-    fun chapterImagesSources(): List<io.legado.app.feature.reader.core.source.ReaderChapterSource> = listOfNotNull(
-        ReadBook.readerChapterInputWindow.previous?.source,
-        ReadBook.readerChapterInputWindow.current?.source,
-        ReadBook.readerChapterInputWindow.next?.source,
-        ReadBook.readerChapterInputWindow.nextPlus?.source,
-    )
+    fun chapterImagesSources(): List<io.legado.app.feature.reader.core.source.ReaderChapterSource> {
+        if (isReaderSessionStale()) return emptyList()
+        val bookUrl = ReadBook.book?.bookUrl ?: return emptyList()
+        return listOfNotNull(
+            ReadBook.readerChapterInputWindow.previous,
+            ReadBook.readerChapterInputWindow.current,
+            ReadBook.readerChapterInputWindow.next,
+            ReadBook.readerChapterInputWindow.nextPlus,
+        ).filter { it.book.bookUrl == bookUrl }.map { it.source }
+    }
 
     fun refreshChapterImagesSource() {
         _chapterImagesSource.value = ReadBook.readerChapterInputWindow.current?.takeIf {
             !isReaderSessionStale() && it.book.bookUrl == ReadBook.book?.bookUrl &&
                 it.chapter.index == ReadBook.durChapterIndex
         }?.source
+        _chapterImagesRevision.value += 1
     }
 
     suspend fun loadChapterImage(image: io.legado.app.feature.reader.chapterimages.ReaderChapterImage): android.graphics.Bitmap? {

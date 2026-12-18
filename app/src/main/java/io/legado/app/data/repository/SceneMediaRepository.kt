@@ -300,6 +300,7 @@ class SceneMediaRepository(
         val videoUri: String?,
         val prompt: String = "",
         val seed: Long? = null,
+        val negativePrompt: String = "",
     )
 
     data class SceneMediaTaskRecord(
@@ -459,7 +460,7 @@ class SceneMediaRepository(
                         val videoSource = video(asset.id).takeIf {
                             asset.kind == SceneMediaKind.VIDEO && assetIdPattern.matches(asset.id) && it.isFile && it.length() > 0L
                         }?.let(Uri::fromFile)?.toString()
-                        SceneMediaAssetRecord(asset.id, asset.kind, image, videoSource, asset.prompt, asset.seed)
+                        SceneMediaAssetRecord(asset.id, asset.kind, image, videoSource, asset.prompt, asset.seed, asset.negativePrompt)
                     }, task.updatedAt, task.startedAt, task.finishedAt, task.stage,
                     // Keep blank entries so a cleared prompt stays addressable and indices are stable.
                     prompts = task.assets.map { it.prompt } + listOfNotNull(task.pending?.prompt),
@@ -741,7 +742,9 @@ class SceneMediaRepository(
         paragraph: SceneMediaParagraph? = null,
     ): Task {
         val storedOptions = task(key).let { stored ->
-            if (stored.identityGenerationSettings != null) stored.generationSettings ?: configuredOptions else configuredOptions
+            if (stored.identityGenerationSettings != null) {
+                (stored.generationSettings ?: configuredOptions).copy(imageTimeoutSeconds = configuredOptions.imageTimeoutSeconds)
+            } else configuredOptions
         }
         val options = (if (paragraph == null) storedOptions.effectiveForBook(book.bookUrl)
             else storedOptions.forParagraphImage(book.bookUrl)).normalized()
@@ -844,7 +847,7 @@ class SceneMediaRepository(
                     val visualRoster = visuals.filter { profile ->
                         profile.visibleAt(chapter.index, paragraph?.start ?: 0) && (listOf(profile.name) + profile.aliases).any { sceneVisualMention(it, content) }
                     }.take(15).map { profile ->
-                             "${profile.name} (aliases: ${profile.aliases.joinToString()}; species/race: ${profile.race}; gender: ${profile.gender}): ${profile.promptAt(chapter.index, paragraph?.start ?: 0)}"
+                             "${profile.name} (aliases: ${profile.aliases.joinToString()}; species/race: ${profile.manualRace ?: profile.race}; gender: ${profile.gender}): ${profile.promptAt(chapter.index, paragraph?.start ?: 0)}"
                          }
                     val presetRules = options.presets.joinToString("\n") { it.referenceRule() }
                     val instructions = buildString {
@@ -859,6 +862,9 @@ class SceneMediaRepository(
                         if (options.useCharacterProfiles && options.characterPrompt.isNotBlank()) {
                             append("\nCharacter continuity requirements:\n${options.characterPrompt}")
                         }
+                        append(if (options.promptFormat == io.legado.app.domain.model.SceneMediaPromptFormat.TAGS)
+                            "\nReturn scene prompts as concise comma-separated positive tags with no prose sentences."
+                        else "\nReturn scene prompts as natural-language visual descriptions.")
                     }
                     val visualRules = if (paragraph == null && options.useCharacterProfiles && options.autoVisualProfiles) VISUAL_RULES
                         else "Return visualProfiles:[]; automatic visual profile discovery is disabled."

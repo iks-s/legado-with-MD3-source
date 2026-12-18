@@ -1979,8 +1979,7 @@ fun BookshelfPage(
                         diagonalHeight = diagonalHeight,
                         showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                         coverOverSpine = uiState.settings.dimensionalShelfCoverOverSpine,
-                        showTopOnly = showTopOnly,
-verticalOffsetDp = uiState.settings.dimensionalShelfOffsetDp,
+  verticalOffsetDp = uiState.settings.dimensionalShelfOffsetDp,
                                                  showProgress = uiState.settings.dimensionalShelfShowProgress,
                         showChapter = uiState.settings.dimensionalShelfShowChapter,
                          onOpen = { onBookClick(featuredBooks[it], null) },
@@ -2068,10 +2067,11 @@ verticalOffsetDp = uiState.settings.dimensionalShelfOffsetDp,
             } else {
                 dimensionalBookshelfHeight(
                     viewportWidth = maxWidth,
-                     showTopOnly = showTopOnly,
+                     showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                     showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                     showChapter = uiState.settings.dimensionalShelfShowChapter,
                     showProgress = uiState.settings.dimensionalShelfShowProgress,
+                    verticalOffsetDp = uiState.settings.dimensionalShelfOffsetDp,
                 )
             }
             with(LocalDensity.current) {

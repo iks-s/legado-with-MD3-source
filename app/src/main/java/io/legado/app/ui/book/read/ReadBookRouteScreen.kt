@@ -907,6 +907,7 @@ fun ReadBookRouteScreen(
                             when (sheet) {
                                 is ReadBookSheet.ChapterImages -> {
                                     val source by controller.chapterImagesSource.collectAsStateWithLifecycle()
+                                     val chapterImagesRevision by controller.chapterImagesRevision.collectAsStateWithLifecycle()
                                     LaunchedEffect(sheet) { controller.refreshChapterImagesSource() }
                                     LaunchedEffect(state.book?.bookUrl, state.durChapterIndex, sheet) {
                                         if (state.book?.bookUrl != sheet.bookUrl || state.durChapterIndex != sheet.chapterIndex) {
@@ -914,7 +915,7 @@ fun ReadBookRouteScreen(
                                         }
                                     }
                                     val images by androidx.compose.runtime.produceState<kotlinx.collections.immutable.ImmutableList<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>>(
-                                        kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>(), source, sheet,
+                                        kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>(), source, sheet, chapterImagesRevision,
                                     ) {
                                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                                             controller.chapterImagesSources()

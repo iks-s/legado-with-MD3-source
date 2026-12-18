@@ -4,8 +4,6 @@ import io.legado.app.constant.AppLog
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiSceneAssignUseCase
 import io.legado.app.help.readaloud.cast.BgmAutoStore
-import io.legado.app.help.readaloud.cast.BgmSceneStore
-import io.legado.app.data.appDb
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
 import io.legado.app.help.readaloud.cast.CastAssignmentStore
@@ -54,17 +52,21 @@ class ReaderAutoCast(
             if (ahead == 0 || firstChapter >= book.totalChapterNum) return@launch
             val endChapter = (chapterIndex + ahead).coerceAtMost(book.totalChapterNum - 1)
             val chapterLists = withContext(Dispatchers.IO) {
-                val chapters = appDb.bookChapterDao.getChapterList(bookUrl)
                 val roleMissing = (firstChapter..endChapter).filter { index ->
                     runCatching { CastAssignmentStore.labelsForChapter(bookUrl, index) }
                         .getOrDefault(emptyMap()).isEmpty()
                 }
-                val bgmMissing = if (!settings.assignBgm) emptyList() else (firstChapter..endChapter).filter { index ->
-                    val url = chapters.getOrNull(index)?.url.orEmpty()
-                    if (BgmAutoStore.isComplete(bookUrl, index, url)) return@filter false
-                    val alreadyHasBgm = BgmSceneStore.labelsForChapter(bookUrl, index).isNotEmpty()
-                    if (alreadyHasBgm) BgmAutoStore.markComplete(bookUrl, index, url)
-                    !alreadyHasBgm
+                val bgmMissing = mutableListOf<Int>()
+                if (settings.assignBgm) {
+                    for (index in firstChapter..endChapter) {
+                        val url = bgmUseCase.chapterUrl(bookUrl, index) ?: continue
+                        if (BgmAutoStore.isComplete(bookUrl, index, url)) continue
+                        if (bgmUseCase.chapterHasBgm(bookUrl, index)) {
+                            BgmAutoStore.markComplete(bookUrl, index, url)
+                        } else {
+                            bgmMissing += index
+                        }
+                    }
                 }
                 roleMissing to bgmMissing
             }
@@ -89,9 +91,8 @@ class ReaderAutoCast(
                 }
             }
             if (settings.assignBgm) {
-                val chapters = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(bookUrl) }
                 for (index in bgmMissing) {
-                    val url = chapters.getOrNull(index)?.url.orEmpty()
+                    val url = bgmUseCase.chapterUrl(bookUrl, index).orEmpty()
                     var bgmError: String? = null
                     withContext(Dispatchers.IO) {
                         bgmUseCase.execute(

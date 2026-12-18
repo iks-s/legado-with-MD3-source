@@ -35,6 +35,13 @@ class AiSceneAssignUseCase(
     private val aiProfileGateway: AiProfileGateway,
     private val aiTextGateway: AiTextGateway,
 ) {
+    suspend fun chapterUrl(bookUrl: String, chapterIndex: Int): String? = withContext(Dispatchers.IO) {
+        appDb.bookChapterDao.getChapterList(bookUrl).getOrNull(chapterIndex)?.url
+    }
+
+    suspend fun chapterHasBgm(bookUrl: String, chapterIndex: Int): Boolean =
+        BgmSceneStore.labelsForChapter(bookUrl, chapterIndex).isNotEmpty()
+
     companion object {
         private val assignmentMutex = Mutex()
     }
@@ -56,13 +63,13 @@ class AiSceneAssignUseCase(
         onStream: suspend (AiCastStream) -> Unit = { },
     ): Result<Int> = assignmentMutex.withLock {
         val toc = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) }
-        if (toc.isEmpty()) return Result.failure(IllegalStateException("目录为空"))
+        if (toc.isEmpty()) return@withLock Result.failure(IllegalStateException("目录为空"))
         val plan = castChapterPlan(toc.size, startChapter, chapterCount, endChapter, onlyChapters)
-        if (plan.isEmpty()) return Result.success(0)
+        if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { BgmPoolStore.enabledPoolNames() }
         if (pools.isEmpty()) {
-            return Result.failure(IllegalStateException("还没有可用的背景音乐池，请先在背景音乐池里创建"))
+            return@withLock Result.failure(IllegalStateException("还没有可用的背景音乐池，请先在背景音乐池里创建"))
         }
         var written = 0
         for ((offset, index) in plan.withIndex()) {
@@ -79,7 +86,7 @@ class AiSceneAssignUseCase(
                 error?.let { failureReason(it) },
             )
         }
-        return Result.success(written)
+        Result.success(written)
     }
 
     private suspend fun assignChapter(

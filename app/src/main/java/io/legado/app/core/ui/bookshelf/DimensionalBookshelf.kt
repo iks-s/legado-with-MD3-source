@@ -74,9 +74,11 @@ internal fun dimensionalBookshelfHeight(
     showNumbers: Boolean = true,
     showChapter: Boolean = true,
     showProgress: Boolean = true,
+    verticalOffsetDp: Float = 0f,
 ): Dp {
     val heights = rememberShelfCaptionHeights()
-    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress)
+    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress) +
+        verticalOffsetDp.coerceAtLeast(0f).dp
 }
 
 @Composable
@@ -90,7 +92,6 @@ internal fun DimensionalBookshelf(
     coverOverSpine: Boolean = false,
     showProgress: Boolean = false,
     showChapter: Boolean = false,
-    showTopOnly: Boolean = false,
 ) {
     if (books.isEmpty()) return
     var selectedKey by rememberSaveable { mutableStateOf(books.first().bookUrl) }
@@ -226,7 +227,7 @@ private class ShelfFlingBehavior(
 }
 
 private data class ShelfCaptionHeights(val title: Dp, val author: Dp, val pager: Dp, val total: Dp) {
-    fun selectionHeight(showChapter: Boolean, showProgress: Boolean): Dp = total + 40.dp +
+    fun selectionHeight(showChapter: Boolean, showProgress: Boolean): Dp = total + 56.dp +
         (if (showChapter) author + ShelfCaptionSpacing else 0.dp) +
         (if (showProgress) 18.dp + ShelfCaptionSpacing else 0.dp)
 }

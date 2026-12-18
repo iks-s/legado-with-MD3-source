@@ -1,14 +1,12 @@
 package io.legado.app.service.readaloud
 
 import io.legado.app.constant.AppLog
-import io.legado.app.data.appDb
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiCastAutoScheduler
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
 import io.legado.app.help.readaloud.cast.AiSceneAssignUseCase
 import io.legado.app.help.readaloud.cast.BgmAutoStore
-import io.legado.app.help.readaloud.cast.BgmSceneStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -80,12 +78,10 @@ class ReadAloudAutoCast(
         }
         currentCoroutineContext().ensureActive()
         failure?.let { error(it) }
-        val chapterUrl = withContext(Dispatchers.IO) {
-            appDb.bookChapterDao.getChapterList(bookUrl).getOrNull(index)?.url.orEmpty()
-        }
+        val chapterUrl = bgmUseCase.chapterUrl(bookUrl, index).orEmpty()
         if (settings.assignBgm && !BgmAutoStore.isComplete(bookUrl, index, chapterUrl)) {
-            val existingBgm = withContext(Dispatchers.IO) { BgmSceneStore.labelsForChapter(bookUrl, index) }
-            if (existingBgm.isNotEmpty()) {
+            val existingBgm = bgmUseCase.chapterHasBgm(bookUrl, index)
+            if (existingBgm) {
                 BgmAutoStore.markComplete(bookUrl, index, chapterUrl)
             } else {
                 var bgmFailure: String? = null

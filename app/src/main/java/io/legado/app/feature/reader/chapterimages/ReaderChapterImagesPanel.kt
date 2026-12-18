@@ -1,7 +1,12 @@
 package io.legado.app.feature.reader.chapterimages
 
 import android.graphics.Bitmap
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,12 +28,21 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
@@ -50,6 +64,7 @@ fun ReaderChapterImagesPanel(
     onLongPress: (ReaderChapterImage, Offset) -> Unit,
     loadImage: suspend (ReaderChapterImage) -> Bitmap?,
 ) {
+    var viewerIndex by remember { mutableStateOf(-1) }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Box(Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.close), onClick = onDismiss))
         Surface(
@@ -92,7 +107,10 @@ fun ReaderChapterImagesPanel(
                                     .combinedClickable(
                                         onClickLabel = stringResource(R.string.show),
                                         onLongClickLabel = stringResource(R.string.menu),
-                                        onClick = { onOpen(image) },
+                                        onClick = {
+                                             if (image.action?.startsWith("legado-scene-video:") == true) onOpen(image)
+                                             else viewerIndex = index
+                                         },
                                         onLongClick = { onLongPress(image, position) },
                                     )
                                     .semantics { contentDescription = description },
@@ -114,6 +132,88 @@ fun ReaderChapterImagesPanel(
                         }
                     }
                 }
+            }
+        }
+        if (viewerIndex in images.indices) {
+            ChapterImageZoomDialog(
+                images = images,
+                initialPage = viewerIndex,
+                loadImage = loadImage,
+                onDismiss = { viewerIndex = -1 },
+                onLongPress = onLongPress,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ChapterImageZoomDialog(
+    images: ImmutableList<ReaderChapterImage>,
+    initialPage: Int,
+    loadImage: suspend (ReaderChapterImage) -> Bitmap?,
+    onDismiss: () -> Unit,
+    onLongPress: (ReaderChapterImage, Offset) -> Unit,
+) {
+    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(images.indices)) { images.size }
+    val zoomByPage = remember { mutableStateMapOf<Int, Float>() }
+    val panByPage = remember { mutableStateMapOf<Int, Offset>() }
+    var entered by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { entered = true }
+    val enterScale by animateFloatAsState(if (entered) 1f else 0.94f, tween(180), label = "chapter-image-open-scale")
+    val enterAlpha by animateFloatAsState(if (entered) 1f else 0f, tween(180), label = "chapter-image-open-alpha")
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer { scaleX = enterScale; scaleY = enterScale; alpha = enterAlpha }) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = (zoomByPage[pagerState.currentPage] ?: 1f) <= 1.01f,
+            ) { page ->
+                val image = images[page]
+                val bitmap by produceState<Bitmap?>(null, image, loadImage) { value = loadImage(image) }
+                val scale = zoomByPage[page] ?: 1f
+                val animatedScale by animateFloatAsState(scale, tween(140), label = "chapter-image-zoom")
+                val pan = panByPage[page] ?: Offset.Zero
+                var imageTopLeft by remember(image) { mutableStateOf(Offset.Zero) }
+                val transform = rememberTransformableState { zoomChange, panChange, _ ->
+                    val nextScale = ((zoomByPage[page] ?: 1f) * zoomChange).coerceIn(1f, 5f)
+                    zoomByPage[page] = nextScale
+                    panByPage[page] = if (nextScale <= 1.01f) Offset.Zero else (panByPage[page] ?: Offset.Zero) + panChange
+                }
+                val excerpt = chapterImageExcerpt(image.semanticContent, image.chapterPosition)
+                Box(
+                    Modifier.fillMaxSize().transformable(transform)
+                        .pointerInput(image) {
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    val old = zoomByPage[page] ?: 1f
+                                    zoomByPage[page] = if (old > 1.01f) 1f else 2f
+                                    if (old > 1.01f) panByPage[page] = Offset.Zero
+                                },
+                                onLongPress = { local -> onLongPress(image, imageTopLeft + local) },
+                            )
+                        },
+                ) {
+                    bitmap?.takeUnless(Bitmap::isRecycled)?.let { imageBitmap ->
+                        Image(
+                            bitmap = imageBitmap.asImageBitmap(),
+                            contentDescription = image.chapterTitle,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize().onGloballyPositioned { imageTopLeft = it.positionInWindow() }
+                                .graphicsLayer { scaleX = animatedScale; scaleY = animatedScale; translationX = pan.x; translationY = pan.y },
+                        )
+                    }
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color.Black.copy(alpha = 0.68f)).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text("${image.chapterTitle} · ${page + 1}/${images.size}", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        if (excerpt.isNotBlank()) Text(excerpt, color = Color.White.copy(alpha = 0.88f), style = MaterialTheme.typography.bodySmall, maxLines = 4)
+                        Text(stringResource(R.string.reader_chapter_images_zoom_help), color = Color.White.copy(alpha = 0.64f), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+            }
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)) {
+                Text(stringResource(R.string.close), color = Color.White)
             }
         }
     }

@@ -46,6 +46,8 @@ internal fun scenePromptSettingsSnapshot(
                 "name" to profile.name,
                 "aliases" to profile.aliases,
                 "kind" to profile.kind,
+                "gender" to profile.gender,
+                "race" to (profile.manualRace ?: profile.race),
                 "firstChapter" to profile.firstChapter,
                 "manualAppearance" to profile.manualAppearance,
                 "manualPrompt" to profile.manualPrompt,
@@ -55,7 +57,7 @@ internal fun scenePromptSettingsSnapshot(
                 },
             )
         },
-        "profileEditSemantics" to "manualAppearance/manualState nullable resets to the generated profile; manualPrompt nullable restores the generated prompt; source identity, evidence, assumptions and model observations are read-only",
+        "profileEditSemantics" to "manualAppearance/manualRace/manualState nullable resets to the generated profile; manualPrompt nullable restores the generated prompt; source identity, evidence, assumptions and model observations are read-only",
         "storageSemantics" to "Settings and profile files are saved independently; no cross-store atomicity is promised",
         "profilePatchLimits" to mapOf("patchesPerCall" to 120),
     )
@@ -177,7 +179,7 @@ internal fun applyVisualProfilePatches(
     for (element in patches.asJsonArray) {
         require(element.isJsonObject) { "profile patch must be an object" }
         val patch = element.asJsonObject
-        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualPrompt", "manualState") }) { "profile field is read-only or unknown" }
+        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualPrompt", "manualState") }) { "profile field is read-only or unknown" }
         val id = requiredString(patch, "id")
         require(ids.add(id)) { "duplicate profile id" }
         val originalIndex = profiles.indexOfFirst { it.id == id }
@@ -213,8 +215,12 @@ internal fun applyVisualProfilePatches(
                     .takeIf { listOf(it.clothing, it.expression, it.weather, it.lighting, it.itemState).any(String::isNotEmpty) }
             }
         }
-        result[index] = profile.copy(manualAppearance = manualText("manualAppearance", profile.manualAppearance),
-            manualPrompt = manualText("manualPrompt", profile.manualPrompt), manualState = state)
+        result[index] = profile.copy(
+            manualAppearance = manualText("manualAppearance", profile.manualAppearance),
+            manualRace = manualText("manualRace", profile.manualRace)?.take(80),
+            manualPrompt = manualText("manualPrompt", profile.manualPrompt),
+            manualState = state,
+        )
     }
     return result
 }

@@ -209,7 +209,7 @@ internal fun mergeSceneVisualProfiles(
             itemState = candidate.itemState.trim().take(160),
         )
         val hasDynamicState = dynamicState.promptText().isNotBlank()
-        if (observed.isBlank() && assumptions.isBlank() && !hasDynamicState) continue
+        if (observed.isBlank() && assumptions.isBlank() && !hasDynamicState && gender == "unknown" && race == "unknown") continue
         val aliases = candidate.aliases.take(8).map(String::trim).filter {
             sceneNamePattern.matches(it) && sceneVisualName(it) != sceneVisualName(name) && sceneVisualMention(it, evidence)
         }.distinctBy(::sceneVisualName).take(4)

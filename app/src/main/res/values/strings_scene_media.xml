@@ -161,7 +161,8 @@
     <string name="scene_media_seed_returned">Returned seed: %1$s</string>
     <string name="scene_media_seed_not_returned">Seed: not returned by the service</string>
     <string name="scene_media_seed_use_returned">Use this seed for future generations</string>
-    <string name="scene_media_asset_prompt">Saved asset prompt</string>
+    <string name="scene_media_asset_prompt">Positive prompt</string>
+    <string name="scene_media_asset_negative_prompt">Negative prompt</string>
     <string name="scene_media_generated_prompt">Scene prompt %1$d</string>
     <string name="scene_media_saved_prompt_edit_desc">Saves the original prompt without submitting a generation request. The existing image is retained until you regenerate it.</string>
     <string name="scene_media_prompt_target">Applies to</string>
@@ -188,6 +189,7 @@
     <string name="scene_media_visual_profile_kind">Kind: %1$s</string>
     <string name="scene_media_visual_profile_gender">Gender: %1$s</string>
     <string name="scene_media_visual_profile_race">Species/type: %1$s</string>
+    <string name="scene_media_visual_profile_race_help">Examples: human, alien, demon, half-demon, dog, spaceship, equipment, planet.</string>
     <string name="scene_media_visual_profile_observed">Observed: %1$s</string>
     <string name="scene_media_visual_profile_evidence">Evidence: %1$s</string>
     <string name="scene_media_visual_profile_assumptions">Assumptions: %1$s</string>
