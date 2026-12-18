@@ -1130,6 +1130,17 @@ class SceneMediaRepository(
                 val visualCast = plan.characters.mapNotNull { name ->
                     eligibleVisuals.singleOrNull { it.matchesAt(name, chapter.index, plan.anchorOffset) }
                 }.distinctBy { it.id }.take(6)
+                val manualCast = cast.filter { profile ->
+                    profile.source == BookCharacterProfile.SOURCE_USER || listOf(
+                        profile.visualGender, profile.age, profile.appearance, profile.clothing,
+                        profile.animePrototype, profile.sceneItemPrompt, profile.personality, profile.summary,
+                    ).any { it.isNotBlank() }
+                }
+                val itemCast = visuals.filter { profile ->
+                    profile.kind == io.legado.app.domain.model.KIND_ITEM &&
+                        profile.visibleAt(chapter.index, plan.anchorOffset) &&
+                        io.legado.app.domain.model.sceneVisualMention(profile.name, plan.anchor)
+                }.take(4)
                 val savedPending = task.pending?.takeIf { it.anchor == plan.anchor }
                 val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
                     options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
@@ -1137,19 +1148,8 @@ class SceneMediaRepository(
                     world?.visualStyle?.takeIf(String::isNotBlank)?.let {
                         append("\nBook-wide art direction (keep every image of this book consistent):\n${formatPromptText(it, options.promptFormat)}")
                     }
-                    val manualCast = cast.filter { profile ->
-                        profile.source == BookCharacterProfile.SOURCE_USER || listOf(
-                            profile.visualGender, profile.age, profile.appearance, profile.clothing,
-                            profile.animePrototype, profile.sceneItemPrompt, profile.personality, profile.summary,
-                        ).any { it.isNotBlank() }
-                    }
                     if (manualCast.isNotEmpty()) append("\nSaved character continuity and anime references:\n${manualCast.joinToString("\n", transform = ::characterDescription)}")
                     if (visualCast.isNotEmpty()) append("\nStable character visual design (earlier traits in each description take precedence if they conflict):\n${visualCast.joinToString("\n") { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" }}")
-                    val itemCast = visuals.filter { profile ->
-                        profile.kind == io.legado.app.domain.model.KIND_ITEM &&
-                            profile.visibleAt(chapter.index, plan.anchorOffset) &&
-                            io.legado.app.domain.model.sceneVisualMention(profile.name, plan.anchor)
-                    }.take(4)
                     if (itemCast.isNotEmpty()) append("\nRecurring objects and creatures in this scene:\n${itemCast.joinToString("\n") { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" }}")
                     options.presets.filter { it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
                         .forEach { append("\n${formatPromptText(it.referenceRule(), options.promptFormat)}") }
@@ -1823,8 +1823,8 @@ class SceneMediaRepository(
         }
         private const val VISUAL_RULES = """
             Build visualProfiles for up to 6 named characters present in this chapter, even with no existing profiles.
-            For each: {"name":"exact chapter name","kind":"character|item","gender":"male|female|unknown","race":"human|alien|demon|half-demon|dog|spaceship|equipment|planet|other","aliases":["only confirmed same-person names present in evidence"],"evidence":"unique exact chapter excerpt, 4-180 chars including name","observed":"English, image-ready stable facts explicitly shown by that excerpt only","assumptions":"English, stable design choices only where unspecified: face, hair, apparent age, height/build and distinguishing features","clothing":"English, clothing actually worn at this evidence position, or empty when unchanged/not stated","expression":"English expression or pose only when shown, otherwise empty","weather":"English weather/environment condition only when shown, otherwise empty","lighting":"English lighting/time-of-day only when shown, otherwise empty","itemState":"English current condition/state for an item, otherwise empty","customAttributes":{"existing user-defined property name":"English evidence-grounded value for this chapter"},"timelineSummary":"concise chapter storyline for this character","stateChanges":"explicit appearance or plot-state transitions, otherwise empty","explicitStableUpdate":false}. Set gender to unknown unless evidence clearly supports male or female. Return a timelineSummary for every character so the chapter story remains visible; only put actual appearance changes in stateChanges. Fill customAttributes only for keys explicitly listed in that profile's user-defined attribute keys; never invent new keys. If the plot explicitly shows a permanent change to face, hair, height or build, set explicitStableUpdate true; otherwise it must remain false.
-            Also describe up to 4 recurring non-human subjects that a drawing must keep stable with kind:item and the same dynamic fields. Describe pets and animals by species, size, fur/feather pattern and markings; weapons by shape, length, material, hilt or blade details; props and effects by colour, shape and glow. Skip one-off background clutter.
+            For each: {"name":"exact chapter name","kind":"character|item","gender":"male|female|unknown","race":"human|alien|demon|half-demon|dog|spaceship|equipment|planet|other","aliases":["only confirmed same-person names present in evidence"],"evidence":"unique exact chapter excerpt, 4-180 chars including name","observed":"English, image-ready stable facts explicitly shown by that excerpt only","assumptions":"English, stable design choices only where unspecified: face, hair, apparent age, height/build and distinguishing features","clothing":"English, clothing actually worn at this evidence position, or empty when unchanged/not stated","expression":"English expression or pose only when shown, otherwise empty","itemState":"English current condition/state for an item, otherwise empty","customAttributes":{"existing user-defined property name":"English evidence-grounded value for this chapter"},"timelineSummary":"concise chapter storyline for this character","stateChanges":"explicit appearance or plot-state transitions, otherwise empty","explicitStableUpdate":false}. Set gender to unknown unless evidence clearly supports male or female. Return a timelineSummary for every character so the chapter story remains visible; only put actual appearance changes in stateChanges. Fill customAttributes only for keys explicitly listed in that profile's user-defined attribute keys; never invent new keys. If the plot explicitly shows a permanent change to face, hair, height or build, set explicitStableUpdate true; otherwise it must remain false.
+            Also describe up to 4 recurring non-human subjects that a drawing must keep stable with kind:item using clothing/expression/itemState only; weather and lighting belong to scene composition, not a person profile. Describe pets and animals by species, size, fur/feather pattern and markings; weapons by shape, length, material, hilt or blade details; props and effects by colour, shape and glow. Skip one-off background clutter.
             Keep observed and assumptions at most 320 characters each, dynamic fields at most 160 characters each, and timelineSummary/stateChanges at most 600 characters each. Always return stableAppearance with apparent age, face, hair, build and distinctive features when directly stated or reliably established by the existing profile. Return timelineSummary as a concise chronological chapter summary and stateChanges as explicit transitions. Distinguish dream/flashback/reincarnation/possession/disguise from waking reality; a dream mask or dream weapon must not become the waking character's clothing or face. Preserve previous clothing, weather and lighting when unchanged; only replace a field when the chapter supplies evidence of change. Use the first on-page appearance as evidence when possible. Do not infer plot, relationships, concealed identities, off-page knowledge, or future events. Do not reinterpret established or user-specified traits. Face, hair, age appearance, height and build are stable visual fields: preserve them unless the chapter provides direct evidence of a real change. Analyze chapter chronology and state transitions explicitly: dreams, disguises, masks, costumes, injuries, transformations, waking/falling asleep, time skips and changes of identity are chapter state, not permanent appearance. For example, a masked dream scene must not make the waking office worker permanently wear the mask; record the dream and waking state separately. Return timelineSummary and stateChanges when the chapter changes what is currently visible. User profiles override generated visuals. Keep scene prompts free of newly inferred character traits; these are appended separately by evidence position. Return visualProfiles:[] when there is nothing grounded.
         """
         const val MAX_INPUT_CHARS = 20_000

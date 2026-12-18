@@ -174,7 +174,7 @@ sealed interface SceneMediaIntent {
     data class EditVisualProfileAnimeReference(val bookUrl: String, val id: String, val reference: String?) : SceneMediaIntent
     data class AddVisualProfileAttribute(val bookUrl: String, val id: String, val name: String) : SceneMediaIntent
     data class EditVisualProfileAttribute(val bookUrl: String, val id: String, val name: String, val value: String) : SceneMediaIntent
-    data object ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
+    data class ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
     data class EditVisualProfileState(val id: String, val bookUrl: String, val clothing: String, val expression: String, val weather: String, val lighting: String, val itemState: String) : SceneMediaIntent
     data class AddPreset(val category: SceneMediaPresetCategory) : SceneMediaIntent
     data class UpdatePreset(val value: SceneMediaPresetEntry) : SceneMediaIntent

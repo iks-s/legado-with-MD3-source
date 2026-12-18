@@ -8,6 +8,7 @@ import io.legado.app.domain.model.SceneMediaKind
 import io.legado.app.domain.model.SceneMediaPlacement
 import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaPresetCategory
+import io.legado.app.domain.model.SceneMediaPresetEntry
 import io.legado.app.domain.model.SceneMediaPromptFormat
 import io.legado.app.domain.model.normalizeImageSize
 import io.legado.app.domain.model.SceneMediaPromptTarget
@@ -15,6 +16,7 @@ import io.legado.app.domain.model.SceneMediaSettings
 import io.legado.app.domain.model.SceneVisualProfile
 import io.legado.app.domain.model.SceneVisualState
 import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
+import java.util.UUID
 
 internal fun scenePromptSettingsSnapshot(
     settings: SceneMediaSettings,
@@ -99,7 +101,7 @@ internal fun applyScenePromptSettingsPatch(
 ): SceneMediaSettings {
     val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
-        "autoVisualProfiles", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
+        "autoVisualProfiles", "presetAdds", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
         "visualProfilePatches")
     require(args.keySet().all { it in allowed }) { "unknown scene settings field" }
     fun text(key: String, old: String): String = when {
@@ -135,6 +137,27 @@ internal fun applyScenePromptSettingsPatch(
         return value.asLong.also { require(it >= 0L) { "imageSeed must be non-negative" } }
     }
     var presets = before.presets
+    val additions = args.get("presetAdds")
+    if (additions != null) {
+        require(additions.isJsonArray && additions.asJsonArray.size() <= 20) { "presetAdds exceeds limit" }
+        val ids = presets.mapTo(mutableSetOf(), SceneMediaPresetEntry::id)
+        for (element in additions.asJsonArray) {
+            require(element.isJsonObject) { "preset addition must be an object" }
+            val entry = element.asJsonObject
+            require(entry.keySet().all { it in setOf("id", "category", "name", "text", "enabled", "target") }) { "unknown preset addition property" }
+            val id = entry.scenePromptText("id")?.trim()?.takeIf(String::isNotBlank)?.take(80) ?: UUID.randomUUID().toString()
+            require(ids.add(id)) { "duplicate preset id" }
+            val category = runCatching { SceneMediaPresetCategory.valueOf(requiredString(entry, "category")) }
+                .getOrElse { throw IllegalArgumentException("invalid preset category") }
+            val name = requiredString(entry, "name").trim().take(100)
+            val text = requiredString(entry, "text").trim().take(1000)
+            val enabledValue = entry.get("enabled")
+            require(enabledValue.isJsonPrimitive && enabledValue.asJsonPrimitive.isBoolean) { "enabled must be boolean" }
+            val target = runCatching { SceneMediaPromptTarget.valueOf(entry.get("target")?.asString ?: SceneMediaPromptTarget.ALL.name) }
+                .getOrElse { throw IllegalArgumentException("invalid prompt target") }
+            presets = presets + SceneMediaPresetEntry(id, category, name, text, enabledValue.asBoolean, target)
+        }
+    }
     val updates = args.get("presetUpdates")
     if (updates != null) {
         require(updates.isJsonArray) { "presetUpdates must be an array" }
