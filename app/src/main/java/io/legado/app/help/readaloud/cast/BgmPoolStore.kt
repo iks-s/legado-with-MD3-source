@@ -269,6 +269,10 @@ object BgmPoolStore {
     /** 能作为场景分配候选的池名（池自己开 + 分组链全开）。 */
     suspend fun enabledPoolNames(): List<String> = listPools().filter { it.usable }.map { it.name }
 
+    /** AI-facing pool catalogue: only enabled, playable track names are exposed. */
+    suspend fun enabledTrackNamesByPool(): Map<String, List<String>> =
+        enabledPoolNames().associateWith { pool -> playableTracksOfPool(pool).map { it.name } }
+
     /**
      * 池名 → 池内可播放的配乐（启用成员 ∩ 副本文件还在），顺序按配乐库顺序。
      *

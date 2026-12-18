@@ -139,7 +139,7 @@ internal fun DimensionalBookshelf(
                     position = position,
                     viewportWidth = viewportWidth,
                     selectedSlot = selectedSlot,
-                    onOpen = onOpen,
+                    onOpen = { /* Cover selection is visual; details button is the single open entry. */ },
                     onPreview = onPreview,
                     preferCache = preferCache,
                     showNumbers = showNumbers,

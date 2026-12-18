@@ -16,9 +16,12 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,12 +30,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -53,10 +58,17 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import kotlinx.collections.immutable.ImmutableList
 
-/** Same-Activity chapter-image browser. Pager swipes across cached previous/current/next chapters. */
+data class ReaderChapterImageChapter(
+    val chapterIndex: Int,
+    val title: String,
+    val semanticContent: String,
+    val images: ImmutableList<ReaderChapterImage>,
+)
+
+/** Same-Activity chapter-image browser. Swipe chapters horizontally, scroll images vertically. */
 @Composable
 fun ReaderChapterImagesPanel(
-    images: ImmutableList<ReaderChapterImage>,
+    chapters: ImmutableList<ReaderChapterImageChapter>,
     currentChapterIndex: Int = 0,
     chapterCount: Int = 0,
     chapterTitle: String = "",
@@ -64,10 +76,17 @@ fun ReaderChapterImagesPanel(
     onDismiss: () -> Unit,
     onOpen: (ReaderChapterImage) -> Unit,
     onLongPress: (ReaderChapterImage, Offset) -> Unit,
-    onOpenChapter: ((Int) -> Unit)? = null,
+    onChapterSelected: (Int) -> Unit = {},
     loadImage: suspend (ReaderChapterImage) -> Bitmap?,
 ) {
     var viewerIndex by remember { mutableStateOf(-1) }
+    val initialPage = chapters.indexOfFirst { it.chapterIndex == currentChapterIndex }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(initialPage = initialPage) { chapters.size.coerceAtLeast(1) }
+    val selectedChapter = chapters.getOrNull(pagerState.currentPage)
+    LaunchedEffect(pagerState, chapters) {
+        snapshotFlow { pagerState.settledPage }
+            .collect { page -> chapters.getOrNull(page)?.let { onChapterSelected(it.chapterIndex) } }
+    }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
         Box(Modifier.fillMaxSize().clickable(onClickLabel = stringResource(R.string.close), onClick = onDismiss))
         Surface(
@@ -78,37 +97,37 @@ fun ReaderChapterImagesPanel(
         ) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("${chapterTitle.ifBlank { stringResource(R.string.reader_chapter_images) }} · ${currentChapterIndex + 1}/$chapterCount", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                    Text("${selectedChapter?.title?.ifBlank { chapterTitle }?.ifBlank { stringResource(R.string.reader_chapter_images) } ?: stringResource(R.string.reader_chapter_images)} · ${(selectedChapter?.chapterIndex ?: currentChapterIndex) + 1}/$chapterCount", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
                 }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    TextButton(enabled = currentChapterIndex > 0, onClick = { onOpenChapter?.invoke(currentChapterIndex - 1) }) { Text(stringResource(R.string.previous_chapter)) }
-                    TextButton(enabled = currentChapterIndex < chapterCount - 1, onClick = { onOpenChapter?.invoke(currentChapterIndex + 1) }) { Text(stringResource(R.string.next_chapter)) }
-                }
-                if (images.isEmpty()) {
+                HorizontalPager(
+                    state = pagerState,
+                    modifier = Modifier.fillMaxSize().weight(1f),
+                    userScrollEnabled = chapters.size > 1,
+                ) { chapterPage ->
+                    val page = chapters.getOrNull(chapterPage)
+                    if (page == null || page.images.isEmpty()) {
                     Text(stringResource(R.string.reader_chapter_images_empty), Modifier.padding(24.dp))
-                } else {
-                    val pagerState = rememberPagerState(pageCount = { images.size })
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth().weight(1f),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                        pageSpacing = 12.dp,
-                    ) { index ->
-                        val image = images[index]
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp),
+                        ) {
+                            items(page.images, key = { "${it.chapterIndex}:${it.source}:${it.chapterPosition}" }) { image ->
+                        val index = page.images.indexOf(image)
                         val bitmap by produceState<Bitmap?>(null, image, loadImage) { value = loadImage(image) }
                         var position by remember(image) { mutableStateOf(Offset.Zero) }
-                        val description = stringResource(R.string.reader_chapter_image_number, index + 1, images.size)
-                        val excerpt = chapterImageExcerpt(image.semanticContent.ifBlank { semanticContent }, image.chapterPosition)
+                        val description = stringResource(R.string.reader_chapter_image_number, index + 1, page.images.size)
+                        val excerpt = chapterImageExcerpt(image.semanticContent.ifBlank { page.semanticContent.ifBlank { semanticContent } }, image.chapterPosition)
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(1f)
+                                    .heightIn(min = 180.dp, max = 560.dp)
                                     .onGloballyPositioned { position = it.positionInWindow() }
                                     .combinedClickable(
                                         onClickLabel = stringResource(R.string.show),
@@ -137,12 +156,13 @@ fun ReaderChapterImagesPanel(
                             }
                         }
                     }
+                        }
+                    }
                 }
-            }
         }
-        if (viewerIndex in images.indices) {
+        if (selectedChapter != null && viewerIndex in selectedChapter.images.indices) {
             ChapterImageZoomDialog(
-                images = images,
+                images = selectedChapter.images,
                 initialPage = viewerIndex,
                 loadImage = loadImage,
                 onDismiss = { viewerIndex = -1 },

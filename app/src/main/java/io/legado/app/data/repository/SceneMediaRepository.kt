@@ -870,6 +870,11 @@ class SceneMediaRepository(
             ensureStorage(options.kind)
             val mediaModel = profiles.getModelConfig(options.modelId)
                 ?: throw SceneMediaLocalException(SceneMediaIssue.IMAGE_MODEL_UNAVAILABLE)
+            if (mediaModel.modelId.isBlank() || mediaModel.provider.baseUrl.isBlank() ||
+                mediaModel.provider.apiKey.split(',').none { it.isNotBlank() }
+            ) {
+                throw SceneMediaLocalException(SceneMediaIssue.IMAGE_CONFIGURATION)
+            }
             val referenceAllowed = options.kind == SceneMediaKind.IMAGE &&
                 AiImageModels.supportsEditing(mediaModel.provider.protocol, mediaModel.capabilities)
             when (options.kind) {
@@ -914,7 +919,8 @@ class SceneMediaRepository(
                 val resumedPlans = resumedDecoded?.let { decoded ->
                     val saved = requireNotNull(savedAnalysisResponse)
                     if (paragraph == null) {
-                        persistBookVisualStyleFromAnalysis(book.bookUrl, saved)
+                        runCatching { persistBookVisualStyleFromAnalysis(book.bookUrl, saved) }
+                            .onFailure { if (it is CancellationException) throw it }
                         world = readWorldStyle(book.bookUrl)
                         if (options.useCharacterProfiles && options.autoVisualProfiles) {
                             runCatching { discoverVisualProfiles(book.bookUrl, chapter.index, content, saved) }
@@ -930,6 +936,9 @@ class SceneMediaRepository(
                     val textModel = if (options.textModelId.isBlank()) profiles.getTaskPreset(AiTaskType.CHAT)?.model
                         else profiles.getModelConfig(options.textModelId)
                     checkNotNull(textModel) { "no text model" }
+                    require(textModel.modelId.isNotBlank() && textModel.provider.baseUrl.isNotBlank() &&
+                        textModel.provider.apiKey.split(',').any { it.isNotBlank() }
+                    ) { "text model configuration is incomplete" }
                     require(AiImageModels.isTextModel(textModel.provider.protocol, textModel.modelId,
                         textModel.capabilities.joinToString(",")))
                     val roster = characters.filter {
@@ -1083,13 +1092,15 @@ class SceneMediaRepository(
                         decodePlans(response, content, options.sceneLimit, allowShortAnchors = false)
                     }
                     if (paragraph == null) {
-                        persistBookVisualStyleFromAnalysis(book.bookUrl, response)
+                        runCatching { persistBookVisualStyleFromAnalysis(book.bookUrl, response) }
+                            .onFailure { if (it is CancellationException) throw it }
                         world = readWorldStyle(book.bookUrl)
                     }
                     if (paragraph == null && options.useCharacterProfiles && options.autoVisualProfiles) {
                         try {
                             discoverVisualProfiles(book.bookUrl, chapter.index, content, response)
-                        } catch (_: SerializationException) {
+                        } catch (error: Exception) {
+                            if (error is CancellationException) throw error
                             // Optional profile metadata must not invalidate otherwise valid paid scene plans.
                         }
                         visuals = visualProfiles(book.bookUrl)
@@ -1680,13 +1691,7 @@ class SceneMediaRepository(
     private fun decodePlans(response: String, chapter: String, limit: Int, allowShortAnchors: Boolean = false): List<SceneMediaPlan> =
         decodeSceneMediaPlans(response, chapter, limit, allowShortAnchors)
 
-    private fun extractJsonObject(response: String): String {
-        val text = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
-        val start = text.indexOf('{')
-        val end = text.lastIndexOf('}')
-        require(start >= 0 && end > start) { "AI response has no JSON object" }
-        return text.substring(start, end + 1)
-    }
+    private fun extractJsonObject(response: String): String = extractSceneJsonObject(response)
 
     private fun characterInText(profile: BookCharacterProfile, chapter: String): Boolean =
         profile.name.isNotBlank() && (profile.name in chapter ||

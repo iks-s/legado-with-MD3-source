@@ -105,6 +105,7 @@ class AiCastAssignUseCase(
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { VoicePoolStore.enabledPoolNames() }
         val bgmPools = if (assignScene) withContext(Dispatchers.IO) { BgmPoolStore.enabledPoolNames() } else emptyList()
+        val bgmTracks = if (assignScene) withContext(Dispatchers.IO) { BgmPoolStore.enabledTrackNamesByPool() } else emptyMap()
         val preset = withContext(Dispatchers.IO) { AiCastPresetStore.resolvePreset(presetId) }
         val modeInstruction = when (assignmentMode) {
             RoleAssignmentMode.DialogueOnly -> "Only dialogue anchors are assignable. Every non-dialogue paragraph remains narration and is not returned. A quoted noun, title, slogan, book name, place name, product name, or phrase inside quotation marks is not speech unless the surrounding prose clearly shows a person speaking it; leave such anchors as narration and never create a character for the quoted phrase."
@@ -115,7 +116,7 @@ class AiCastAssignUseCase(
             temporaryInstruction = listOf(
                 temporaryInstruction,
                 modeInstruction,
-                if (assignScene) "同时根据 bgmParagraphs 与 bgmPools 返回 scenes 数组，每个场景为 {i:段落序号,pool:音乐池名}；只返回真正需要切换的段落，pool 必须逐字来自 bgmPools。" else "",
+                if (assignScene) "同时根据 bgmParagraphs、bgmPools 和 bgmTracks 返回 scenes 数组，每个场景为 {i:段落序号,pool:音乐池名,track:具体曲目名}；track 必须逐字来自该 pool 的 bgmTracks，只有确实需要切换的段落才返回。" else "",
             ).filter(String::isNotBlank).joinToString("\n"),
         )
         val failed = ArrayList<Int>()
@@ -158,6 +159,7 @@ class AiCastAssignUseCase(
                     assignmentMode = assignmentMode,
                     assignScene = assignScene,
                     bgmPools = bgmPools,
+                    bgmTracks = bgmTracks,
                     onStream = onStream,
                 )
             }.exceptionOrNull()
@@ -226,6 +228,7 @@ class AiCastAssignUseCase(
         assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
         assignScene: Boolean = false,
         bgmPools: List<String> = emptyList(),
+        bgmTracks: Map<String, List<String>> = emptyMap(),
         onStream: suspend (AiCastStream) -> Unit,
     ) = withContext(Dispatchers.IO) {
         // isValidName 走标记语法，先装载用户配置的符号
@@ -322,8 +325,8 @@ class AiCastAssignUseCase(
         } else ""
         val combinedSystemPrompt = if (includeBgm) {
             systemPrompt + "\n\n背景音乐场景要求：\n" + AiCastPresetStore.scenePrompt() +
-                "\n在合并请求中，pools 是角色声音池，bgmPools 是背景音乐池；scenes.pool 只能逐字取自 bgmPools。" +
-                "\n\n本次为合并请求：只返回一个 JSON，结构必须为 {\"assignments\":[...],\"memory\":\"...\",\"scenes\":[{\"i\":段落序号,\"pool\":\"可用音乐池\"}]}。必须同时包含 assignments、memory、scenes；不要返回单独场景 JSON。"
+                "\n在合并请求中，pools 是角色声音池，bgmPools 是背景音乐池，bgmTracks 是每个音乐池的可用曲目；scenes.pool 和 scenes.track 只能逐字取自对应列表。" +
+                "\n\n本次为合并请求：只返回一个 JSON，结构必须为 {\"assignments\":[...],\"memory\":\"...\",\"scenes\":[{\"i\":段落序号,\"pool\":\"可用音乐池\",\"track\":\"该池内具体曲目名\"}]}。必须同时包含 assignments、memory、scenes；不要返回单独场景 JSON。"
         } else systemPrompt
         var previousSpeakers = emptyList<AiCastPayload.Speaker>()
         for ((windowIndex, window) in requestWindows.withIndex()) {
@@ -353,6 +356,7 @@ class AiCastAssignUseCase(
                 previousSpeakers = previousSpeakers,
                 bookMemory = bookMemory,
                 bgmPools = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) bgmPools else emptyList(),
+                bgmTracks = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) bgmTracks else emptyMap(),
                 bgmParagraphs = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) bgmParagraphs else emptyList(),
                 bgmPreviousPool = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) previousBgmPool else "",
             )
@@ -391,7 +395,8 @@ class AiCastAssignUseCase(
                     val pool = bgmPools.firstOrNull { it == scene.pool } ?: return@forEach
                     if (bgmParagraphs.none { it.ordinal == scene.i }) return@forEach
                     if (writtenBgmOrdinals.any { kotlin.math.abs(scene.i - it) < 10 }) return@forEach
-                    BgmSceneStore.put(book.bookUrl, chapterIndex, scene.i, pool, "")
+                    val track = scene.track.trim().takeIf { it in bgmTracks[pool].orEmpty() }.orEmpty()
+                    BgmSceneStore.put(book.bookUrl, chapterIndex, scene.i, pool, track)
                     writtenBgmOrdinals += scene.i
                     wroteBgmScene = true
                 }
@@ -887,12 +892,13 @@ private object AiCastPayload {
         @SerializedName("previousSpeakers") val previousSpeakers: List<Speaker>,
         @SerializedName("bookMemory") val bookMemory: String,
         @SerializedName("bgmPools") val bgmPools: List<String> = emptyList(),
-        @SerializedName("bgmParagraphs") val bgmParagraphs: List<SceneParagraph> = emptyList(),
+        @SerializedName("bgmTracks") val bgmTracks: Map<String, List<String>> = emptyMap(),
+         @SerializedName("bgmParagraphs") val bgmParagraphs: List<SceneParagraph> = emptyList(),
         @SerializedName("bgmPreviousPool") val bgmPreviousPool: String = "",
     )
 
     data class SceneParagraph(@SerializedName("i") val ordinal: Int, @SerializedName("text") val text: String)
-    data class Scene(val i: Int, val pool: String)
+    data class Scene(val i: Int, val pool: String, val track: String = "")
     data class Assignment(val i: Int, val name: String, val pool: String)
     data class Response(val assignments: List<Assignment>, val memory: String?, val scenes: List<Scene> = emptyList())
 }

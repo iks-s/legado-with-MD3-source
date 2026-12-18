@@ -19,7 +19,12 @@ object CastVoicePicker {
         val picked = character.voiceId.isNotBlank()
         val currentVoice = if (picked) appDb.readAloudVoiceDao.getVoice(character.voiceId) else null
         val stale = picked && currentVoice?.let { it.enabled && it.available && !it.excluded } != true
-        if (picked && !stale) return character
+        if (picked && !stale) {
+            // AI/imported cast rows can contain a valid voiceId while the authoritative binding
+            // row is missing. Reconcile it before the casting list reads bindings.
+            syncBinding(character, force = false)
+            return character
+        }
         // 没选过音色的角色只在多角色朗读/分配表开启时才补；音色被删掉的必须换，
         // 不换就永远卡在配音页那句「已指定的声音不可用」，朗读也拿不到角色音
         if (!picked && !ReadConfig.useMultiSpeaker && !ReadConfig.multiRoleCast) return character

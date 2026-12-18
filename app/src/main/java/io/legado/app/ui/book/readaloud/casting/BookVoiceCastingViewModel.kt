@@ -13,6 +13,7 @@ import io.legado.app.domain.usecase.AssignSpeechLeadCharacterUseCase
 import io.legado.app.feature.readaloud.casting.LeadCharacterOptionUi
 import io.legado.app.feature.reader.core.cast.CastMarkers
 import io.legado.app.help.readaloud.cast.BookCastStore
+import io.legado.app.help.readaloud.cast.CastVoicePicker
 import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.ui.book.knowledge.deleteCharacterAvatar
 import kotlinx.collections.immutable.toImmutableList
@@ -78,7 +79,7 @@ class BookVoiceCastingViewModel(
                     // 人物档案与配音角色是同一批人：rowsForBook 会双向补齐缺的那一边
                     // （只有档案的补成角色、只有角色的补出档案），所以先跑它再读列表，
                     // 否则老角色会在这页显示成「还没有人物档案」。
-                    val rows = BookCastStore.rowsForBook(bookUrl).associateBy { it.id }
+                    val rows = BookCastStore.rowsForBook(bookUrl).map { CastVoicePicker.ensureVoice(it) }.associateBy { it.id }
                     engineNames = VoicePoolStore.voiceEngineNames()
                     // 取满 500（与 prune/ensure 那几处同一口径）：DAO 是 `order by updatedAt desc
                     // limit :limit`，要的少了就把最久没动过的角色静默截掉，而每分配一章都可能多建几条。

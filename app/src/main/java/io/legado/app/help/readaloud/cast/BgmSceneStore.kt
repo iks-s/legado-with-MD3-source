@@ -201,8 +201,8 @@ object BgmSceneStore {
     suspend fun resolve(mark: BgmSceneMark): Resolved? {
         if (!mark.enabled) return null
         mark.trackName.trim().takeIf { it.isNotEmpty() }?.let { name ->
-            val track = BgmPoolStore.list().firstOrNull { it.name == name && it.enabled }
-                ?.takeIf { File(it.path).exists() }
+            val track = BgmPoolStore.playableTracksOfPool(mark.poolName)
+                .firstOrNull { it.name == name }
             if (track != null) return Resolved(track.path, track.volume.coerceIn(0f, 1f))
         }
         mark.poolName.trim().takeIf { it.isNotEmpty() }?.let { pool ->

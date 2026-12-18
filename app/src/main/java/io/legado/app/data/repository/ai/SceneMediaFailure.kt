@@ -155,7 +155,32 @@ private fun boundedRetryAfterMillis(value: String?): Long? = value?.trim()?.toLo
 private const val MAX_IMAGE_RETRY_AFTER_SECONDS = 120L
 
 internal fun parseSceneMediaJson(bytes: ByteArray): JsonObject = decodeSceneMediaPayload {
-    JsonParser.parseString(bytes.toString(Charsets.UTF_8)).asJsonObject
+    JsonParser.parseString(extractJsonObject(bytes.toString(Charsets.UTF_8))).asJsonObject
+}
+
+private fun extractJsonObject(text: String): String {
+    var start = -1
+    var depth = 0
+    var quoted = false
+    var escaped = false
+    for (index in text.indices) {
+        val char = text[index]
+        if (quoted) {
+            if (escaped) escaped = false
+            else if (char == '\\') escaped = true
+            else if (char == '"') quoted = false
+            continue
+        }
+        if (char == '"') quoted = true
+        else if (char == '{') {
+            if (depth == 0) start = index
+            depth++
+        } else if (char == '}' && depth > 0) {
+            depth--
+            if (depth == 0 && start >= 0) return text.substring(start, index + 1)
+        }
+    }
+    throw JsonParseException("No complete JSON object")
 }
 
 internal inline fun <T> decodeSceneMediaPayload(decode: () -> T): T = try {

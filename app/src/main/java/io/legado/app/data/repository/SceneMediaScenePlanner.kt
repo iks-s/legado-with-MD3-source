@@ -50,7 +50,7 @@ internal fun decodeSceneMediaPlans(
     limit: Int,
     allowShortAnchors: Boolean = false,
 ): List<SceneMediaPlan> {
-    val body = response.trim().removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+    val body = extractSceneJsonObject(response)
     val scenes = sceneCandidateJson.decodeFromString<SceneCandidates>(body).scenes
     fun normalize(value: String) = value.filter(Char::isLetterOrDigit).map(Char::lowercaseChar).joinToString("")
     val normalizedChapter = normalize(chapter)
@@ -161,4 +161,34 @@ internal fun decodeSceneMediaPlans(
         if (valid.isEmpty() && scenes.any { it.prompt.isNotBlank() }) SceneMediaIssue.SCENE_ANCHOR else SceneMediaIssue.SCENE_EMPTY,
     )
     return plans
+}
+
+/** Extract the first balanced JSON object while ignoring braces inside JSON strings. */
+internal fun extractSceneJsonObject(response: String): String {
+    val text = response.trim()
+    var start = -1
+    var depth = 0
+    var inString = false
+    var escaped = false
+    for (index in text.indices) {
+        val char = text[index]
+        if (inString) {
+            if (escaped) escaped = false
+            else if (char == '\\') escaped = true
+            else if (char == '"') inString = false
+            continue
+        }
+        if (char == '"') {
+            inString = true
+            continue
+        }
+        if (char == '{') {
+            if (depth == 0) start = index
+            depth++
+        } else if (char == '}' && depth > 0) {
+            depth--
+            if (depth == 0 && start >= 0) return text.substring(start, index + 1)
+        }
+    }
+    throw IllegalArgumentException("AI response has no complete JSON object")
 }

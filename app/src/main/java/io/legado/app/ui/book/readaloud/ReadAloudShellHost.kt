@@ -10,13 +10,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.legado.app.domain.gateway.PlaybackCapsuleGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
-import io.legado.app.domain.model.PlaybackCapsuleSource
 import io.legado.app.domain.model.PlaybackCapsuleState
 import io.legado.app.ui.book.read.ReadAloudCapsule
 import io.legado.app.ui.book.readaloud.morph.LocalReadAloudMorph
@@ -34,7 +32,6 @@ fun ReadAloudShellHost(
     onOpenPlayer: (PlaybackCapsuleState) -> Unit,
 ) {
     val playerState by playbackGateway.state.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val morph = LocalReadAloudMorph.current
     val settings by settingsGateway.settings.collectAsStateWithLifecycle(
         settingsGateway.currentSettings
@@ -59,28 +56,23 @@ fun ReadAloudShellHost(
                     author = displayState.author,
                     coverPath = displayState.coverPath,
                     sourceOrigin = displayState.sourceOrigin,
-                     currentText = displayState.currentText,
+                     isPaused = displayState.isPaused,
+                     currentText = if (displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud) displayState.currentText else "",
                      currentTextOffset = displayState.currentTextOffset,
-                     nextText = displayState.nextText,
+                     nextText = if (displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud) displayState.nextText else "",
                      chapterTitle = displayState.chapterTitle,
                      speakerName = displayState.speakerName,
                      showFloatingLyrics = displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud,
-                     floatingTextOnly = displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud,
-                    isPaused = displayState.isPaused,
-                    offsetXDp = settings.capsuleOffsetX,
+                     offsetXDp = settings.capsuleOffsetX,
                     offsetYDp = settings.capsuleOffsetY,
                     progress = displayState.progress,
                     autoCollapse = settings.capsuleAutoCollapse,
-                     floatingLyricsLocked = settings.floatingLyricsLocked,
-                     floatingLyricsFontSize = settings.floatingLyricsFontSize,
+                    capsuleOpacity = settings.capsuleOpacity,
+                    capsuleTextColorDay = settings.capsuleTextColorDay,
+                     capsuleTextColorNight = settings.capsuleTextColorNight,
                      floatingLyricsTextColorDay = settings.floatingLyricsTextColorDay,
                      floatingLyricsTextColorNight = settings.floatingLyricsTextColorNight,
                      floatingLyricsShowNext = settings.floatingLyricsShowNext,
-                     onPreviousChapter = { if (!previewOnly && displayState.source == PlaybackCapsuleSource.ReadAloud) io.legado.app.model.ReadAloud.previousChapter(context) },
-                     onNextChapter = { if (!previewOnly && displayState.source == PlaybackCapsuleSource.ReadAloud) io.legado.app.model.ReadAloud.nextChapter(context) },
-                    capsuleOpacity = settings.capsuleOpacity,
-                    capsuleTextColorDay = settings.capsuleTextColorDay,
-                    capsuleTextColorNight = settings.capsuleTextColorNight,
                     onPositionChanged = onCapsulePositionChanged,
                     onTogglePause = { playerState.source?.let(playbackGateway::togglePause) },
                     onStop = { playerState.source?.let(playbackGateway::stop) },

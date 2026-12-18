@@ -270,8 +270,14 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
             return
         }
         playAfterTtsInit = false
-        val tts = textToSpeech ?: return
-        if (!requestFocus()) return
+        val tts = textToSpeech ?: run {
+            pauseReadAloud()
+            return
+        }
+        if (!requestFocus()) {
+            pauseReadAloud()
+            return
+        }
         if (contentList.isEmpty()) {
             AppLog.putDebug("朗读列表为空")
             preparePlayback()

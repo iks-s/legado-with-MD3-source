@@ -909,17 +909,35 @@ fun ReadBookRouteScreen(
                                     val source by controller.chapterImagesSource.collectAsStateWithLifecycle()
                                      val chapterImagesRevision by controller.chapterImagesRevision.collectAsStateWithLifecycle()
                                     LaunchedEffect(sheet) { controller.refreshChapterImagesSource() }
-                                    LaunchedEffect(state.book?.bookUrl, state.durChapterIndex, sheet) {
-                                        if (state.book?.bookUrl != sheet.bookUrl || state.durChapterIndex != sheet.chapterIndex) {
+                                    LaunchedEffect(state.book?.bookUrl, sheet) {
+                                        if (state.book?.bookUrl != sheet.bookUrl) {
                                             viewModel.onIntent(ReadBookIntent.DismissChapterImages)
                                         }
                                     }
-                                    val images by androidx.compose.runtime.produceState<kotlinx.collections.immutable.ImmutableList<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>>(
-                                        kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>(), source, sheet, chapterImagesRevision,
+                                    val chapters by androidx.compose.runtime.produceState<kotlinx.collections.immutable.ImmutableList<io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter>>(
+                                         kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter>(), source, sheet, chapterImagesRevision,
                                     ) {
                                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                            controller.chapterImagesSources()
-                                                 .flatMap { it.chapterImages() }
+                                             val cached = controller.chapterImagesSources()
+                                                 .map { chapterSource ->
+                                                     val images = chapterSource.chapterImages().toImmutableList()
+                                                     io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(
+                                                         chapterIndex = chapterSource.chapterIndex,
+                                                         title = chapterSource.title,
+                                                         semanticContent = chapterSource.semanticContent,
+                                                         images = images,
+                                                     )
+                                                 }
+                                                 .associateBy { it.chapterIndex }
+                                             val total = state.book?.totalChapterNum ?: 0
+                                             val loaded = cached.values.toList()
+                                             val boundaryPlaceholders = listOfNotNull(
+                                                 loaded.minOfOrNull { it.chapterIndex }?.minus(1)?.takeIf { it >= 0 }
+                                                     ?.let { index -> io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(index, "", "", kotlinx.collections.immutable.persistentListOf()) },
+                                                 loaded.maxOfOrNull { it.chapterIndex }?.plus(1)?.takeIf { it < total }
+                                                     ?.let { index -> io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(index, "", "", kotlinx.collections.immutable.persistentListOf()) },
+                                             )
+                                             (loaded + boundaryPlaceholders).associateBy { it.chapterIndex }.values.sortedBy { it.chapterIndex }
                                                  .toImmutableList()
                                         }
                                     }
@@ -928,16 +946,16 @@ fun ReadBookRouteScreen(
                                             { image -> controller.loadChapterImage(image) }
                                         }
                                     if (visible) io.legado.app.feature.reader.chapterimages.ReaderChapterImagesPanel(
-                                        images = images,
+                                         chapters = chapters,
                                          currentChapterIndex = state.durChapterIndex,
                                          chapterCount = state.book?.totalChapterNum ?: 0,
                                          chapterTitle = source?.title.orEmpty(),
                                          semanticContent = source?.semanticContent.orEmpty(),
                                         onDismiss = dismissSheet,
-                                        onOpen = controller::openChapterImage,
-                                        onLongPress = { image, position -> controller.onChapterImageLongPress(image, position.x, position.y) },
-                                         onOpenChapter = controller::openChapterImagesChapter,
-                                        loadImage = loadImage,
+                                         onOpen = controller::openChapterImage,
+                                         onLongPress = { image, position -> controller.onChapterImageLongPress(image, position.x, position.y) },
+                                         onChapterSelected = controller::openChapterImagesChapter,
+                                         loadImage = loadImage,
                                     )
                                 }
                                 is ReadBookSheet.BookNavigation -> {

@@ -321,7 +321,9 @@ abstract class BaseReadAloudService : BaseService(),
         stopRequested = false
         stopAutomaticCast = automaticCast::stop
         isRun = true
-        pause = false
+        // A service session exists before the first TTS item is prepared. Keep the public
+        // playback state paused until the concrete engine successfully starts speaking.
+        pause = true
         get<PlaybackCapsuleGateway>(PlaybackCapsuleGateway::class.java).setSessionAvailable(
             PlaybackCapsuleSource.ReadAloud,
             true
@@ -334,7 +336,7 @@ abstract class BaseReadAloudService : BaseService(),
         observeMediaControlSettings()
         initBroadcastReceiver()
         initPhoneStateListener()
-        upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PLAYING)
+        upMediaSessionPlaybackState(PlaybackStateCompat.STATE_PAUSED)
         applyPersistedTimer()
         execute {
             ImageLoader

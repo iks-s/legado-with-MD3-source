@@ -7,7 +7,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,21 +69,18 @@ private fun AiCastAutoSettings(state: AiCastAutoUiState, onIntent: (AiCastAutoIn
             title = stringResource(R.string.feature_reading_cast_auto_title),
             description = stringResource(R.string.feature_reading_cast_auto_summary),
             checked = state.readingEnabled,
-            color = Color.Transparent,
             onCheckedChange = { onIntent(AiCastAutoIntent.SetReadingEnabled(it)) },
         )
         TinySwitchSettingItem(
             title = stringResource(R.string.feature_readaloud_cast_auto_title),
             description = stringResource(R.string.feature_readaloud_cast_auto_summary),
             checked = state.enabled,
-            color = Color.Transparent,
             onCheckedChange = { onIntent(AiCastAutoIntent.SetEnabled(it)) },
         )
         TinySwitchSettingItem(
             title = stringResource(R.string.feature_readaloud_cast_auto_bgm),
             description = stringResource(R.string.feature_readaloud_cast_auto_bgm_summary),
             checked = state.assignBgm,
-            color = Color.Transparent,
             onCheckedChange = { onIntent(AiCastAutoIntent.SetAssignBgm(it)) },
         )
         TinySliderSettingItem(
@@ -94,7 +90,6 @@ private fun AiCastAutoSettings(state: AiCastAutoUiState, onIntent: (AiCastAutoIn
             valueRange = 0f..100f,
             steps = 99,
             enabled = state.enabled || state.readingEnabled,
-            color = Color.Transparent,
             onValueChange = { preview = it },
             onValueChangeFinished = { onIntent(AiCastAutoIntent.SetAheadChapters(preview.roundToInt())) },
         )
