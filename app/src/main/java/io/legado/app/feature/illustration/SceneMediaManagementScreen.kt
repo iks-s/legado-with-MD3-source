@@ -370,7 +370,9 @@ private fun SceneMediaTaskCard(
                     )
                 }
             }
-            if (task.analysisRequest.isNotBlank() || task.analysisReasoning.isNotBlank() || task.analysisResponse.isNotBlank()) {
+            if (task.analysisRequest.isNotBlank() || task.analysisReasoning.isNotBlank() || task.analysisResponse.isNotBlank() ||
+                task.imageRequest.isNotBlank() || task.imageResponse.isNotBlank()
+            ) {
                 var diagnosticsExpanded by rememberSaveable(task.key) { mutableStateOf(false) }
                 SecondaryButton(
                     text = stringResource(if (diagnosticsExpanded) R.string.scene_media_analysis_hide else R.string.scene_media_analysis_show),
@@ -388,6 +390,14 @@ private fun SceneMediaTaskCard(
                     if (task.analysisResponse.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_analysis_response), style = LegadoTheme.typography.titleSmall)
                         AppText(task.analysisResponse)
+                    }
+                    if (task.imageRequest.isNotBlank()) {
+                        AppText(stringResource(R.string.scene_media_image_request), style = LegadoTheme.typography.titleSmall)
+                        AppText(task.imageRequest)
+                    }
+                    if (task.imageResponse.isNotBlank()) {
+                        AppText(stringResource(R.string.scene_media_image_response), style = LegadoTheme.typography.titleSmall)
+                        AppText(task.imageResponse)
                     }
                 }
             }

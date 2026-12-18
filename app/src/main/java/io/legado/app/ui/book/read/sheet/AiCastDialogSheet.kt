@@ -43,6 +43,7 @@ import io.legado.app.domain.gateway.AiProfileGateway
 import io.legado.app.domain.model.AiReasoningLevel
 import io.legado.app.domain.model.AiTaskType
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
+import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.RoleAssignmentMode
 import io.legado.app.help.readaloud.cast.AiCastPresetUi
 import io.legado.app.help.readaloud.cast.AiCastProgress
@@ -122,8 +123,11 @@ fun AiCastDialogSheet(
     var roleAssignmentMode by remember(show) { mutableStateOf(AiCastPresetStore.savedRoleAssignmentMode()) }
     // 思考过程永远回显，只是默认收起（见 thinkingOpen）；这一行才是真的决定模型想多久
     var reasoningLevel by remember { mutableStateOf(AiReasoningLevel.AUTO) }
-    // 角色分配默认同时识别背景音乐；用户仍可关闭，避免必须再发起第二个请求。
-    var assignScene by remember { mutableStateOf(true) }
+    // 角色分配的 BGM 场景开关沿用自动分配设置，退出弹层后不会被默认值重新打开。
+    var assignScene by remember(show) { mutableStateOf(if (sceneOnly) true else AiCastAutoStore.settings.value.assignBgm) }
+    LaunchedEffect(show, sceneOnly) {
+        if (show) assignScene = if (sceneOnly) true else AiCastAutoStore.settings.value.assignBgm
+    }
     var extraChapters by remember { mutableIntStateOf(0) }
     // 范围模式：起止章直接选（章号从 1 开始填，与听书下载同一套口径），关掉就是「当前章 + 追加章节数」
     var byRange by remember { mutableStateOf(false) }
@@ -773,7 +777,10 @@ fun AiCastDialogSheet(
                             checked = assignScene,
                             enabled = !running,
                             color = LegadoTheme.colorScheme.surfaceContainerLow,
-                            onCheckedChange = { assignScene = it },
+                            onCheckedChange = {
+                                assignScene = it
+                                AiCastAutoStore.update { state -> state.copy(assignBgm = it) }
+                            },
                         )
                     }
                     if (assignScene && !sceneOnly) {

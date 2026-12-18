@@ -346,6 +346,9 @@ class SceneMediaRepository(
         val analysisRequest: String = "",
         val analysisReasoning: String = "",
         val analysisResponse: String = "",
+        /** Safe, non-secret image request/response diagnostics for failed generation tasks. */
+        val imageRequest: String = "",
+        val imageResponse: String = "",
     ) {
         val failure: String? get() = error ?: if (inFlight) "上次生成中断，可能已计费" else null
 
@@ -382,6 +385,8 @@ class SceneMediaRepository(
         val analysisRequest: String = "",
         val analysisReasoning: String = "",
         val analysisResponse: String = "",
+        val imageRequest: String = "",
+        val imageResponse: String = "",
     )
 
     private val historyRevisionState = MutableStateFlow(0L)
@@ -544,9 +549,11 @@ class SceneMediaRepository(
                     }, task.updatedAt, task.startedAt, task.finishedAt, task.stage,
                     // Keep blank entries so a cleared prompt stays addressable and indices are stable.
                     prompts = task.assets.map { it.prompt } + listOfNotNull(task.pending?.prompt),
-                    analysisRequest = task.analysisRequest,
-                    analysisReasoning = task.analysisReasoning,
-                    analysisResponse = task.analysisResponse,
+                     analysisRequest = task.analysisRequest,
+                     analysisReasoning = task.analysisReasoning,
+                     analysisResponse = task.analysisResponse,
+                     imageRequest = task.imageRequest,
+                     imageResponse = task.imageResponse,
                 )
             }
             .sortedWith(compareByDescending<SceneMediaTaskRecord> { it.updatedAt }.thenBy { it.chapterIndex })
@@ -1244,13 +1251,26 @@ class SceneMediaRepository(
                     if (asset.promptResponse.isBlank()) {
                         val requestText = formatSceneAnalysisRequest(promptRequest)
                         asset = asset.copy(promptRequest = requestText)
-                        task = task.copy(inFlight = true, error = null, pending = asset, stage = "生成最终提示词", updatedAt = System.currentTimeMillis()).also { save(key, it) }
+                        task = task.copy(
+                            imageRequest = "finalPromptRequest:\n${requestText.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
+                            imageResponse = "",
+                            inFlight = true,
+                            error = null,
+                            pending = asset,
+                            stage = "生成最终提示词",
+                            updatedAt = System.currentTimeMillis(),
+                        ).also { save(key, it) }
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         awaitRequestSlot()
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         val answer = text.generate(promptRequest).getOrThrow().text
                         asset = asset.copy(promptResponse = answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS))
-                        task = task.copy(pending = asset, stage = "整理正反面提示词", updatedAt = System.currentTimeMillis()).also { save(key, it) }
+                        task = task.copy(
+                            imageResponse = "finalPromptResponse:\n${answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
+                            pending = asset,
+                            stage = "整理正反面提示词",
+                            updatedAt = System.currentTimeMillis(),
+                        ).also { save(key, it) }
                     }
                     val promptResponse = try {
                         json.decodeFromString<ScenePromptResponse>(extractJsonObject(asset.promptResponse))
@@ -1289,19 +1309,33 @@ class SceneMediaRepository(
                             ensureStorage(options.kind)
                             awaitRequestSlot()
                             if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
-                            val result = images.generate(
-                                 AiImageRequest(
-                                     model = mediaModel,
-                                     prompt = asset.prompt,
-                                     negativePrompt = asset.negativePrompt.takeIf(String::isNotBlank),
-                                     imageSize = options.imageSize,
-                                      timeoutMillis = options.imageTimeoutSeconds * 1000L,
-                                     image = reference,
-                                     aspectRatio = options.imageAspectRatio,
-                                     seed = options.imageSeed,
-                                 )
-                             )
+                            val imageRequest = AiImageRequest(
+                                model = mediaModel,
+                                prompt = asset.prompt,
+                                negativePrompt = asset.negativePrompt.takeIf(String::isNotBlank),
+                                imageSize = options.imageSize,
+                                timeoutMillis = options.imageTimeoutSeconds * 1000L,
+                                image = reference,
+                                aspectRatio = options.imageAspectRatio,
+                                seed = options.imageSeed,
+                            )
+                            val requestSummary = "protocol=${mediaModel.provider.protocol}; model=${mediaModel.modelId}; " +
+                                "reference=${reference != null}; aspectRatio=${options.imageAspectRatio}; imageSize=${options.imageSize.ifBlank { "default" }}; " +
+                                "promptChars=${asset.prompt.length}; negativePromptChars=${asset.negativePrompt.length}; timeoutMs=${imageRequest.timeoutMillis}\n" +
+                                "finalPromptRequest:\n${asset.promptRequest.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}\n"
+                            task = task.copy(imageRequest = requestSummary, imageResponse = "", pending = asset).also { save(key, it) }
+                            val result = try {
+                                images.generate(imageRequest)
+                            } catch (error: Exception) {
+                                val responseSummary = io.legado.app.data.repository.ai.safeSceneMediaFailure("图片服务请求", error)
+                                task = task.copy(imageResponse = responseSummary, pending = asset).also { save(key, it) }
+                                throw error
+                            }
                             asset = asset.copy(seed = result.seed)
+                            task = task.copy(
+                                imageResponse = "generationHttpStatus=${result.generationHttpStatus}; downloadHttpStatus=${result.downloadHttpStatus}; mimeType=${result.mimeType ?: "unknown"}; bytes=${result.bytes.size}; seed=${result.seed ?: "not-returned"}",
+                                pending = asset,
+                            ).also { save(key, it) }
                             stage = "保存图片"
                             atomicWrite(poster) { it.write(result.bytes) }
                             task = task.copy(pending = asset).also { save(key, it) }

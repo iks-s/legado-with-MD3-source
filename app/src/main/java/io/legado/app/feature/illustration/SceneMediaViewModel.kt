@@ -54,6 +54,8 @@ data class SceneMediaTaskUi(
     val analysisRequest: String = "",
     val analysisReasoning: String = "",
     val analysisResponse: String = "",
+    val imageRequest: String = "",
+    val imageResponse: String = "",
     val seed: Long? = null,
 )
 
@@ -408,7 +410,8 @@ class SceneMediaViewModel(
                     if (r.complete) "Complete" else r.error ?: "Pending", r.error, r.retryable,
                     r.assets.map { SceneMediaAssetUi(it.id, it.kind, it.previewUri, it.videoUri, it.prompt, it.seed, it.negativePrompt) }.toImmutableList(),
                     r.updatedAt, r.startedAt, r.finishedAt, r.stage, r.prompts.toImmutableList(), r.prompts.map { promptTranslations[it] ?: it }.toImmutableList(),
-                    r.analysisRequest, r.analysisReasoning, r.analysisResponse, r.assets.firstNotNullOfOrNull { it.seed })
+                     r.analysisRequest, r.analysisReasoning, r.analysisResponse, r.imageRequest, r.imageResponse,
+                     r.assets.firstNotNullOfOrNull { it.seed })
             }.toImmutableList()) }
         }
     }
