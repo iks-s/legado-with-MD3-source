@@ -33,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -720,7 +719,7 @@ fun AiCastDialogSheet(
                         description = stringResource(R.string.ai_cast_reassign_summary),
                         checked = reassign,
                         enabled = !running,
-                        color = Color.Transparent,
+                        color = LegadoTheme.colorScheme.surfaceContainerLow,
                         onCheckedChange = { reassign = it },
                     )
                     // 显示与写入都走同一份预设（见上面 aiModels 的注释）：这里换完，下一趟分配就是新模型
@@ -773,7 +772,7 @@ fun AiCastDialogSheet(
                             title = stringResource(R.string.ai_cast_assign_scene),
                             checked = assignScene,
                             enabled = !running,
-                            color = Color.Transparent,
+                            color = LegadoTheme.colorScheme.surfaceContainerLow,
                             onCheckedChange = { assignScene = it },
                         )
                     }
@@ -873,7 +872,7 @@ fun AiCastDialogSheet(
                             valueRange = 0f..100f,
                             steps = 99,
                             enabled = !running,
-                            color = Color.Transparent,
+                            color = LegadoTheme.colorScheme.surfaceContainerLow,
                             onValueChange = { extraChapters = it.toInt() },
                         )
                     }

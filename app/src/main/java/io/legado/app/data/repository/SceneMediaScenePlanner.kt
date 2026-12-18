@@ -125,7 +125,11 @@ internal fun decodeSceneMediaPlans(
     // Preserve legacy unscored output and explicit paragraph selection. Automatic scored output
     // must not spend an image slot on an undrawable scene just because its region is otherwise empty.
     val scored = valid.any { it.narrativeImpact > 0 || it.visualClarity > 0 }
-    val drawable = if (scored && !allowShortAnchors) valid.filter { it.visualClarity >= 5 } else valid
+    val drawable = if (scored && !allowShortAnchors) {
+        // A model's confidence score is advisory. Never turn a chapter into an empty
+        // generation task merely because every otherwise-valid candidate scored below 5.
+        valid.filter { it.visualClarity >= 5 }.ifEmpty { valid }
+    } else valid
     val ranked = if (scored) drawable.sortedWith(
         compareByDescending<SceneCandidate> { it.visualClarity >= 5 }
             .thenByDescending { it.narrativeImpact }.thenByDescending { it.visualClarity },

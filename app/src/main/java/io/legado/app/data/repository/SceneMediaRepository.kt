@@ -1056,19 +1056,27 @@ class SceneMediaRepository(
                     currentCoroutineContext().ensureActive()
                     val decoded = try {
                         decodePlans(response, content, options.sceneLimit, allowShortAnchors = paragraph != null)
-                    } catch (error: SceneMediaLocalException) {
-                        // One corrective attempt: most anchor failures come from a paraphrase or a
-                        // quote wrapped in quotation marks, so ask for verbatim copies once.
-                        if (paragraph != null || error.issue != SceneMediaIssue.SCENE_ANCHOR) throw error
+                    } catch (error: Exception) {
+                        // One corrective attempt handles paraphrased anchors, empty scene arrays and
+                        // responses wrapped in prose/invalid JSON. Request a minimal, source-grounded
+                        // scene instead of making the user guess whether the model was too strict.
+                        val recoverable = when (error) {
+                            is SceneMediaLocalException -> error.issue == SceneMediaIssue.SCENE_ANCHOR ||
+                                error.issue == SceneMediaIssue.SCENE_EMPTY ||
+                                error.issue == SceneMediaIssue.INVALID_RESPONSE
+                            is SerializationException, is IllegalArgumentException -> true
+                            else -> false
+                        }
+                        if (paragraph != null || !recoverable) throw error
                         if (!canContinue()) return pauseBeforeRequest()
                         awaitRequestSlot()
                         if (!canContinue()) return pauseBeforeRequest()
                         val correctedRequest = request.copy(messages = request.messages + AiMessage(
                             "user",
-                            "Your previous answer was rejected: none of its anchors occur verbatim in the chapter.\n" +
-                                "Previous answer:\n${response.take(4000)}\n" +
-                                "Return the corrected JSON only. Copy every anchor character-for-character " +
-                                "from the chapter, keep each one 8-60 characters long, and make each one unique.",
+                             "Your previous answer could not be used because it had no verified drawable scene, invalid JSON, or an anchor that did not match the source.\n" +
+                                 "Previous answer:\n${response.take(4000)}\n" +
+                                 "Return the corrected JSON only. Select at least one concrete visible scene when the chapter contains one. Copy every anchor character-for-character " +
+                                 "from the chapter, keep each one 8-80 characters long, and make each one unique. Keep visualClarity at 5 or above for a drawable scene.",
                         ))
                         requestText = formatSceneAnalysisRequest(correctedRequest, correctedRequest.messages.last().content)
                         answer.setLength(0)
