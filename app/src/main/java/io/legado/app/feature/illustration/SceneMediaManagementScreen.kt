@@ -30,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -308,6 +310,7 @@ private fun SceneMediaTaskCard(
     onDelete: (() -> Unit)?,
     onOpenVideo: ((String) -> Unit)?,
 ) {
+    val clipboard = LocalClipboardManager.current
     NormalCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val chapter = when {
@@ -381,23 +384,23 @@ private fun SceneMediaTaskCard(
                 if (diagnosticsExpanded) {
                     if (task.analysisRequest.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_analysis_request), style = LegadoTheme.typography.titleSmall)
-                        AppText(task.analysisRequest)
+                         SceneMediaCopyableText(task.analysisRequest, clipboard)
                     }
                     if (task.analysisReasoning.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_analysis_reasoning), style = LegadoTheme.typography.titleSmall)
-                        AppText(task.analysisReasoning)
+                         SceneMediaCopyableText(task.analysisReasoning, clipboard)
                     }
                     if (task.analysisResponse.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_analysis_response), style = LegadoTheme.typography.titleSmall)
-                        AppText(task.analysisResponse)
+                         SceneMediaCopyableText(task.analysisResponse, clipboard)
                     }
                     if (task.imageRequest.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_image_request), style = LegadoTheme.typography.titleSmall)
-                        AppText(task.imageRequest)
+                         SceneMediaCopyableText(task.imageRequest, clipboard)
                     }
                     if (task.imageResponse.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_image_response), style = LegadoTheme.typography.titleSmall)
-                        AppText(task.imageResponse)
+                         SceneMediaCopyableText(task.imageResponse, clipboard)
                     }
                 }
             }
@@ -417,6 +420,21 @@ private fun SceneMediaTaskCard(
             }
             if (onDelete != null) SecondaryButton(text = stringResource(R.string.scene_media_delete), onClick = onDelete)
         }
+    }
+}
+
+@Composable
+private fun SceneMediaCopyableText(text: String, clipboard: androidx.compose.ui.platform.ClipboardManager) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        AppText(text, Modifier.weight(1f))
+        SecondaryButton(
+            text = stringResource(R.string.copy_text),
+            onClick = { clipboard.setText(AnnotatedString(text)) },
+        )
     }
 }
 
