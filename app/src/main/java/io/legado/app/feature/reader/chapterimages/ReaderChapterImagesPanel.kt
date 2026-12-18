@@ -57,11 +57,14 @@ import kotlinx.collections.immutable.ImmutableList
 @Composable
 fun ReaderChapterImagesPanel(
     images: ImmutableList<ReaderChapterImage>,
+    currentChapterIndex: Int = 0,
+    chapterCount: Int = 0,
     chapterTitle: String = "",
     semanticContent: String = "",
     onDismiss: () -> Unit,
     onOpen: (ReaderChapterImage) -> Unit,
     onLongPress: (ReaderChapterImage, Offset) -> Unit,
+    onOpenChapter: ((Int) -> Unit)? = null,
     loadImage: suspend (ReaderChapterImage) -> Bitmap?,
 ) {
     var viewerIndex by remember { mutableStateOf(-1) }
@@ -75,8 +78,12 @@ fun ReaderChapterImagesPanel(
         ) {
             Column {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(stringResource(R.string.reader_chapter_images), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    Text("${chapterTitle.ifBlank { stringResource(R.string.reader_chapter_images) }} · ${currentChapterIndex + 1}/$chapterCount", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                     TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    TextButton(enabled = currentChapterIndex > 0, onClick = { onOpenChapter?.invoke(currentChapterIndex - 1) }) { Text(stringResource(R.string.previous_chapter)) }
+                    TextButton(enabled = currentChapterIndex < chapterCount - 1, onClick = { onOpenChapter?.invoke(currentChapterIndex + 1) }) { Text(stringResource(R.string.next_chapter)) }
                 }
                 if (images.isEmpty()) {
                     Text(stringResource(R.string.reader_chapter_images_empty), Modifier.padding(24.dp))

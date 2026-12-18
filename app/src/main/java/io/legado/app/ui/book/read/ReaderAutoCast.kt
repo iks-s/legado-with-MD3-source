@@ -2,11 +2,8 @@ package io.legado.app.ui.book.read
 
 import io.legado.app.constant.AppLog
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
-import io.legado.app.help.readaloud.cast.AiSceneAssignUseCase
-import io.legado.app.help.readaloud.cast.BgmAutoStore
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
-import io.legado.app.help.readaloud.cast.CastAssignmentStore
 import io.legado.app.model.ReadBook
 import io.legado.app.service.BaseReadAloudService
 import kotlinx.coroutines.CoroutineScope
@@ -26,7 +23,6 @@ import kotlinx.coroutines.withContext
 class ReaderAutoCast(
     private val scope: CoroutineScope,
     private val useCase: AiCastAssignUseCase,
-    private val bgmUseCase: AiSceneAssignUseCase,
 ) {
     private var job: Job? = null
 
@@ -51,62 +47,23 @@ class ReaderAutoCast(
             val firstChapter = chapterIndex + 1
             if (ahead == 0 || firstChapter >= book.totalChapterNum) return@launch
             val endChapter = (chapterIndex + ahead).coerceAtMost(book.totalChapterNum - 1)
-            val chapterLists = withContext(Dispatchers.IO) {
-                val roleMissing = (firstChapter..endChapter).filter { index ->
-                    runCatching { CastAssignmentStore.labelsForChapter(bookUrl, index) }
-                        .getOrDefault(emptyMap()).isEmpty()
-                }
-                val bgmMissing = mutableListOf<Int>()
-                if (settings.assignBgm) {
-                    for (index in firstChapter..endChapter) {
-                        val url = bgmUseCase.chapterUrl(bookUrl, index) ?: continue
-                        if (BgmAutoStore.isComplete(bookUrl, index, url)) continue
-                        if (bgmUseCase.chapterHasBgm(bookUrl, index)) {
-                            BgmAutoStore.markComplete(bookUrl, index, url)
-                        } else {
-                            bgmMissing += index
-                        }
-                    }
-                }
-                roleMissing to bgmMissing
-            }
-            val (roleMissing, bgmMissing) = chapterLists
-            if (roleMissing.isEmpty() && bgmMissing.isEmpty()) return@launch
-            if (roleMissing.isNotEmpty()) {
-                withContext(Dispatchers.IO) {
-                    useCase.execute(
-                        book = book,
-                        startChapter = roleMissing.first(),
-                        chapterCount = roleMissing.last() - roleMissing.first() + 1,
-                        onlyChapters = roleMissing,
-                        reassign = false,
-                        presetId = settings.presetId,
-                        reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
-                        assignmentMode = AiCastPresetStore.savedRoleAssignmentMode(),
-                        automatic = true,
-                        onProgress = { _, _, _, _, error ->
-                            error?.let { AppLog.put("阅读时自动分配角色失败：$it") }
-                        },
-                    ).getOrThrow()
-                }
-            }
-            if (settings.assignBgm) {
-                for (index in bgmMissing) {
-                    val url = bgmUseCase.chapterUrl(bookUrl, index).orEmpty()
-                    var bgmError: String? = null
-                    withContext(Dispatchers.IO) {
-                        bgmUseCase.execute(
-                            book = book,
-                            startChapter = index,
-                            chapterCount = 1,
-                            reassign = false,
-                            reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
-                            onProgress = { _, _, _, _, error -> bgmError = error },
-                        ).getOrThrow()
-                    }
-                    bgmError?.let { throw IllegalStateException("阅读时自动分配 BGM 失败：$it") }
-                    BgmAutoStore.markComplete(bookUrl, index, url)
-                }
+            val candidates = (firstChapter..endChapter).toList()
+            withContext(Dispatchers.IO) {
+                useCase.execute(
+                    book = book,
+                    startChapter = firstChapter,
+                    chapterCount = endChapter - firstChapter + 1,
+                    onlyChapters = candidates,
+                    reassign = false,
+                    presetId = settings.presetId,
+                    reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
+                    assignmentMode = AiCastPresetStore.savedRoleAssignmentMode(),
+                    automatic = true,
+                    assignScene = settings.assignBgm,
+                    onProgress = { index, _, _, _, error ->
+                        error?.let { AppLog.put("阅读时自动分配角色/BGM失败（第 ${index + 1} 章）：$it") }
+                    },
+                ).getOrThrow()
             }
             // 新章节的自动分配只提前写入数据库；阅读页在下一章节进入时自然读取新标记，
             // 不对当前页面发送 refresh，避免第一页重新构建和朗读从头开始。

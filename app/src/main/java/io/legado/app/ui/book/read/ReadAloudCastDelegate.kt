@@ -170,6 +170,7 @@ class ReadAloudCastDelegate(
                     reasoningLevel = request.reasoningLevel,
                     rolesPass = request.rolesPass,
                     assignmentMode = request.assignmentMode,
+                    assignScene = request.assignScene,
                     endChapter = request.endChapter,
                     onlyChapters = request.onlyChapters,
                     onProgress = { index, title, done, total, error ->
@@ -190,16 +191,11 @@ class ReadAloudCastDelegate(
             }
             // 配乐清的是第二趟：与角色分配串行跑，两趟共用一份流式回显才不会互相覆盖。
             // 角色那趟被取消时协程本身已取消，这里不会执行；场景那趟的取消由 execute 抛出。
-            val sceneMessage = if (request.assignScene) {
-                runScenePass(
-                    run = run,
-                    book = book,
-                    request = request,
-                    failed = failed,
-                )
-            } else {
-                null
-            }
+            // Role requests now carry bgmPools/bgmParagraphs and write scenes from the same AI response.
+            // Keep the standalone scene-only entry for users who explicitly opened that mode.
+            val sceneMessage = if (request.assignScene && !request.rolesPass) {
+                runScenePass(run = run, book = book, request = request, failed = failed)
+            } else null
             if (!isLiveRun(run)) return@launch
             val finished = listOfNotNull(message, sceneMessage).joinToString("；")
             AiCastProgress.update {

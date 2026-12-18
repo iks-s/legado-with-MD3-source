@@ -43,6 +43,8 @@ data class CharacterListItemUi(
     val role: String,
     val summary: String,
     val tags: String,
+    val animePrototype: String = "",
+    val appearance: String = "",
 )
 
 sealed interface CharacterListIntent {

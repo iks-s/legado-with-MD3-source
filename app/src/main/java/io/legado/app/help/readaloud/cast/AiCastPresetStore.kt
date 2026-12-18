@@ -155,7 +155,8 @@ object AiCastPresetStore {
 
     const val DEFAULT_CONTRACT = CONTRACT_LABEL +
             "只返回一个 JSON 对象，不要 Markdown 或任何解释。格式：" +
-            """{"assignments":[{"i":<锚点序号>,"name":"<说话人主名>","pool":"<声音池>"}],"memory":"<更新后的本书角色档案>"}。""" +
+            """{"assignments":[{"i":<锚点序号>,"name":"<说话人主名>","pool":"<声音池>"}],"memory":"<更新后的本书角色档案>","scenes":[{"i":<段落序号>,"pool":"<背景音乐池>"}]}。""" +
+            "提供 bgmPools 时同时返回 scenes；未提供时 scenes 返回空数组。" +
             "\ni 必须来自输入的 pending；每条分配的 name 不得为空，且不超过 24 字。" +
             "每条分配都带 pool，且只能逐字取自 pools。" +
             "\npool 的取法：characters 或 bookMemory 里已经有池的角色，原样填它已有的池，不要另挑；" +

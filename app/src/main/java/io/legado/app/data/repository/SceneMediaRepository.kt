@@ -189,6 +189,8 @@ class SceneMediaRepository(
                     manualPrompt = patch.manualPrompt,
                     manualAppearance = patch.manualAppearance,
                     manualRace = patch.manualRace,
+                     manualGender = patch.manualGender,
+                     manualAnimeReference = patch.manualAnimeReference,
                     manualState = patch.manualState?.copy(
                         chapter = old.manualState?.chapter ?: old.firstChapter,
                         offset = old.manualState?.offset ?: old.evidenceEnd,
@@ -201,7 +203,7 @@ class SceneMediaRepository(
     }
 
     internal suspend fun updateVisualProfile(
-        bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false, race: String? = null,
+        bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false, race: String? = null, gender: String? = null, animeReference: String? = null,
     ) = withContext(Dispatchers.IO) {
         synchronized(visualLock) {
             val entries = readVisualProfiles(bookUrl)
@@ -211,6 +213,8 @@ class SceneMediaRepository(
                     manualPrompt = prompt?.trim()?.take(1200) ?: profile.manualPrompt,
                     manualAppearance = appearance?.trim()?.take(1200) ?: profile.manualAppearance,
                      manualRace = race?.trim()?.take(80) ?: profile.manualRace,
+                     manualGender = gender?.trim()?.lowercase()?.takeIf { it in setOf("male", "female", "unknown") } ?: profile.manualGender,
+                     manualAnimeReference = animeReference?.trim()?.take(160) ?: profile.manualAnimeReference,
                     manualState = if (resetState) null else state ?: profile.manualState,
                 )
             })
@@ -847,7 +851,7 @@ class SceneMediaRepository(
                     val visualRoster = visuals.filter { profile ->
                         profile.visibleAt(chapter.index, paragraph?.start ?: 0) && (listOf(profile.name) + profile.aliases).any { sceneVisualMention(it, content) }
                     }.take(15).map { profile ->
-                             "${profile.name} (aliases: ${profile.aliases.joinToString()}; species/race: ${profile.manualRace ?: profile.race}; gender: ${profile.gender}): ${profile.promptAt(chapter.index, paragraph?.start ?: 0)}"
+                             "${profile.name} (aliases: ${profile.aliases.joinToString()}; species/race: ${profile.manualRace ?: profile.race}; gender: ${profile.manualGender ?: profile.gender}): ${profile.promptAt(chapter.index, paragraph?.start ?: 0)}"
                          }
                     val presetRules = options.presets.joinToString("\n") { it.referenceRule() }
                     val instructions = buildString {

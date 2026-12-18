@@ -19,10 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -302,6 +305,15 @@ private fun CharacterListContent(
         ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        item {
+            OutlinedTextField(
+                value = state.searchQuery,
+                onValueChange = { onIntent(CharacterListIntent.SetSearchQuery(it)) },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { androidx.compose.material3.Text(stringResource(R.string.search)) },
+            )
+        }
         if (state.characters.isEmpty()) {
             item {
                 Box(
@@ -336,6 +348,7 @@ private fun CharacterListItem(
     onClick: () -> Unit,
 ) {
     val avatarLoadFailed = remember(character.avatarUri) { mutableStateOf(false) }
+    var expanded by rememberSaveable(character.id) { mutableStateOf(false) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -401,9 +414,21 @@ private fun CharacterListItem(
                         text = character.summary,
                         style = LegadoTheme.typography.bodySmall,
                         color = LegadoTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = if (expanded) Int.MAX_VALUE else 2,
                     )
                 }
+                if (expanded) {
+                    if (character.appearance.isNotBlank()) AnimatedTextLine(character.appearance, color = LegadoTheme.colorScheme.onSurfaceVariant)
+                    if (character.animePrototype.isNotBlank()) AnimatedTextLine("Anime/game: ${character.animePrototype}", color = LegadoTheme.colorScheme.onSurfaceVariant)
+                    if (character.tags.isNotBlank()) AnimatedTextLine(character.tags, color = LegadoTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            IconButton(onClick = { expanded = !expanded }) {
+                AppIcon(
+                    imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) stringResource(R.string.collapse) else stringResource(R.string.expand),
+                    tint = LegadoTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

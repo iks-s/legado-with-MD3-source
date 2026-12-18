@@ -188,7 +188,9 @@
     <string name="scene_media_display_group">阅读器显示</string>
     <string name="scene_media_visual_profile_kind">类型：%1$s</string>
     <string name="scene_media_visual_profile_gender">性别：%1$s</string>
+    <string name="scene_media_visual_profile_gender_label">性别</string>
     <string name="scene_media_visual_profile_race">种族/主体类型：%1$s</string>
+    <string name="scene_media_visual_profile_race_label">种族/主体类型</string>
     <string name="scene_media_visual_profile_race_help">例如：人类、外星人、恶魔、半恶魔、小狗、飞船、装备、星球。</string>
     <string name="scene_media_visual_profile_observed">已观察：%1$s</string>
     <string name="scene_media_visual_profile_evidence">依据：%1$s</string>
@@ -212,6 +214,9 @@
     <string name="scene_media_character_references_section">已保存的人物动漫参考</string>
     <string name="scene_media_character_references_empty">本书还没有可用的人物卡或参考图。</string>
     <string name="scene_media_character_anime_reference">动漫人物参考：%1$s</string>
+    <string name="scene_media_visual_profile_anime_reference">动漫/游戏人物形象参考</string>
+    <string name="scene_media_visual_profile_search">搜索人物视觉档案</string>
+    <string name="scene_media_visual_profile_count">%1$d 个档案 · 点击展开/折叠</string>
     <string name="scene_media_character_clothing">服饰：%1$s</string>
     <string name="scene_media_character_scene_item">场景物品：%1$s</string>
     <string name="scene_media_visual_profile_timeline">章节时间线</string>

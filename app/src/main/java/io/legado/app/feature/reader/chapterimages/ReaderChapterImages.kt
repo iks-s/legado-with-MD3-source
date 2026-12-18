@@ -40,7 +40,7 @@ fun ReaderChapterSource.chapterImages(): List<ReaderChapterImage> = buildList {
             ParagraphBubbleSource.isParagraphComment(source) ||
             image.action?.startsWith("legado-ai-comment:") == true
     }
-    .groupBy(ReaderChapterImage::source)
+    .groupBy { it.chapterIndex to it.source }
     .values
     .map { images -> images.minBy(ReaderChapterImage::chapterPosition) }
-    .sortedBy(ReaderChapterImage::chapterPosition)
+    .sortedWith(compareBy<ReaderChapterImage> { it.chapterIndex }.thenBy { it.chapterPosition })

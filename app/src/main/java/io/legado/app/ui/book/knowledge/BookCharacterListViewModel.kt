@@ -162,6 +162,8 @@ class BookCharacterListViewModel(
                     role = p.role,
                     summary = p.summary,
                     tags = tags.joinToString(", "),
+                    animePrototype = p.animePrototype,
+                    appearance = p.appearance,
                 )
             }.toImmutableList()
         _uiState.update { it.copy(isLoading = false, characters = characters) }

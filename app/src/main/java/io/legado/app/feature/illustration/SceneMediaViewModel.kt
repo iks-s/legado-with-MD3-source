@@ -83,6 +83,8 @@ data class SceneVisualProfileUi(
     val gender: String = "unknown",
     val race: String = "unknown",
     val manualRace: String? = null,
+    val manualGender: String? = null,
+    val animeReference: String? = null,
     val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
     val manualPrompt: String? = null, val currentState: String = "", val currentClothing: String = "",
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
@@ -164,6 +166,8 @@ sealed interface SceneMediaIntent {
     data class EditVisualProfile(val bookUrl: String, val id: String, val prompt: String?) : SceneMediaIntent
     data class EditVisualProfileAppearance(val bookUrl: String, val id: String, val appearance: String?) : SceneMediaIntent
     data class EditVisualProfileRace(val bookUrl: String, val id: String, val race: String?) : SceneMediaIntent
+    data class EditVisualProfileGender(val bookUrl: String, val id: String, val gender: String?) : SceneMediaIntent
+    data class EditVisualProfileAnimeReference(val bookUrl: String, val id: String, val reference: String?) : SceneMediaIntent
     data class ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
     data class EditVisualProfileState(val id: String, val bookUrl: String, val clothing: String, val expression: String, val weather: String, val lighting: String, val itemState: String) : SceneMediaIntent
     data class AddPreset(val category: SceneMediaPresetCategory) : SceneMediaIntent
@@ -293,6 +297,8 @@ class SceneMediaViewModel(
             is SceneMediaIntent.EditVisualProfile -> updateVisualProfile(intent.bookUrl, intent.id, intent.prompt, null, null)
             is SceneMediaIntent.EditVisualProfileAppearance -> updateVisualProfile(intent.bookUrl, intent.id, null, intent.appearance, null)
             is SceneMediaIntent.EditVisualProfileRace -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, race = intent.race)
+            is SceneMediaIntent.EditVisualProfileGender -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, gender = intent.gender)
+            is SceneMediaIntent.EditVisualProfileAnimeReference -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, animeReference = intent.reference)
             is SceneMediaIntent.ResetVisualProfileState -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, resetState = true)
             is SceneMediaIntent.EditVisualProfileState -> updateVisualProfileState(intent)
             is SceneMediaIntent.EditSavedPrompt -> editSavedPrompt(intent)
@@ -353,10 +359,12 @@ class SceneMediaViewModel(
                         chapterIndex = profile.firstChapter,
                         prompt = profile.promptAt(chapter),
                         assumptions = profile.assumptions,
-                         gender = profile.gender,
+                         gender = profile.manualGender ?: profile.gender,
                          race = profile.manualRace ?: profile.race,
                          manualRace = profile.manualRace,
-                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualState != null,
+                         manualGender = profile.manualGender,
+                         animeReference = profile.manualAnimeReference,
+                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualGender != null || profile.manualAnimeReference != null || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,
                         stableAppearance = profile.stableAppearance,
@@ -473,11 +481,11 @@ class SceneMediaViewModel(
         updateVisualProfile(intent.bookUrl, intent.id, null, null, state, resetState = state == null)
     }
 
-    private fun updateVisualProfile(bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false, race: String? = null) {
+    private fun updateVisualProfile(bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false, race: String? = null, gender: String? = null, animeReference: String? = null) {
         if (targetBook.value.url != bookUrl) return
         viewModelScope.launch {
             try {
-                repository.updateVisualProfile(bookUrl, id, prompt, appearance, state, resetState, race)
+                repository.updateVisualProfile(bookUrl, id, prompt, appearance, state, resetState, race, gender, animeReference)
                 refreshVisualProfiles(bookUrl)
                 _uiState.update { it.copy(visualProfileError = null) }
             } catch (error: Exception) {

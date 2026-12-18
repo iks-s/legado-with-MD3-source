@@ -929,11 +929,14 @@ fun ReadBookRouteScreen(
                                         }
                                     if (visible) io.legado.app.feature.reader.chapterimages.ReaderChapterImagesPanel(
                                         images = images,
+                                         currentChapterIndex = state.durChapterIndex,
+                                         chapterCount = state.book?.totalChapterNum ?: 0,
                                          chapterTitle = source?.title.orEmpty(),
                                          semanticContent = source?.semanticContent.orEmpty(),
                                         onDismiss = dismissSheet,
                                         onOpen = controller::openChapterImage,
                                         onLongPress = { image, position -> controller.onChapterImageLongPress(image, position.x, position.y) },
+                                         onOpenChapter = controller::openChapterImagesChapter,
                                         loadImage = loadImage,
                                     )
                                 }

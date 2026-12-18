@@ -319,7 +319,7 @@ class ReadBookViewModel(
     }
 
     /** 翻页即补分角色：朗读时让路给服务侧 ReadAloudAutoCast。 */
-    private val readerAutoCast by lazy { ReaderAutoCast(viewModelScope, aiCastAssignUseCase, aiSceneAssignUseCase) }
+    private val readerAutoCast by lazy { ReaderAutoCast(viewModelScope, aiCastAssignUseCase) }
 
     private val aiDelegate by lazy { ReadAiDelegate(
         context = context,

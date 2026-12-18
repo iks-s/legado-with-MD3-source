@@ -426,6 +426,15 @@ class ReadBookController(
     private val _chapterImagesRevision = MutableStateFlow(0L)
     val chapterImagesRevision = _chapterImagesRevision.asStateFlow()
 
+    fun openChapterImagesChapter(index: Int) {
+        val bookUrl = ReadBook.book?.bookUrl ?: return
+        val total = ReadBook.book?.totalChapterNum ?: return
+        if (index !in 0 until total || index == ReadBook.durChapterIndex) return
+        ReadBook.openChapter(index, upContent = true) {
+            viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.ChapterImages(bookUrl, index)))
+        }
+    }
+
     fun chapterImagesSources(): List<io.legado.app.feature.reader.core.source.ReaderChapterSource> {
         if (isReaderSessionStale()) return emptyList()
         val bookUrl = ReadBook.book?.bookUrl ?: return emptyList()

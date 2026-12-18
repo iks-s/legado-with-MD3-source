@@ -21,6 +21,9 @@ internal data class SceneVisualProfile(
     /** Subject species/type: human, alien, demon, half-demon, dog, spaceship, equipment, planet, etc. */
     val race: String = "unknown",
     val manualRace: String? = null,
+    val manualGender: String? = null,
+    /** Optional anime/game character reference used as a visual continuity hint. */
+    val manualAnimeReference: String? = null,
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
@@ -56,12 +59,11 @@ internal data class SceneVisualProfile(
         val stateText = listOfNotNull(
             latest { it.clothing }?.let { "clothing: $it" },
             latest { it.expression }?.let { "expression: $it" },
-            latest { it.weather }?.let { "weather: $it" },
-            latest { it.lighting }?.let { "lighting: $it" },
             latest { it.itemState }?.let { "state: $it" },
         ).joinToString("; ")
         listOfNotNull(
-            gender.takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
+            (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
+            manualAnimeReference?.takeIf(String::isNotBlank)?.let { "anime/game visual reference: $it" },
             stableAppearance.takeIf(String::isNotBlank),
             manualAppearance?.takeIf(String::isNotBlank),
             observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
@@ -70,7 +72,11 @@ internal data class SceneVisualProfile(
                 .maxWithOrNull(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })?.text,
             enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
             stateText.takeIf(String::isNotBlank),
-            manualState?.promptText()?.takeIf(String::isNotBlank),
+            manualState?.let { state -> listOfNotNull(
+                state.clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
+                state.expression.takeIf(String::isNotBlank)?.let { "expression: $it" },
+                state.itemState.takeIf(String::isNotBlank)?.let { "state: $it" },
+            ).joinToString("; ") }?.takeIf(String::isNotBlank),
             // Legacy wardrobe remains a default until a chapter state supplies clothing.
             wardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),

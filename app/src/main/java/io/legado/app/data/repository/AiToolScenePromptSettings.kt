@@ -48,6 +48,8 @@ internal fun scenePromptSettingsSnapshot(
                 "kind" to profile.kind,
                 "gender" to profile.gender,
                 "race" to (profile.manualRace ?: profile.race),
+                "gender" to (profile.manualGender ?: profile.gender),
+                "animeReference" to profile.manualAnimeReference,
                 "firstChapter" to profile.firstChapter,
                 "manualAppearance" to profile.manualAppearance,
                 "manualPrompt" to profile.manualPrompt,
@@ -179,7 +181,7 @@ internal fun applyVisualProfilePatches(
     for (element in patches.asJsonArray) {
         require(element.isJsonObject) { "profile patch must be an object" }
         val patch = element.asJsonObject
-        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualPrompt", "manualState") }) { "profile field is read-only or unknown" }
+        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState") }) { "profile field is read-only or unknown" }
         val id = requiredString(patch, "id")
         require(ids.add(id)) { "duplicate profile id" }
         val originalIndex = profiles.indexOfFirst { it.id == id }
@@ -218,6 +220,8 @@ internal fun applyVisualProfilePatches(
         result[index] = profile.copy(
             manualAppearance = manualText("manualAppearance", profile.manualAppearance),
             manualRace = manualText("manualRace", profile.manualRace)?.take(80),
+            manualGender = manualText("manualGender", profile.manualGender)?.lowercase()?.takeIf { it in setOf("male", "female", "unknown") },
+            manualAnimeReference = manualText("manualAnimeReference", profile.manualAnimeReference)?.take(160),
             manualPrompt = manualText("manualPrompt", profile.manualPrompt),
             manualState = state,
         )

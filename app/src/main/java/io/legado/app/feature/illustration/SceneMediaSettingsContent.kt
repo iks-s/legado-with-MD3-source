@@ -374,7 +374,30 @@ private fun SceneMediaCharacterSettingsContent(
     val settings = state.settings
     val book = bookUrl?.let(settings.bookSettings::get)
     val useProfiles = book?.useCharacterProfiles ?: settings.useCharacterProfiles
+    val savedCharacterPrompt = book?.characterPrompt ?: settings.characterPrompt
+    val mergedCharacterPrompt = buildString {
+        append(savedCharacterPrompt)
+        state.characterReferences.forEach { reference ->
+            val details = listOfNotNull(
+                reference.animePrototype.takeIf(String::isNotBlank)?.let { "anime/game reference: $it" },
+                reference.appearance.takeIf(String::isNotBlank),
+                reference.clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
+                reference.sceneItemPrompt.takeIf(String::isNotBlank),
+            )
+            if (details.isNotEmpty() && !savedCharacterPrompt.contains("${reference.name}:")) {
+                append("\n${reference.name}: ${details.joinToString("; ")}")
+            }
+        }
+        state.visualProfiles.forEach { profile ->
+            val prompt = profile.manualPrompt ?: profile.displayPrompt
+            if (prompt.isNotBlank() && !savedCharacterPrompt.contains("${profile.name}:")) {
+                append("\n${profile.name}: $prompt")
+            }
+        }
+    }.trim()
     var selectedProfile by rememberSaveable { mutableStateOf<String?>(null) }
+    var visualProfilesExpanded by rememberSaveable { mutableStateOf(true) }
+    val visualProfileSearch = rememberTextFieldState()
     val profile = state.visualProfiles.firstOrNull { it.id == selectedProfile }
     if (profile != null && bookUrl != null) {
         SceneVisualProfileDialog(
@@ -382,12 +405,12 @@ private fun SceneMediaCharacterSettingsContent(
             profile = profile,
             onIntent = onIntent,
             onDismiss = { selectedProfile = null },
-            onPrompt = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
+
             onAppearance = { onIntent(SceneMediaIntent.EditVisualProfileAppearance(bookUrl, profile.id, it)) },
-            onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], values[2], values[3], values[4])) },
+            onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], "", "", values[2])) },
             onResetState = { onIntent(SceneMediaIntent.ResetVisualProfileState(bookUrl, profile.id)) },
-            onReset = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) },
-            onGenerate = { if (!state.visualProfileAiLoading) onIntent(SceneMediaIntent.AnalyzeVisualProfile(profile.id)) },
+
+
         )
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_character_options)) {
@@ -410,7 +433,7 @@ private fun SceneMediaCharacterSettingsContent(
             onCheckedChange = { onIntent(SceneMediaIntent.AutoVisualProfiles(it)) },
         )
         SceneMediaPromptField(
-            state, stringResource(R.string.scene_media_character_prompt), book?.characterPrompt ?: settings.characterPrompt, onIntent,
+            state, stringResource(R.string.scene_media_character_prompt), mergedCharacterPrompt, onIntent,
             onSave = { onIntent(SceneMediaIntent.CharacterPrompt(it)) },
         )
         AppText(stringResource(R.string.scene_media_prompt_layers_title), modifier = Modifier.padding(16.dp))
@@ -454,59 +477,41 @@ private fun SceneMediaCharacterSettingsContent(
             }
         }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
-            if (state.currentChapterIndex != null) {
-                ClickableSettingItem(
-                    title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles
-                        else R.string.scene_media_generate_visual_profiles),
-                    description = stringResource(R.string.scene_media_generate_visual_profiles_desc),
-                    onClick = { if (!state.generatingVisualProfiles) onIntent(SceneMediaIntent.GenerateVisualProfiles) },
+            ClickableSettingItem(
+                title = stringResource(R.string.scene_media_visual_profiles),
+                description = stringResource(R.string.scene_media_visual_profile_count, state.visualProfiles.size),
+                onClick = { visualProfilesExpanded = !visualProfilesExpanded },
+            )
+            if (visualProfilesExpanded) {
+                AppTextField(
+                    state = visualProfileSearch,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    label = stringResource(R.string.scene_media_visual_profile_search),
+                    lineLimits = TextFieldLineLimits.SingleLine,
                 )
-                state.visualGenerationResult?.let { updated ->
-                    AppText(stringResource(if (updated) R.string.scene_media_visual_profiles_saved
-                        else R.string.scene_media_visual_profiles_no_changes), modifier = Modifier.padding(16.dp))
+                val query = visualProfileSearch.text.toString().trim()
+                val visibleProfiles = state.visualProfiles.filter { item ->
+                    query.isBlank() || listOfNotNull(
+                        item.name, item.race, item.manualGender ?: item.gender, item.animeReference,
+                        item.observed, item.assumptions, item.stableAppearance, item.displayPrompt,
+                        item.currentClothing, item.currentExpression, item.currentItemState,
+                        item.timeline.joinToString(" ") { it.summary + " " + it.stateChanges },
+                    ).any { it.contains(query, ignoreCase = true) }
                 }
-            }
-            state.visualProfileError?.let { error ->
-                AppText(error, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-            }
-            if (state.visualProfiles.isEmpty()) {
-                AppText(stringResource(R.string.scene_media_visual_profiles_empty), modifier = Modifier.padding(16.dp))
-            }
-            state.visualProfiles.forEach { profile ->
-                key(profile.id) {
-                    SceneMediaPromptField(
-                        state, profile.name, profile.prompt, onIntent,
-                        description = listOf(
-                            if (profile.edited) stringResource(R.string.scene_media_visual_profile_edited)
-                            else stringResource(R.string.scene_media_visual_profile_source, profile.chapterIndex + 1),
-                            if (profile.assumptions.isNotBlank()) stringResource(R.string.scene_media_visual_assumptions, profile.assumptions) else "",
-                        ).filter(String::isNotBlank).joinToString("\n"),
-                        titleOnly = true,
-                        onReset = if (profile.edited) {
-                            { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) }
-                        } else null,
-                        onSave = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
-                        advanced = true,
-                        content = {
-                            ClickableSettingItem(
-                                title = stringResource(R.string.scene_media_visual_profiles),
-                                description = profile.observed.take(120),
-                                onClick = { selectedProfile = profile.id },
-                            )
-                            SceneMediaPromptField(
-                                state,
-                                stringResource(R.string.scene_media_edit_prompt_original),
-                                profile.manualPrompt ?: profile.prompt,
-                                onIntent,
-                                description = stringResource(R.string.scene_media_prompt_edit_desc) + "\n" + stringResource(R.string.scene_media_profile_override_desc),
-                                onSave = { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, it)) },
-                                advanced = true,
-                                onReset = if (profile.manualPrompt != null) {
-                                    { onIntent(SceneMediaIntent.EditVisualProfile(bookUrl, profile.id, null)) }
-                                } else null,
-                            )
-                        },
-                    )
+                if (visibleProfiles.isEmpty()) AppText(stringResource(R.string.scene_media_visual_profiles_empty), modifier = Modifier.padding(16.dp))
+                visibleProfiles.forEach { item ->
+                    key(item.id) {
+                        ClickableSettingItem(
+                            title = item.name,
+                            description = listOfNotNull(
+                                item.animeReference?.takeIf(String::isNotBlank)?.let { "Anime/game: $it" },
+                                item.observed.takeIf(String::isNotBlank)?.take(100),
+                                if (item.edited) stringResource(R.string.scene_media_visual_profile_edited)
+                                else stringResource(R.string.scene_media_visual_profile_source, item.chapterIndex + 1),
+                            ).joinToString("\n"),
+                            onClick = { selectedProfile = item.id },
+                        )
+                    }
                 }
             }
         }
@@ -519,12 +524,9 @@ private fun SceneVisualProfileDialog(
     profile: SceneVisualProfileUi,
     onIntent: (SceneMediaIntent) -> Unit,
     onDismiss: () -> Unit,
-    onPrompt: (String) -> Unit,
     onAppearance: (String?) -> Unit,
     onState: (List<String>) -> Unit,
     onResetState: () -> Unit,
-    onReset: () -> Unit,
-    onGenerate: () -> Unit,
 ) {
     AppAlertDialog(
         show = true,
@@ -538,30 +540,42 @@ private fun SceneVisualProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(stringResource(R.string.scene_media_visual_profile_kind, profile.kind))
-                 AppText(stringResource(R.string.scene_media_visual_profile_race, profile.manualRace ?: profile.race))
-                 AppText(stringResource(R.string.scene_media_visual_profile_gender, stringResource(
-                     when (profile.gender.lowercase()) {
-                         "male" -> R.string.voice_gender_male
-                         "female" -> R.string.voice_gender_female
-                         else -> R.string.voice_gender_unknown
-                     },
-                 )))
-                 AppText(stringResource(R.string.scene_media_visual_profile_race_help), style = LegadoTheme.typography.bodySmall)
-                 SceneMediaProfileEditorField(
-                     R.string.scene_media_visual_profile_race,
-                     profile.manualRace ?: profile.race,
-                     onSave = { value ->
-                         state.currentBookUrl?.let { bookUrl ->
-                             onIntent(SceneMediaIntent.EditVisualProfileRace(bookUrl, profile.id, value.trim().ifBlank { "unknown" }))
-                         }
-                     },
-                 )
-                if (profile.stableAppearance.isNotBlank()) AppText("稳定外观：${profile.stableAppearance}")
-                AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
-                AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))
-                AppText(stringResource(R.string.scene_media_visual_profile_assumptions, profile.assumptions))
-                if (profile.timeline.isNotEmpty()) {
-                    AppText(stringResource(R.string.scene_media_visual_profile_timeline), style = LegadoTheme.typography.titleSmall)
+                SceneMediaProfileEditorField(
+                    R.string.scene_media_visual_profile_gender_label,
+                    profile.manualGender ?: profile.gender,
+                    onSave = { value -> state.currentBookUrl?.let { onIntent(SceneMediaIntent.EditVisualProfileGender(it, profile.id, value.trim().ifBlank { "unknown" })) } },
+                )
+                AppText(stringResource(R.string.scene_media_visual_profile_race_help), style = LegadoTheme.typography.bodySmall)
+                SceneMediaProfileEditorField(
+                    R.string.scene_media_visual_profile_race_label,
+                    profile.manualRace ?: profile.race,
+                    onSave = { value -> state.currentBookUrl?.let { onIntent(SceneMediaIntent.EditVisualProfileRace(it, profile.id, value.trim().ifBlank { "unknown" })) } },
+                )
+                SceneMediaProfileEditorField(
+                    R.string.scene_media_visual_profile_anime_reference,
+                    profile.animeReference.orEmpty(),
+                    onSave = { value -> state.currentBookUrl?.let { onIntent(SceneMediaIntent.EditVisualProfileAnimeReference(it, profile.id, value.trim())) } },
+                )
+                SceneMediaProfileEditorField(
+                    R.string.scene_media_visual_profile_appearance,
+                    profile.manualAppearance ?: profile.stableAppearance,
+                    onSave = { onAppearance(it.ifBlank { null }) },
+                )
+                val stateFields = listOf(
+                    R.string.scene_media_state_clothing to profile.currentClothing,
+                    R.string.scene_media_state_expression to profile.currentExpression,
+                    R.string.scene_media_state_item to profile.currentItemState,
+                )
+                stateFields.forEachIndexed { index, (label, value) ->
+                    SceneMediaProfileEditorField(label, value) { updated ->
+                        val values = stateFields.map { it.second }.toMutableList().also { it[index] = updated }
+                        onState(listOf(values[0], values[1], "", "", values[2]))
+                    }
+                }
+                AppText(stringResource(R.string.scene_media_visual_profile_timeline), style = LegadoTheme.typography.titleSmall)
+                if (profile.timeline.isEmpty()) {
+                    AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
+                } else {
                     profile.timeline.forEach { entry ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             AppText(stringResource(R.string.scene_media_visual_profile_timeline_chapter, entry.chapter + 1), style = LegadoTheme.typography.labelLarge)
@@ -570,64 +584,11 @@ private fun SceneVisualProfileDialog(
                             if (entry.evidence.isNotBlank()) AppText("依据：${entry.evidence}", style = LegadoTheme.typography.bodySmall)
                         }
                     }
-                } else {
-                    AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
-                    ClickableSettingItem(
-                        title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles else R.string.scene_media_generate_visual_profiles),
-                        onClick = onGenerate,
-                    )
                 }
-                SceneMediaProfileEditorField(
-                    R.string.scene_media_visual_profile_appearance,
-                    profile.manualAppearance.orEmpty(),
-                    onSave = { onAppearance(it.ifBlank { null }) },
-                )
-                val stateFields = listOf(
-                    R.string.scene_media_state_clothing to profile.currentClothing,
-                    R.string.scene_media_state_expression to profile.currentExpression,
-                    R.string.scene_media_state_weather to profile.currentWeather,
-                    R.string.scene_media_state_lighting to profile.currentLighting,
-                    R.string.scene_media_state_item to profile.currentItemState,
-                )
-                stateFields.forEachIndexed { index, (label, value) ->
-                    SceneMediaProfileEditorField(label, value) { updated ->
-                        val values = stateFields.map { it.second }.toMutableList().also { it[index] = updated }
-                        onState(values)
-                    }
-                }
-                AppText(stringResource(R.string.scene_media_visual_profile_state, profile.currentState))
                 ClickableSettingItem(
-                    title = stringResource(if (state.generatingVisualProfiles) R.string.scene_media_generating_visual_profiles else R.string.scene_media_update_visual_profile_ai),
-                    description = stringResource(R.string.scene_media_generate_visual_profiles_desc),
-                    onClick = onGenerate,
+                    title = stringResource(R.string.scene_media_visual_profile_clear_state),
+                    onClick = onResetState,
                 )
-                state.visualProfileAiError?.let { AppText(it, color = LegadoTheme.colorScheme.error) }
-                state.visualProfileAiProposal?.let { proposal ->
-                    AppText("AI 建议：${proposal.stableAppearance.ifBlank { proposal.timelineSummary }}")
-                    ClickableSettingItem(title = stringResource(R.string.confirm), onClick = { onIntent(SceneMediaIntent.ConfirmVisualProfileAi) })
-                    ClickableSettingItem(title = stringResource(R.string.cancel), onClick = { onIntent(SceneMediaIntent.RejectVisualProfileAi) })
-                }
-                AppText(stringResource(R.string.scene_media_visual_profile_edit_scope))
-                ScenePromptField(
-                    title = stringResource(R.string.scene_media_visual_profile_prompt),
-                    source = profile.prompt,
-                    translation = null,
-                    onTranslate = {},
-                    onSave = onPrompt,
-                    readOnly = false,
-                    advanced = false,
-                    content = null,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ClickableSettingItem(
-                        title = stringResource(R.string.scene_media_visual_profile_clear_state),
-                        onClick = onResetState,
-                    )
-                    ClickableSettingItem(
-                        title = stringResource(R.string.scene_media_visual_profile_prompt_reset),
-                        onClick = onReset,
-                    )
-                }
             }
         },
     )
@@ -642,8 +603,8 @@ private fun SceneMediaProfileEditorField(
     var editing by rememberSaveable(initial) { mutableStateOf(false) }
     val draft = rememberTextFieldState(initialText = initial)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        AppText(stringResource(label), style = LegadoTheme.typography.titleSmall)
         if (editing) {
+            AppText(stringResource(label), style = LegadoTheme.typography.titleSmall)
             AppTextField(
                 state = draft,
                 modifier = Modifier.fillMaxWidth(),
@@ -658,8 +619,11 @@ private fun SceneMediaProfileEditorField(
                 ClickableSettingItem(title = stringResource(R.string.cancel), onClick = { editing = false })
             }
         } else {
-            AppText(initial.ifBlank { stringResource(R.string.scene_media_prompt_empty) })
-            ClickableSettingItem(title = stringResource(R.string.scene_media_prompt_edit_original), onClick = { editing = true })
+            ClickableSettingItem(
+                title = stringResource(label),
+                description = initial.ifBlank { stringResource(R.string.scene_media_prompt_empty) },
+                onClick = { editing = true },
+            )
         }
     }
 }

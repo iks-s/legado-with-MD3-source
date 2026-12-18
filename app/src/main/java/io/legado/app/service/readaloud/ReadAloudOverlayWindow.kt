@@ -33,6 +33,7 @@ import io.legado.app.domain.gateway.PlaybackCapsuleGateway
 import io.legado.app.service.OverlayViewOwner
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.model.PlaybackCapsuleSource
+import io.legado.app.feature.readaloud.overlay.CapsuleDefaultCenterFromBottomDp
 import io.legado.app.feature.readaloud.overlay.capsulePresentationOffsetX
 import io.legado.app.feature.readaloud.overlay.capsuleWindowY
 import io.legado.app.help.LifecycleHelp
@@ -236,11 +237,17 @@ class ReadAloudOverlayWindow(
         val bounds =
             if (Build.VERSION.SDK_INT >= 30) windowManager?.maximumWindowMetrics?.bounds else null
         val screenWidth = bounds?.width() ?: service.resources.displayMetrics.widthPixels
+        val screenHeight = bounds?.height() ?: service.resources.displayMetrics.heightPixels
+        val viewWidth = view?.width ?: 0
+        val viewHeight = view?.height ?: 0
         params.x = (capsulePresentationOffsetX(
             windowOffsetX, screenWidth / density,
-            (view?.width ?: 0) / density, windowExpansion
+            viewWidth / density, windowExpansion
         ) * density).roundToInt()
-        params.y = capsuleWindowY(windowOffsetY, density, view?.height ?: 0)
+        // Orientation changes can make the saved portrait offset place the overlay outside the
+        // shorter landscape display. Clamp the WindowManager coordinate before reattaching.
+        params.y = capsuleWindowY(windowOffsetY, density, viewHeight)
+            .coerceIn(0, (screenHeight - viewHeight).coerceAtLeast(0))
         if (updateWindow) updatePosition()
     }
 
@@ -269,7 +276,27 @@ class ReadAloudOverlayWindow(
     }
 
     fun onConfigurationChanged() {
+        val display = service.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        val bounds = if (Build.VERSION.SDK_INT >= 30) {
+            display?.let { service.createDisplayContext(it).getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds }
+        } else null
+        val density = service.resources.displayMetrics.density
+        val widthPx = bounds?.width() ?: service.resources.displayMetrics.widthPixels
+        val heightPx = bounds?.height() ?: service.resources.displayMetrics.heightPixels
+        val oldWidthDp = (view?.width ?: 0) / density
+        val oldHeightDp = (view?.height ?: 0) / density
+        val widthDp = widthPx / density
+        val heightDp = heightPx / density
+        windowOffsetX = capsulePresentationOffsetX(windowOffsetX, widthDp, oldWidthDp, expansion = 1f)
+        val centerFromBottom = (CapsuleDefaultCenterFromBottomDp - windowOffsetY)
+            .coerceIn(oldHeightDp / 2f, (heightDp - oldHeightDp / 2f).coerceAtLeast(oldHeightDp / 2f))
+        windowOffsetY = CapsuleDefaultCenterFromBottomDp - centerFromBottom
         removeWindow()
+        // Persist the clamped position so the next rotation or service restart cannot restore an
+        // off-screen portrait coordinate on a shorter landscape display.
+        scope.launch {
+            settingsGateway.update { it.copy(capsuleOffsetX = windowOffsetX, capsuleOffsetY = windowOffsetY) }
+        }
         refreshVisibility()
     }
 

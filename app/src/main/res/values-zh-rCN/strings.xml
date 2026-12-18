@@ -3266,7 +3266,7 @@
     <string name="ai_cast_finished">AI 分配完成：%1$d 章</string>
     <string name="ai_cast_assign_scene">同时分配背景音乐场景</string>
     <string name="ai_scene_assign_entry">AI 场景分配</string>
-    <string name="ai_cast_assign_scene_hint">角色那趟跑完后再跑一遍：按段落场景从你启用的背景音乐池里挑配乐，只填池，具体曲目朗读时随机取。</string>
+    <string name="ai_cast_assign_scene_hint">角色和配乐共用一次 AI 请求：把正文段落和已启用的音乐池一起交给 AI；只记录音乐池，具体曲目朗读时再选择。</string>
     <string name="ai_scene_finished">配乐场景已分配：%1$d 章</string>
     <string name="ai_cast_presets">分配提示词</string>
     <string name="ai_cast_presets_summary">管理 AI 分配角色用的提示词预设：可新建、编辑、删除，每条都能展开看全文。</string>

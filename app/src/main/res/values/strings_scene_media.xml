@@ -188,7 +188,9 @@
     <string name="scene_media_display_group">Reader display</string>
     <string name="scene_media_visual_profile_kind">Kind: %1$s</string>
     <string name="scene_media_visual_profile_gender">Gender: %1$s</string>
+    <string name="scene_media_visual_profile_gender_label">Gender</string>
     <string name="scene_media_visual_profile_race">Species/type: %1$s</string>
+    <string name="scene_media_visual_profile_race_label">Species/type</string>
     <string name="scene_media_visual_profile_race_help">Examples: human, alien, demon, half-demon, dog, spaceship, equipment, planet.</string>
     <string name="scene_media_visual_profile_observed">Observed: %1$s</string>
     <string name="scene_media_visual_profile_evidence">Evidence: %1$s</string>
@@ -212,6 +214,9 @@
     <string name="scene_media_character_references_section">Saved character references</string>
     <string name="scene_media_character_references_empty">No saved character cards are available for this book.</string>
     <string name="scene_media_character_anime_reference">Anime reference: %1$s</string>
+    <string name="scene_media_visual_profile_anime_reference">Anime/game visual reference</string>
+    <string name="scene_media_visual_profile_search">Search visual profiles</string>
+    <string name="scene_media_visual_profile_count">%1$d profiles · tap to expand/collapse</string>
     <string name="scene_media_character_clothing">Clothing: %1$s</string>
     <string name="scene_media_character_scene_item">Scene item: %1$s</string>
     <string name="scene_media_visual_profile_timeline">Chapter timeline</string>

@@ -3226,7 +3226,7 @@
     <string name="cast_bgm_scene_hint">Music starts from this paragraph. Body text stays unchanged.</string>
     <string name="ai_cast_assign_scene">Also assign music scenes</string>
     <string name="ai_scene_assign_entry">AI scene assignment</string>
-    <string name="ai_cast_assign_scene_hint">After the role pass, run a second pass that picks background music pools per paragraph scene. Only the pool is stored; the track is chosen at read time.</string>
+    <string name="ai_cast_assign_scene_hint">Include paragraph scenes and enabled music pools in the same AI request as role assignment; only the pool is stored, and the track is chosen at read time.</string>
     <string name="ai_scene_finished">Music scenes assigned: %1$d chapters</string>
     <string name="multi_role_cast_summary">Show a role capsule inside dialogue quotes; tap to assign a character and voice</string>
     <string name="cast_unassigned">Unassigned</string>

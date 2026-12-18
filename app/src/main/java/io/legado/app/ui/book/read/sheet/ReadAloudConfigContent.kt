@@ -51,6 +51,8 @@ import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
+private enum class ReadAloudColorTarget { Capsule, FloatingLyrics }
+
 @Composable
 fun ReadAloudConfigContent(
     state: ReadBookUiState,
@@ -82,6 +84,7 @@ fun ReadAloudConfigContent(
     val pagerState = rememberPagerState(initialPage = selectedTab, pageCount = { 3 })
     val scope = rememberCoroutineScope()
     var colorNight by remember { mutableStateOf(false) }
+    var colorTarget by remember { mutableStateOf(ReadAloudColorTarget.Capsule) }
     var showColorPicker by remember { mutableStateOf(false) }
     // 双向：宿主给的 tab 推着 pager 走（弹层重建后停在原页），滑页/点 tab 再写回宿主
     LaunchedEffect(selectedTab) {
@@ -186,7 +189,7 @@ fun ReadAloudConfigContent(
                             description = stringResource(R.string.read_aloud_capsule_text_color_summary),
                             dayColor = state.capsuleTextColorDay,
                             nightColor = state.capsuleTextColorNight,
-                            onClickColor = { night -> colorNight = night; showColorPicker = true },
+                            onClickColor = { night -> colorNight = night; colorTarget = ReadAloudColorTarget.Capsule; showColorPicker = true },
                             onClearColor = { night -> onIntent(ReadBookIntent.SetCapsuleTextColor(night, 0)) },
                         )
                         TinySwitchSettingItem(
@@ -209,7 +212,7 @@ fun ReadAloudConfigContent(
                             description = stringResource(R.string.floating_lyrics_text_color_summary),
                             dayColor = state.floatingLyricsTextColorDay,
                             nightColor = state.floatingLyricsTextColorNight,
-                            onClickColor = { night -> colorNight = night; showColorPicker = true },
+                            onClickColor = { night -> colorNight = night; colorTarget = ReadAloudColorTarget.FloatingLyrics; showColorPicker = true },
                             onClearColor = { night -> onIntent(ReadBookIntent.SetFloatingLyricsTextColor(night, 0)) },
                         )
                         TinySwitchSettingItem(
@@ -581,12 +584,19 @@ fun ReadAloudConfigContent(
     }
     ColorPickerSheet(
         show = showColorPicker,
-        initialColor = (if (colorNight) state.capsuleTextColorNight else state.capsuleTextColorDay)
-            .takeIf { it != 0 }
+        initialColor = (if (colorTarget == ReadAloudColorTarget.FloatingLyrics) {
+            if (colorNight) state.floatingLyricsTextColorNight else state.floatingLyricsTextColorDay
+        } else {
+            if (colorNight) state.capsuleTextColorNight else state.capsuleTextColorDay
+        }).takeIf { it != 0 }
             ?: if (colorNight) Color.White.toArgb() else Color.Black.toArgb(),
         onDismissRequest = { showColorPicker = false },
         onColorSelected = { color ->
-            onIntent(ReadBookIntent.SetCapsuleTextColor(colorNight, color))
+            if (colorTarget == ReadAloudColorTarget.FloatingLyrics) {
+                onIntent(ReadBookIntent.SetFloatingLyricsTextColor(colorNight, color))
+            } else {
+                onIntent(ReadBookIntent.SetCapsuleTextColor(colorNight, color))
+            }
         },
     )
 }

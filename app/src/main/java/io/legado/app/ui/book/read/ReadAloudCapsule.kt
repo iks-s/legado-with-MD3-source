@@ -127,7 +127,12 @@ fun ReadAloudCapsule(
     /** 系统窗口由平台宿主管理位置，组件只报告拖拽，不创建 WindowManager。 */
     onWindowPositionChanged: ((xDp: Float, yDp: Float, expansion: Float) -> Unit)? = null,
 ) {
-    val textOnlyLyrics = floatingReadAloudText(currentText, currentTextOffset, if (floatingLyricsShowNext) nextText else "")
+    val textOnlyLyrics = floatingReadAloudText(
+        currentText,
+        currentTextOffset,
+        if (floatingLyricsShowNext) nextText else "",
+        maxSentences = if (floatingLyricsShowNext) 2 else 1,
+    )
     val floatingLyricsColor = capsuleContentColor(floatingLyricsTextColorDay, floatingLyricsTextColorNight)
     val density = LocalDensity.current
     val hostView = LocalView.current

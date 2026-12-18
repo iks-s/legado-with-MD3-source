@@ -5,8 +5,6 @@ import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
 import io.legado.app.help.readaloud.cast.AiCastAutoScheduler
 import io.legado.app.help.readaloud.cast.AiCastAutoStore
 import io.legado.app.help.readaloud.cast.AiCastPresetStore
-import io.legado.app.help.readaloud.cast.AiSceneAssignUseCase
-import io.legado.app.help.readaloud.cast.BgmAutoStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -23,7 +21,6 @@ class ReadAloudAutoCast(
     parentScope: CoroutineScope,
     private val bookSession: ReadAloudBookSession,
     private val useCase: AiCastAssignUseCase,
-    private val bgmUseCase: AiSceneAssignUseCase,
 ) {
     private val job = SupervisorJob(parentScope.coroutineContext[Job])
     private val scope = CoroutineScope(parentScope.coroutineContext + job)
@@ -73,24 +70,12 @@ class ReadAloudAutoCast(
                 reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
                 assignmentMode = AiCastPresetStore.savedRoleAssignmentMode(),
                 automatic = true,
+                assignScene = settings.assignBgm,
                 onProgress = { _, _, _, _, error -> failure = error },
             ).getOrThrow()
         }
         currentCoroutineContext().ensureActive()
         failure?.let { error(it) }
-        val chapterUrl = bgmUseCase.chapterUrl(bookUrl, index).orEmpty()
-        if (settings.assignBgm && !BgmAutoStore.isComplete(bookUrl, index, chapterUrl)) {
-            val existingBgm = bgmUseCase.chapterHasBgm(bookUrl, index)
-            if (existingBgm) {
-                BgmAutoStore.markComplete(bookUrl, index, chapterUrl)
-            } else {
-                var bgmFailure: String? = null
-                bgmUseCase.execute(book, index, 1, reassign = false, reasoningLevel = AiCastPresetStore.savedReasoningLevel(),
-                    onProgress = { _, _, _, _, error -> bgmFailure = error }).getOrThrow()
-                bgmFailure?.let { throw IllegalStateException("自动分配 BGM 失败：$it") }
-                BgmAutoStore.markComplete(bookUrl, index, chapterUrl)
-            }
-        }
         // This worker only preassigns future chapters. Never refresh or restart the chapter
         // currently being spoken when a future chapter's assignment finishes.
     }

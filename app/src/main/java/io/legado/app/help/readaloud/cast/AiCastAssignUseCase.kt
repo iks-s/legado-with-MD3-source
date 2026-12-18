@@ -22,6 +22,8 @@ import io.legado.app.feature.reader.core.source.ReaderChapterSourceParser
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.ContentProcessor
 import io.legado.app.help.config.AppConfig
+import io.legado.app.help.readaloud.cast.BgmPoolStore
+import io.legado.app.help.readaloud.cast.BgmSceneStore
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
 import java.util.UUID
@@ -89,6 +91,7 @@ class AiCastAssignUseCase(
         onlyChapters: List<Int> = emptyList(),
         automatic: Boolean = false,
         rolesPass: Boolean = true,
+        assignScene: Boolean = false,
         assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
         onProgress: suspend (Int, String, Int, Int, String?) -> Unit,
         onStream: suspend (AiCastStream) -> Unit = { },
@@ -101,6 +104,7 @@ class AiCastAssignUseCase(
         if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { VoicePoolStore.enabledPoolNames() }
+        val bgmPools = if (assignScene) withContext(Dispatchers.IO) { BgmPoolStore.enabledPoolNames() } else emptyList()
         val preset = withContext(Dispatchers.IO) { AiCastPresetStore.resolvePreset(presetId) }
         val modeInstruction = when (assignmentMode) {
             RoleAssignmentMode.DialogueOnly -> "Only dialogue anchors are assignable. Every non-dialogue paragraph remains narration and is not returned. A quoted noun, title, slogan, book name, place name, product name, or phrase inside quotation marks is not speech unless the surrounding prose clearly shows a person speaking it; leave such anchors as narration and never create a character for the quoted phrase."
@@ -108,7 +112,11 @@ class AiCastAssignUseCase(
         }
         val systemPrompt = AiCastPresetStore.buildSystemPrompt(
             requirement = preset?.instruction ?: AiCastPresetStore.DEFAULT_REQUIREMENT,
-            temporaryInstruction = listOf(temporaryInstruction, modeInstruction).filter(String::isNotBlank).joinToString("\n"),
+            temporaryInstruction = listOf(
+                temporaryInstruction,
+                modeInstruction,
+                if (assignScene) "同时根据 bgmParagraphs 与 bgmPools 返回 scenes 数组，每个场景为 {i:段落序号,pool:音乐池名}；只返回真正需要切换的段落，pool 必须逐字来自 bgmPools。" else "",
+            ).filter(String::isNotBlank).joinToString("\n"),
         )
         val failed = ArrayList<Int>()
         var assignedChapters = 0
@@ -120,7 +128,9 @@ class AiCastAssignUseCase(
                 val alreadyAssigned = withContext(Dispatchers.IO) {
                     appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, index).isNotEmpty()
                 }
-                if (complete || alreadyAssigned) {
+                val bgmComplete = !assignScene || BgmAutoStore.isComplete(book.bookUrl, index, chapter.url) ||
+                    withContext(Dispatchers.IO) { BgmSceneStore.marks(book.bookUrl, index).isNotEmpty() }
+                if ((complete && bgmComplete) || (alreadyAssigned && !assignScene)) {
                     // Manual/previous AI assignments win even if the auto ledger has a stale
                     // pending marker. Marking complete prevents a retry on every page advance.
                     if (alreadyAssigned && !complete) {
@@ -146,6 +156,8 @@ class AiCastAssignUseCase(
                     automatic = automatic,
                     rolesPass = rolesPass,
                     assignmentMode = assignmentMode,
+                    assignScene = assignScene,
+                    bgmPools = bgmPools,
                     onStream = onStream,
                 )
             }.exceptionOrNull()
@@ -212,6 +224,8 @@ class AiCastAssignUseCase(
         automatic: Boolean,
         rolesPass: Boolean = true,
         assignmentMode: RoleAssignmentMode = RoleAssignmentMode.DialogueOnly,
+        assignScene: Boolean = false,
+        bgmPools: List<String> = emptyList(),
         onStream: suspend (AiCastStream) -> Unit,
     ) = withContext(Dispatchers.IO) {
         // isValidName 走标记语法，先装载用户配置的符号
@@ -227,10 +241,11 @@ class AiCastAssignUseCase(
         currentCoroutineContext().ensureActive()
         // 锚点必须与渲染侧数出来的引号逐一对上：显式 HTML 和分页标记不参与，图片标签也不喂入，
         // 这里如果按原始段落数，整章序号会从第一个图片段开始错位，名字全挂到别的句子上。
+        val rawParagraphs = ContentProcessor.get(book)
+            .getContent(book, chapter, chapterContent, includeTitle = false)
+            .textList
         val paragraphs = ReaderChapterSourceParser.castAnchorText(
-            paragraphs = ContentProcessor.get(book)
-                .getContent(book, chapter, chapterContent, includeTitle = false)
-                .textList,
+            paragraphs = rawParagraphs,
             adaptSpecialStyle = AppConfig.adaptSpecialStyle,
         )
         // 与注入侧同规则数锚点：逐段喂同一字符流，tracker 章级共享。
@@ -259,7 +274,19 @@ class AiCastAssignUseCase(
             window.pending.filterNot { it in assignedOrdinals }.takeIf { it.isNotEmpty() }
                 ?.let { CastWindow(window.excerpt, it) }
         }
-        if (windows.isEmpty()) return@withContext
+        if (assignScene && reassign) BgmSceneStore.clearChapter(book.bookUrl, chapterIndex)
+        val existingBgmMarks = BgmSceneStore.marks(book.bookUrl, chapterIndex)
+        if (assignScene && !reassign && existingBgmMarks.isNotEmpty()) {
+            BgmAutoStore.markComplete(book.bookUrl, chapterIndex, chapter.url)
+        }
+        val includeBgm = assignScene && (reassign || existingBgmMarks.isEmpty())
+        val requestWindows = when {
+            windows.isNotEmpty() -> windows
+            includeBgm && bgmPools.isNotEmpty() -> listOf(CastWindow("", emptyList()))
+            includeBgm -> error("还没有可用的背景音乐池，请先创建或启用一个音乐池")
+            else -> return@withContext
+        }
+        val writtenBgmOrdinals = existingBgmMarks.mapTo(mutableSetOf()) { it.paragraphOrdinal }
         val preset = aiProfileGateway.getTaskPreset(AiTaskType.IDENTIFY_CHARACTERS)
             ?: aiProfileGateway.getTaskPreset(AiTaskType.CHAT)
             ?: error("未配置 AI 模型，无法使用 AI 分配角色")
@@ -288,8 +315,17 @@ class AiCastAssignUseCase(
         // 档案整本取一次给称呼归并用（别名在这里），逐句再查库会把一趟分配变成几百次查询
         val profiles = appDb.bookKnowledgeDao.getCharacterProfiles(book.bookUrl, 500)
         var bookMemory = appDb.bookCastMemoryDao.get(book.bookUrl)?.memory.orEmpty()
+        val bgmParagraphs = BgmSceneStore.paragraphTexts(rawParagraphs, AppConfig.adaptSpecialStyle)
+            .map { (ordinal, text) -> AiCastPayload.SceneParagraph(ordinal, text.take(180)) }
+        val previousBgmPool = if (assignScene && chapterIndex > 0) {
+            BgmSceneStore.marks(book.bookUrl, chapterIndex - 1).lastOrNull { it.poolName.isNotBlank() }?.poolName.orEmpty()
+        } else ""
+        val combinedSystemPrompt = if (includeBgm) {
+            systemPrompt + "\n\n背景音乐场景要求：\n" + AiCastPresetStore.scenePrompt() +
+                "\n\n本次为合并请求：只返回一个 JSON，同时包含 assignments、memory、scenes；不要返回单独场景 JSON。"
+        } else systemPrompt
         var previousSpeakers = emptyList<AiCastPayload.Speaker>()
-        for (window in windows) {
+        for ((windowIndex, window) in requestWindows.withIndex()) {
             val payload = AiCastPayload.Request(
                 pools = pools,
                 // 代词/「旁白」这类占位主名不送：契约要求「优先沿用已有主名」，
@@ -315,6 +351,9 @@ class AiCastAssignUseCase(
                 pending = window.pending,
                 previousSpeakers = previousSpeakers,
                 bookMemory = bookMemory,
+                bgmPools = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) bgmPools else emptyList(),
+                bgmParagraphs = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) bgmParagraphs else emptyList(),
+                bgmPreviousPool = if (includeBgm && bgmPools.isNotEmpty() && windowIndex == 0) previousBgmPool else "",
             )
             val parsed = parseResponse(
                 streamChunk(
@@ -326,7 +365,7 @@ class AiCastAssignUseCase(
                             .takeUnless { it == AiReasoningLevel.AUTO }
                             ?: preset.params.reasoningLevel,
                     ),
-                    systemPrompt = systemPrompt,
+                    systemPrompt = combinedSystemPrompt,
                     payload = payload,
                     onStream = onStream,
                     publishRequest = !automatic,
@@ -345,9 +384,23 @@ class AiCastAssignUseCase(
                 book.bookUrl, chapterIndex, window, parsed.assignments, pools, known,
                 thoughtOrdinals, profiles,
             )
+            if (includeBgm && windowIndex == 0 && bgmPools.isNotEmpty()) {
+                var wroteBgmScene = false
+                parsed.scenes.sortedBy { it.i }.forEach { scene ->
+                    val pool = bgmPools.firstOrNull { it == scene.pool } ?: return@forEach
+                    if (bgmParagraphs.none { it.ordinal == scene.i }) return@forEach
+                    if (writtenBgmOrdinals.any { kotlin.math.abs(scene.i - it) < 10 }) return@forEach
+                    BgmSceneStore.put(book.bookUrl, chapterIndex, scene.i, pool, "")
+                    writtenBgmOrdinals += scene.i
+                    wroteBgmScene = true
+                }
+                if (!wroteBgmScene) error("AI 没有返回有效的背景音乐场景或音乐池名称")
+                BgmAutoStore.markComplete(book.bookUrl, chapterIndex, chapter.url)
+            }
             // 下一块只带最后几条已定说话人：跨块时同一个人接着说不至于换个名字
             previousSpeakers = speakerOf.takeLast(PREVIOUS_SPEAKERS)
         }
+        if (assignScene && bgmPools.isEmpty()) error("还没有可用的背景音乐池，请先创建或启用一个音乐池")
     }
 
     /**
@@ -670,7 +723,13 @@ class AiCastAssignUseCase(
             }.orEmpty()
             val memoryElement = root.get("memory")
             val memory = memoryElement?.takeIf { it.isJsonPrimitive }?.asString
-            AiCastPayload.Response(assignments, memory)
+            val scenes = root.getAsJsonArray("scenes")?.mapNotNull { element ->
+                runCatching {
+                    val obj = element.asJsonObject
+                    AiCastPayload.Scene(obj.get("i").asInt, obj.get("pool")?.asString.orEmpty())
+                }.getOrNull()
+            }.orEmpty()
+            AiCastPayload.Response(assignments, memory, scenes)
         }.getOrElse { error("AI 返回的 JSON 读不出来：${failureReason(it)}") }
     }
 }
@@ -826,8 +885,13 @@ private object AiCastPayload {
         @SerializedName("pending") val pending: List<Int>,
         @SerializedName("previousSpeakers") val previousSpeakers: List<Speaker>,
         @SerializedName("bookMemory") val bookMemory: String,
+        @SerializedName("bgmPools") val bgmPools: List<String> = emptyList(),
+        @SerializedName("bgmParagraphs") val bgmParagraphs: List<SceneParagraph> = emptyList(),
+        @SerializedName("bgmPreviousPool") val bgmPreviousPool: String = "",
     )
 
+    data class SceneParagraph(@SerializedName("i") val ordinal: Int, @SerializedName("text") val text: String)
+    data class Scene(val i: Int, val pool: String)
     data class Assignment(val i: Int, val name: String, val pool: String)
-    data class Response(val assignments: List<Assignment>, val memory: String?)
+    data class Response(val assignments: List<Assignment>, val memory: String?, val scenes: List<Scene> = emptyList())
 }

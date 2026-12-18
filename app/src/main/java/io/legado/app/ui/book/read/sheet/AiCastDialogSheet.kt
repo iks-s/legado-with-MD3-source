@@ -123,7 +123,8 @@ fun AiCastDialogSheet(
     var roleAssignmentMode by remember(show) { mutableStateOf(AiCastPresetStore.savedRoleAssignmentMode()) }
     // 思考过程永远回显，只是默认收起（见 thinkingOpen）；这一行才是真的决定模型想多久
     var reasoningLevel by remember { mutableStateOf(AiReasoningLevel.AUTO) }
-    var assignScene by remember { mutableStateOf(sceneOnly) }
+    // 角色分配默认同时识别背景音乐；用户仍可关闭，避免必须再发起第二个请求。
+    var assignScene by remember { mutableStateOf(true) }
     var extraChapters by remember { mutableIntStateOf(0) }
     // 范围模式：起止章直接选（章号从 1 开始填，与听书下载同一套口径），关掉就是「当前章 + 追加章节数」
     var byRange by remember { mutableStateOf(false) }
