@@ -40,6 +40,16 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
         val wire = imageWireRequest(request)
         val generation = retryImageRequest(waitBeforeRetry) { execute(wire, followRedirects = false, timeoutMillis = request.timeoutMillis) }
+        // Some compatible image endpoints return the encoded image directly instead of a JSON
+        // envelope. Treat a valid image content type as a successful generation response.
+        if (generation.mimeType?.substringBefore(';')?.startsWith("image/") == true || isImageBytes(generation.bytes)) {
+            if (generation.bytes.isEmpty()) throw SceneMediaLocalException(SceneMediaIssue.IMAGE_EMPTY)
+            return@withContext AiImageResult(
+                generation.bytes,
+                generation.statusCode,
+                mimeType = generation.mimeType.substringBefore(';'),
+            )
+        }
         val root = parseSceneMediaJson(generation.bytes)
         val payload = decodeSceneMediaPayload {
             imagePayload(root, checkNotNull(AiImageModels.editProtocol(request.model.provider.protocol)))
@@ -98,6 +108,14 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
 }
 
 private const val MAX_RESPONSE_BYTES = 48 * 1024 * 1024
+
+private fun isImageBytes(bytes: ByteArray): Boolean {
+    if (bytes.size < 8) return false
+    return bytes.copyOfRange(0, 8).contentEquals(byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) ||
+        bytes.copyOfRange(0, 3).contentEquals(byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte())) ||
+        bytes.copyOfRange(0, 4).contentEquals(byteArrayOf(0x52, 0x49, 0x46, 0x46))
+}
+
 
 internal fun imageWireRequest(request: AiImageRequest): Request {
     val model = request.model
