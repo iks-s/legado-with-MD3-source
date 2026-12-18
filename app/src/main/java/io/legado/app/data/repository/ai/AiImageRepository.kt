@@ -47,7 +47,7 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
             return@withContext AiImageResult(
                 generation.bytes,
                 generation.statusCode,
-                mimeType = generation.mimeType.substringBefore(';'),
+                mimeType = generation.mimeType?.substringBefore(';') ?: "image/png",
             )
         }
         val root = parseSceneMediaJson(generation.bytes)
