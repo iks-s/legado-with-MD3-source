@@ -7,7 +7,7 @@ fun chapterImageExcerpt(text: String, position: Int, radius: Int = 110): String 
     val end = (position + radius).coerceIn(start, text.length)
     return text.substring(start, end)
         .replace(Regex("(?i)\\[?object(?:\\s+Object)?\\]?|\\bobj\\b\\s*[:=]?"), " ")
-        .replace(Regex("[\\u0000-\\u001f\\u007f]"), " ")
+        .replace(Regex("[\\u0000-\\u001f\\u007f\\ufffc\\ufffd]"), " ")
         .replace(Regex("\\s+"), " ")
         .trim()
         .takeIf(String::isNotBlank).orEmpty()

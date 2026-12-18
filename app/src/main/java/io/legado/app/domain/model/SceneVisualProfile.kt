@@ -57,26 +57,20 @@ internal data class SceneVisualProfile(
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             ?.let(value)
         val stateText = listOfNotNull(
-            latest { it.clothing }?.let { "clothing: $it" },
-            latest { it.expression }?.let { "expression: $it" },
-            latest { it.itemState }?.let { "state: $it" },
+            (manualState?.clothing?.takeIf(String::isNotBlank) ?: latest { it.clothing })?.let { "clothing: $it" },
+            (manualState?.expression?.takeIf(String::isNotBlank) ?: latest { it.expression })?.let { "expression: $it" },
+            (manualState?.itemState?.takeIf(String::isNotBlank) ?: latest { it.itemState })?.let { "state: $it" },
         ).joinToString("; ")
         listOfNotNull(
             (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
             manualAnimeReference?.takeIf(String::isNotBlank)?.let { "anime/game visual reference: $it" },
-            stableAppearance.takeIf(String::isNotBlank),
-            manualAppearance?.takeIf(String::isNotBlank),
+            (manualAppearance?.takeIf(String::isNotBlank) ?: stableAppearance.takeIf(String::isNotBlank)),
             observed.takeIf { it.isNotBlank() && (firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) },
             stableUpdates.asSequence()
                 .filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
                 .maxWithOrNull(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })?.text,
             enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
             stateText.takeIf(String::isNotBlank),
-            manualState?.let { state -> listOfNotNull(
-                state.clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
-                state.expression.takeIf(String::isNotBlank)?.let { "expression: $it" },
-                state.itemState.takeIf(String::isNotBlank)?.let { "state: $it" },
-            ).joinToString("; ") }?.takeIf(String::isNotBlank),
             // Legacy wardrobe remains a default until a chapter state supplies clothing.
             wardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),
