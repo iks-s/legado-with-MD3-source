@@ -12,9 +12,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.ui.theme.LegadoTheme
@@ -44,6 +46,7 @@ internal fun ScenePromptField(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     val expansionState = stringResource(
         if (expanded) R.string.scene_media_prompt_expanded else R.string.scene_media_prompt_collapsed,
     )
@@ -67,6 +70,10 @@ internal fun ScenePromptField(
             SelectionContainer {
                 AppText(source.ifEmpty { stringResource(R.string.scene_media_prompt_empty) })
             }
+            if (source.isNotBlank()) SecondaryButton(
+                text = stringResource(R.string.copy_text),
+                onClick = { clipboard.setText(AnnotatedString(source)) },
+            )
             if (!readOnly) {
                 AppText(
                     text = when {
@@ -75,6 +82,10 @@ internal fun ScenePromptField(
                         else -> stringResource(R.string.scene_media_prompt_untranslated)
                     },
                     style = LegadoTheme.typography.bodySmall,
+                )
+                if (!translation.isNullOrBlank()) SecondaryButton(
+                    text = stringResource(R.string.copy_text),
+                    onClick = { clipboard.setText(AnnotatedString(translation)) },
                 )
             }
             if (!readOnly && !directEdit) SecondaryButton(
