@@ -1030,8 +1030,8 @@ class SceneMediaRepository(
                     try {
                         text.generateStream(request).collect { event ->
                             when (event) {
-                                is AiStreamEvent.Content -> answer.appendBounded(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
-                                is AiStreamEvent.Reasoning -> reasoning.appendBounded(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                is AiStreamEvent.Content -> answer.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                is AiStreamEvent.Reasoning -> reasoning.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
                                 is AiStreamEvent.ToolCallDelta -> Unit
                             }
                             val now = SystemClock.elapsedRealtime()
@@ -1078,13 +1078,22 @@ class SceneMediaRepository(
                         if (!canContinue()) return pauseBeforeRequest()
                         awaitRequestSlot()
                         if (!canContinue()) return pauseBeforeRequest()
-                        val correctedRequest = request.copy(messages = request.messages + AiMessage(
-                            "user",
-                             "Your previous answer could not be used because it had no verified drawable scene, invalid JSON, or an anchor that did not match the source.\n" +
-                                 "Previous answer:\n${response.take(4000)}\n" +
-                                 "Return the corrected JSON only. Select at least one concrete visible scene when the chapter contains one. Copy every anchor character-for-character " +
-                                 "from the chapter, keep each one 8-80 characters long, and make each one unique. Keep visualClarity at 5 or above for a drawable scene.",
-                        ))
+                         // Do not append a correction to the original long user preset. User-saved
+                         // instructions may themselves demand incompatible output (e.g. positiveTags
+                         // or empty scenes), causing the model to repeat the same unusable answer.
+                         // The correction call has a minimal, explicit schema and reuses the same
+                         // source data so its response can be verified against the chapter.
+                         val correctionSystem = """
+                             The previous scene-analysis result was unusable. Return one JSON object only, matching this exact top-level schema:
+                             {"scenes":[{"anchor":"exact unique 8-80 character excerpt from the supplied chapter","characters":["exact names from supplied profiles/source"],"prompt":"short concrete visual summary","setting":"","location":"","time":"","weather":"","lighting":"","camera":"","framing":"","layout":"","characterPositions":"","action":"","mood":"","narrativeImpact":0,"visualClarity":8}],"visualProfiles":[],"bookVisualStyle":""}.
+                             Select one concrete drawable moment when the supplied chapter contains one. Never return scenes:[] merely because instructions conflict. Anchor must be copied verbatim from current chapter or supplied current chapter segments. Do not invent characters, settings, clothing, objects, weather or actions. Scores are advisory; use visualClarity 8 for a clearly drawable source passage. Keep visualProfiles empty unless the current input contains sufficient chapter evidence and the exact profile schema can be followed.
+                         """.trimIndent()
+                         val correctionUser = request.messages.lastOrNull { it.role == "user" }?.content.orEmpty() +
+                             "\n\nPrevious unusable answer (diagnostic only):\n${response.take(8_000)}"
+                         val correctedRequest = request.copy(messages = listOf(
+                             AiMessage("system", correctionSystem),
+                             AiMessage("user", correctionUser),
+                         ))
                         requestText = formatSceneAnalysisRequest(correctedRequest, correctedRequest.messages.last().content)
                         answer.setLength(0)
                         reasoning.setLength(0)
@@ -1092,16 +1101,16 @@ class SceneMediaRepository(
                         val correctedReasoning = StringBuilder()
                         text.generateStream(correctedRequest).collect { event ->
                             when (event) {
-                                is AiStreamEvent.Content -> correctedAnswer.appendBounded(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
-                                is AiStreamEvent.Reasoning -> correctedReasoning.appendBounded(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                 is AiStreamEvent.Content -> correctedAnswer.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                 is AiStreamEvent.Reasoning -> correctedReasoning.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
                                 is AiStreamEvent.ToolCallDelta -> Unit
                             }
                         }
                         response = correctedAnswer.toString()
                         task = task.copy(
-                            analysisRequest = requestText,
-                            analysisReasoning = correctedReasoning.toString(),
-                            analysisResponse = response,
+                            analysisRequest = task.analysisRequest + "\n\n--- Corrective request ---\n" + requestText,
+                            analysisReasoning = task.analysisReasoning + "\n\n--- Corrective reasoning ---\n" + correctedReasoning,
+                            analysisResponse = task.analysisResponse + "\n\n--- Corrective response ---\n" + response,
                         ).also { save(key, it) }
                         currentCoroutineContext().ensureActive()
                         decodePlans(response, content, options.sceneLimit, allowShortAnchors = false)
@@ -1323,17 +1332,27 @@ class SceneMediaRepository(
                                 "reference=${reference != null}; aspectRatio=${options.imageAspectRatio}; imageSize=${options.imageSize.ifBlank { "default" }}; " +
                                 "promptChars=${asset.prompt.length}; negativePromptChars=${asset.negativePrompt.length}; timeoutMs=${imageRequest.timeoutMillis}\n" +
                                 "finalPromptRequest:\n${asset.promptRequest.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}\n"
-                            task = task.copy(imageRequest = requestSummary, imageResponse = "", pending = asset).also { save(key, it) }
+                            task = task.copy(
+                                imageRequest = listOf(task.imageRequest, "imageGenerationRequest:\n$requestSummary").filter(String::isNotBlank).joinToString("\n\n"),
+                                imageResponse = "",
+                                pending = asset,
+                            ).also { save(key, it) }
                             val result = try {
                                 images.generate(imageRequest)
                             } catch (error: Exception) {
                                 val responseSummary = io.legado.app.data.repository.ai.safeSceneMediaFailure("图片服务请求", error)
-                                task = task.copy(imageResponse = responseSummary, pending = asset).also { save(key, it) }
+                                task = task.copy(
+                                    imageResponse = listOf(task.imageResponse, responseSummary).filter(String::isNotBlank).joinToString("\n\n"),
+                                    pending = asset,
+                                ).also { save(key, it) }
                                 throw error
                             }
                             asset = asset.copy(seed = result.seed)
                             task = task.copy(
-                                imageResponse = "generationHttpStatus=${result.generationHttpStatus}; downloadHttpStatus=${result.downloadHttpStatus}; mimeType=${result.mimeType ?: "unknown"}; bytes=${result.bytes.size}; seed=${result.seed ?: "not-returned"}",
+                                imageResponse = listOf(
+                                    task.imageResponse,
+                                    "generationHttpStatus=${result.generationHttpStatus}; downloadHttpStatus=${result.downloadHttpStatus}; mimeType=${result.mimeType ?: "unknown"}; bytes=${result.bytes.size}; seed=${result.seed ?: "not-returned"}",
+                                ).filter(String::isNotBlank).joinToString("\n\n"),
                                 pending = asset,
                             ).also { save(key, it) }
                             stage = "保存图片"
@@ -1875,7 +1894,7 @@ class SceneMediaRepository(
             Keep observed and assumptions at most 320 characters each, dynamic fields at most 160 characters each, and timelineSummary/stateChanges at most 600 characters each. Always return stableAppearance with apparent age, face, hair, build and distinctive features when directly stated or reliably established by the existing profile. Return timelineSummary as a concise chronological chapter summary and stateChanges as explicit transitions. Distinguish dream/flashback/reincarnation/possession/disguise from waking reality; a dream mask or dream weapon must not become the waking character's clothing or face. Preserve previous clothing, weather and lighting when unchanged; only replace a field when the chapter supplies evidence of change. Use the first on-page appearance as evidence when possible. Do not infer plot, relationships, concealed identities, off-page knowledge, or future events. Do not reinterpret established or user-specified traits. Face, hair, age appearance, height and build are stable visual fields: preserve them unless the chapter provides direct evidence of a real change. Analyze chapter chronology and state transitions explicitly: dreams, disguises, masks, costumes, injuries, transformations, waking/falling asleep, time skips and changes of identity are chapter state, not permanent appearance. For example, a masked dream scene must not make the waking office worker permanently wear the mask; record the dream and waking state separately. Return timelineSummary and stateChanges when the chapter changes what is currently visible. User profiles override generated visuals. Keep scene prompts free of newly inferred character traits; these are appended separately by evidence position. Return visualProfiles:[] when there is nothing grounded.
         """
         const val MAX_INPUT_CHARS = 20_000
-        private const val MAX_ANALYSIS_TRANSCRIPT_CHARS = 12_000
+         private const val MAX_ANALYSIS_TRANSCRIPT_CHARS = 48_000
         private const val TRANSCRIPT_SAVE_INTERVAL_MS = 1_000L
     }
 }
@@ -1898,13 +1917,7 @@ private fun formatSceneAnalysisRequest(
         }
     }
 
-private fun StringBuilder.appendBounded(delta: String, limit: Int) {
-    if (delta.length >= limit) {
-        setLength(0)
-        append(delta.takeLast(limit))
-    } else {
-        val overflow = length + delta.length - limit
-        if (overflow > 0) delete(0, overflow)
-        append(delta)
-    }
+private fun StringBuilder.appendBoundedPrefix(delta: String, limit: Int) {
+    if (length >= limit || delta.isEmpty()) return
+    append(delta.take(limit - length))
 }

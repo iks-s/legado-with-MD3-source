@@ -119,7 +119,10 @@ internal fun decodeSceneMediaPlans(
         val prompt = scene.prompt.trim().take(1800)
         if (prompt.isBlank()) return@mapNotNull null
         val anchor = verifiedAnchor(scene.anchor) ?: promptAnchor(prompt) ?: return@mapNotNull null
-        scene.copy(anchor = anchor, prompt = prompt, characters = scene.characters.take(8),
+        val groundedCharacters = scene.characters.filter { name ->
+            name.isNotBlank() && (chapter.contains(name) || normalizedChapter.contains(normalize(name)))
+        }.distinct().take(8)
+        scene.copy(anchor = anchor, prompt = prompt, characters = groundedCharacters,
             narrativeImpact = scene.narrativeImpact.coerceIn(0, 10), visualClarity = scene.visualClarity.coerceIn(0, 10))
     }.distinctBy { it.anchor }
     // Preserve legacy unscored output and explicit paragraph selection. Automatic scored output
