@@ -384,13 +384,13 @@ private fun SceneMediaCharacterSettingsContent(
                 reference.clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
                 reference.sceneItemPrompt.takeIf(String::isNotBlank),
             )
-            if (details.isNotEmpty() && !savedCharacterPrompt.contains("${reference.name}:")) {
+            if (details.isNotEmpty() && !toString().contains("${reference.name}:")) {
                 append("\n${reference.name}: ${details.joinToString("; ")}")
             }
         }
         state.visualProfiles.forEach { profile ->
             val prompt = profile.manualPrompt ?: profile.displayPrompt
-            if (prompt.isNotBlank() && !savedCharacterPrompt.contains("${profile.name}:")) {
+            if (prompt.isNotBlank() && !toString().contains("${profile.name}:")) {
                 append("\n${profile.name}: $prompt")
             }
         }
@@ -504,7 +504,7 @@ private fun SceneMediaCharacterSettingsContent(
                         ClickableSettingItem(
                             title = item.name,
                             description = listOfNotNull(
-                                item.animeReference?.takeIf(String::isNotBlank)?.let { "Anime/game: $it" },
+                                item.animeReference?.takeIf(String::isNotBlank)?.let { stringResource(R.string.scene_media_visual_profile_anime_reference, it) },
                                 item.observed.takeIf(String::isNotBlank)?.take(100),
                                 if (item.edited) stringResource(R.string.scene_media_visual_profile_edited)
                                 else stringResource(R.string.scene_media_visual_profile_source, item.chapterIndex + 1),
