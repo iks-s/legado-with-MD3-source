@@ -91,7 +91,7 @@ fun ReaderChapterImagesPanel(
                     ) { index ->
                         val image = images[index]
                         val bitmap by produceState<Bitmap?>(null, image, loadImage) { value = loadImage(image) }
-                        var position = Offset.Zero
+                        var position by remember(image) { mutableStateOf(Offset.Zero) }
                         val description = stringResource(R.string.reader_chapter_image_number, index + 1, images.size)
                         val excerpt = chapterImageExcerpt(image.semanticContent.ifBlank { semanticContent }, image.chapterPosition)
                         Column(
@@ -104,7 +104,6 @@ fun ReaderChapterImagesPanel(
                                     .fillMaxWidth()
                                     .weight(1f)
                                     .onGloballyPositioned { position = it.positionInWindow() }
-                                    .pointerInput(image) { }
                                     .combinedClickable(
                                         onClickLabel = stringResource(R.string.show),
                                         onLongClickLabel = stringResource(R.string.menu),
