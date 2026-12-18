@@ -322,7 +322,7 @@ class AiCastAssignUseCase(
         } else ""
         val combinedSystemPrompt = if (includeBgm) {
             systemPrompt + "\n\n背景音乐场景要求：\n" + AiCastPresetStore.scenePrompt() +
-                "\n\n本次为合并请求：只返回一个 JSON，同时包含 assignments、memory、scenes；不要返回单独场景 JSON。"
+                "\n\n本次为合并请求：只返回一个 JSON，结构必须为 {\"assignments\":[...],\"memory\":\"...\",\"scenes\":[{\"i\":段落序号,\"pool\":\"可用音乐池\"}]}。必须同时包含 assignments、memory、scenes；不要返回单独场景 JSON。"
         } else systemPrompt
         var previousSpeakers = emptyList<AiCastPayload.Speaker>()
         for ((windowIndex, window) in requestWindows.withIndex()) {
