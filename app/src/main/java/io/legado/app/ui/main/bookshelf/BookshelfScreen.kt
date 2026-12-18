@@ -1977,7 +1977,7 @@ fun BookshelfPage(
                         style = headerStyle,
                         books = shelfBooks,
                         diagonalHeight = diagonalHeight,
-                        showNumbers = uiState.settings.dimensionalShelfShowNumbers,
+                       showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                         coverOverSpine = uiState.settings.dimensionalShelfCoverOverSpine,
   verticalOffsetDp = uiState.settings.dimensionalShelfOffsetDp,
                                                  showProgress = uiState.settings.dimensionalShelfShowProgress,
@@ -2067,7 +2067,6 @@ fun BookshelfPage(
             } else {
                 dimensionalBookshelfHeight(
                     viewportWidth = maxWidth,
-                     showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                     showNumbers = uiState.settings.dimensionalShelfShowNumbers,
                     showChapter = uiState.settings.dimensionalShelfShowChapter,
                     showProgress = uiState.settings.dimensionalShelfShowProgress,

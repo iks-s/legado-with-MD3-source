@@ -358,11 +358,11 @@ private fun SceneMediaTaskCard(
                             onClick = { onIntent(SceneMediaIntent.ImageSeed(seed)) },
                         )
                     }
-                    SceneMediaPromptField(
                     if (asset.negativePrompt.isNotBlank()) {
                         AppText(stringResource(R.string.scene_media_asset_negative_prompt), style = LegadoTheme.typography.titleSmall)
                         AppText(asset.negativePrompt)
                     }
+                    SceneMediaPromptField(
                         state, stringResource(R.string.scene_media_asset_prompt), asset.prompt, onIntent,
                         editEnabled = !task.inFlight,
                         description = stringResource(R.string.scene_media_saved_prompt_edit_desc),

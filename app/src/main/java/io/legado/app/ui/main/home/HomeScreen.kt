@@ -706,7 +706,7 @@ fun HomeScreen(
             dimensionalShelfShowChapter = state.dimensionalShelfShowChapter,
           dimensionalShelfShowNumbers = state.dimensionalShelfShowNumbers,
           dimensionalShelfCoverOverSpine = state.dimensionalShelfCoverOverSpine,
-                 verticalOffsetDp = state.dimensionalShelfOffsetDp,
+                 dimensionalShelfOffsetDp = state.dimensionalShelfOffsetDp,
             onIntent = onIntent,
         )
         AppAlertDialog(
@@ -1852,6 +1852,7 @@ private fun HomeSheets(
     dimensionalShelfShowChapter: Boolean,
     dimensionalShelfShowNumbers: Boolean,
     dimensionalShelfCoverOverSpine: Boolean,
+    dimensionalShelfOffsetDp: Float,
     onIntent: (HomeIntent) -> Unit,
 ) {
     HomeDashboardSettingsSheet(
@@ -1864,7 +1865,7 @@ private fun HomeSheets(
         dimensionalShelfShowChapter = dimensionalShelfShowChapter,
         dimensionalShelfShowNumbers = dimensionalShelfShowNumbers,
         dimensionalShelfCoverOverSpine = dimensionalShelfCoverOverSpine,
-         dimensionalShelfOffsetDp = dimensionalShelfOffsetDp,
+        dimensionalShelfOffsetDp = dimensionalShelfOffsetDp,
         onIntent = onIntent,
         onHeaderStyleChanged = { onIntent(HomeIntent.SetHeaderStyle(it)) },
         onSectionVisibilityChanged = { section, visible ->

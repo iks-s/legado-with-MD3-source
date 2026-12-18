@@ -40,11 +40,8 @@ class AiSceneAssignUseCase(
     }
 
     suspend fun chapterHasBgm(bookUrl: String, chapterIndex: Int): Boolean =
-        BgmSceneStore.labelsForChapter(bookUrl, chapterIndex).isNotEmpty()
+        BgmSceneStore.marks(bookUrl, chapterIndex).isNotEmpty()
 
-    companion object {
-        private val assignmentMutex = Mutex()
-    }
 
     /**
      * 配乐那一趟与角色那一趟跑同一份计划（[castChapterPlan]）：悬浮窗选了范围就两趟都按范围走，
@@ -247,7 +244,8 @@ class AiSceneAssignUseCase(
         }.getOrDefault(emptyList())
     }
 
-    private companion object {
+    companion object {
+        private val assignmentMutex = Mutex()
 
         const val MAX_PARAGRAPHS = 400
         const val PARAGRAPH_CHARS = 120

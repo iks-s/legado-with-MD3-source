@@ -147,14 +147,20 @@ class HomeViewModel(
             is HomeIntent.SetDimensionalShelfOnly -> viewModelScope.launch {
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfOnly = intent.enabled) }
             }
-            is HomeIntent.SetDimensionalShelfShowProgress -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowProgress = intent.enabled) } }
-             is HomeIntent.SetDimensionalShelfShowChapter -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowChapter = intent.enabled) } }
+            is HomeIntent.SetDimensionalShelfShowProgress -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowProgress = intent.enabled) }
+            }
+            is HomeIntent.SetDimensionalShelfShowChapter -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowChapter = intent.enabled) }
+            }
             is HomeIntent.SetDimensionalShelfShowNumbers -> viewModelScope.launch {
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowNumbers = intent.enabled) }
             }
             is HomeIntent.SetDimensionalShelfCoverOverSpine -> viewModelScope.launch {
-             is HomeIntent.SetDimensionalShelfOffset -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfOffsetDp = intent.value) } }
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfCoverOverSpine = intent.enabled) }
+            }
+            is HomeIntent.SetDimensionalShelfOffset -> viewModelScope.launch {
+                bookshelfSettingsGateway.update { it.copy(dimensionalShelfOffsetDp = intent.value) }
             }
             is HomeIntent.SetSectionVisible -> {
                 setSectionVisible(intent.section, intent.visible)

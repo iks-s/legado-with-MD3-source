@@ -1058,7 +1058,7 @@ class SceneMediaRepository(
                         .forEach { append("\n${formatPromptText(it.referenceRule(), options.promptFormat)}") }
                     if (options.style.isNotBlank()) append("\n${formatPromptText(options.style, options.promptFormat)}")
                 }
-                val negativePrompt = task.pending?.negativePrompt?.takeIf(String::isNotBlank) ?: buildString {
+                val negativePrompt = task.pending?.negativePrompt ?: buildString {
                     options.negativePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)) }
                     options.contentGuard.takeIf(String::isNotBlank)?.let {
                         if (isNotEmpty()) append(", ")
@@ -1523,7 +1523,6 @@ class SceneMediaRepository(
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
         append(profile.name)
         listOf(
-            "species/race" to profile.race,
             "visual gender" to profile.visualGender,
             "age" to profile.age,
             "appearance" to profile.appearance,
