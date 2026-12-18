@@ -159,6 +159,7 @@ fun ReaderChapterImagesPanel(
                         }
                     }
                 }
+            }
         }
         if (selectedChapter != null && viewerIndex in selectedChapter.images.indices) {
             ChapterImageZoomDialog(
