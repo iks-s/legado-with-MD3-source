@@ -12,6 +12,9 @@ enum class SceneMediaKind { IMAGE, VIDEO }
 enum class SceneMediaPreset { DIRECTOR, ILLUSTRATION }
 
 @Serializable
+enum class SceneMediaPromptFormat { NATURAL_LANGUAGE, TAGS }
+
+@Serializable
 enum class SceneMediaPlacement { SCENE, START, END }
 
 @Serializable
@@ -71,6 +74,8 @@ data class SceneMediaSettings(
     val positivePrompt: String = "",
     val style: String = "",
     val negativePrompt: String = "",
+    val promptFormat: SceneMediaPromptFormat = SceneMediaPromptFormat.NATURAL_LANGUAGE,
+    val imageTimeoutSeconds: Int = 600,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val presets: List<SceneMediaPresetEntry> = emptyList(),
     @EncodeDefault(EncodeDefault.Mode.NEVER)
@@ -116,6 +121,7 @@ data class SceneMediaSettings(
         positivePrompt = positivePrompt.trim().take(2000),
         style = style.trim().take(1000),
         negativePrompt = negativePrompt.trim().take(1000),
+        imageTimeoutSeconds = imageTimeoutSeconds.coerceIn(60, 1800),
         characterPrompt = characterPrompt.trim().take(1000),
         contentGuard = contentGuard.trim().take(1000),
         displayWidthFraction = displayWidthFraction.coerceIn(0.25f, 1f),

@@ -33,6 +33,7 @@ import io.legado.app.domain.model.SceneMediaKind
 import io.legado.app.domain.model.DEFAULT_SCENE_SELECTION_PROMPT
 import io.legado.app.data.repository.SCENE_COMPOSITION_RULES
 import io.legado.app.domain.model.SceneMediaPlacement
+import io.legado.app.domain.model.SceneMediaPromptFormat
 import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaPresetCategory
 import io.legado.app.domain.model.SceneMediaPresetEntry
@@ -161,6 +162,13 @@ private fun SceneMediaBasicSettingsContent(
             entryValues = (listOf("") + textModelOptions.map { it.id }).toTypedArray(),
             onValueChange = { onIntent(SceneMediaIntent.TextModel(it)) },
         )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_prompt_format),
+            selectedValue = settings.promptFormat.name,
+            displayEntries = arrayOf(stringResource(R.string.scene_media_prompt_format_natural), stringResource(R.string.scene_media_prompt_format_tags)),
+            entryValues = arrayOf(SceneMediaPromptFormat.NATURAL_LANGUAGE.name, SceneMediaPromptFormat.TAGS.name),
+            onValueChange = { value -> SceneMediaPromptFormat.entries.firstOrNull { it.name == value }?.let { onIntent(SceneMediaIntent.PromptFormat(it)) } },
+        )
         if (settings.kind == SceneMediaKind.IMAGE) {
             val selectedImageModelAvailable = availableMediaModels.any { it.id == settings.modelId }
             SettingItem(
@@ -254,6 +262,13 @@ private fun SceneMediaBasicSettingsContent(
                 entryValues = arrayOf("", "1:1", "3:4", "4:3", "9:16", "16:9"),
                 description = stringResource(R.string.scene_media_aspect_ratio_desc),
                 onValueChange = { onIntent(SceneMediaIntent.ImageAspectRatio(it)) },
+            )
+            InputSettingItem(
+                title = stringResource(R.string.scene_media_image_timeout),
+                value = settings.imageTimeoutSeconds.toString(),
+                defaultValue = "600",
+                description = stringResource(R.string.scene_media_image_timeout_desc),
+                onConfirm = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.ImageTimeout(value)) } },
             )
             InputSettingItem(
                 title = stringResource(R.string.scene_media_image_size),
@@ -523,6 +538,7 @@ private fun SceneVisualProfileDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 AppText(stringResource(R.string.scene_media_visual_profile_kind, profile.kind))
+                 AppText(stringResource(R.string.scene_media_visual_profile_race, profile.manualRace ?: profile.race))
                  AppText(stringResource(R.string.scene_media_visual_profile_gender, stringResource(
                      when (profile.gender.lowercase()) {
                          "male" -> R.string.voice_gender_male
@@ -530,6 +546,15 @@ private fun SceneVisualProfileDialog(
                          else -> R.string.voice_gender_unknown
                      },
                  )))
+                 SceneMediaProfileEditorField(
+                     R.string.scene_media_visual_profile_race,
+                     profile.manualRace ?: profile.race,
+                     onSave = { value ->
+                         state.currentBookUrl?.let { bookUrl ->
+                             onIntent(SceneMediaIntent.EditVisualProfileRace(bookUrl, profile.id, value.trim().ifBlank { "unknown" }))
+                         }
+                     },
+                 )
                 if (profile.stableAppearance.isNotBlank()) AppText("稳定外观：${profile.stableAppearance}")
                 AppText(stringResource(R.string.scene_media_visual_profile_observed, profile.observed))
                 AppText(stringResource(R.string.scene_media_visual_profile_evidence, profile.evidence))

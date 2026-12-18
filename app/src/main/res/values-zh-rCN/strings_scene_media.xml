@@ -129,6 +129,11 @@
     <string name="scene_media_aspect_ratio_desc">可选择比例，也可以使用服务商默认值；选择比例后会按协议转换为对应的比例或尺寸参数。</string>
     <string name="scene_media_image_size">图片尺寸（像素）</string>
     <string name="scene_media_image_size_desc">可选正整数宽×高，例如 1024x768。留空使用服务默认尺寸。尚未确认支持的协议或编辑方式会在付费请求前本地拒绝；已知模型限制也会本地检查。</string>
+    <string name="scene_media_prompt_format">提示词格式</string>
+    <string name="scene_media_prompt_format_natural">自然语言描述</string>
+    <string name="scene_media_prompt_format_tags">正面/负面标签串</string>
+    <string name="scene_media_image_timeout">图片请求超时秒数</string>
+    <string name="scene_media_image_timeout_desc">本地模型较慢时可设置 600–1800；重试会复用已保存的场景提示词。</string>
     <string name="scene_media_seed">固定种子</string>
     <string name="scene_media_seed_desc">留空不指定固定种子。非负整数仅发送给支持的服务，不支持时省略；结果会显示实际返回的种子，缺失时明确显示“服务未返回”。</string>
     <string name="scene_media_content_guard_desc">每次生图都会附加这段限制，可自行增删。清空后不再附带。</string>
@@ -182,6 +187,7 @@
     <string name="scene_media_display_group">阅读器显示</string>
     <string name="scene_media_visual_profile_kind">类型：%1$s</string>
     <string name="scene_media_visual_profile_gender">性别：%1$s</string>
+    <string name="scene_media_visual_profile_race">种族/主体类型：%1$s</string>
     <string name="scene_media_visual_profile_observed">已观察：%1$s</string>
     <string name="scene_media_visual_profile_evidence">依据：%1$s</string>
     <string name="scene_media_visual_profile_assumptions">假设：%1$s</string>

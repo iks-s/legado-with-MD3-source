@@ -390,6 +390,7 @@ object PreferKey {
     const val dimensionalShelfShowChapter = "dimensionalShelfShowChapter"
     const val dimensionalShelfShowNumbers = "dimensionalShelfShowNumbers"
     const val dimensionalShelfCoverOverSpine = "dimensionalShelfCoverOverSpine"
+    const val dimensionalShelfOffsetDp = "dimensionalShelfOffsetDp"
     const val bookshelfSearchActionDirectToSearch = "bookshelfSearchActionDirectToSearch"
     const val bookshelfCardColor = "bookshelfCardColor"
     const val bookshelfCardColorDark = "bookshelfCardColorDark"

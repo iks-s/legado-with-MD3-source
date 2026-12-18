@@ -66,6 +66,7 @@ import androidx.compose.ui.semantics.scrollToIndex
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.offset
 import io.legado.app.R
 import io.legado.app.domain.model.settings.BookshelfHeaderStyle
 import io.legado.app.ui.theme.LegadoTheme
@@ -159,15 +160,17 @@ internal fun BookshelfHeader(
     showProgress: Boolean = false,
     showChapter: Boolean = false,
     showTopOnly: Boolean = false,
+    verticalOffsetDp: Float = 0f,
 ) {
     if (books.isEmpty()) return
+    val shiftedModifier = modifier.offset(y = verticalOffsetDp.dp)
     when (style) {
         BookshelfHeaderStyle.Hidden -> Unit
         BookshelfHeaderStyle.Dimensional -> DimensionalBookshelf(
             books = books,
             onOpen = onOpen,
             onPreview = onPreview,
-            modifier = modifier,
+            modifier = shiftedModifier,
             preferCache = true,
             showNumbers = showNumbers,
             coverOverSpine = coverOverSpine,
@@ -176,7 +179,7 @@ internal fun BookshelfHeader(
             showTopOnly = showTopOnly,
         )
         BookshelfHeaderStyle.Diagonal -> if (diagonalHeight > 0.dp) {
-            DiagonalCoverGrid(books, diagonalHeight, onOpen, onPreview, modifier)
+            DiagonalCoverGrid(books, diagonalHeight, onOpen, onPreview, shiftedModifier)
         }
     }
 }

@@ -424,6 +424,13 @@ class ReadBookController(
     )
     val chapterImagesSource = _chapterImagesSource.asStateFlow()
 
+    fun chapterImagesSources(): List<io.legado.app.feature.reader.core.source.ReaderChapterSource> = listOfNotNull(
+        ReadBook.readerChapterInputWindow.previous?.source,
+        ReadBook.readerChapterInputWindow.current?.source,
+        ReadBook.readerChapterInputWindow.next?.source,
+        ReadBook.readerChapterInputWindow.nextPlus?.source,
+    )
+
     fun refreshChapterImagesSource() {
         _chapterImagesSource.value = ReadBook.readerChapterInputWindow.current?.takeIf {
             !isReaderSessionStale() && it.book.bookUrl == ReadBook.book?.bookUrl &&

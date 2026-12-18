@@ -31,15 +31,15 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
     }
 
     private val client by lazy {
-        (suppliedClient ?: OkHttpClient()).newBuilder().connectTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(60, TimeUnit.SECONDS).readTimeout(180, TimeUnit.SECONDS)
-            .callTimeout(240, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
+        (suppliedClient ?: OkHttpClient()).newBuilder().connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS).readTimeout(600, TimeUnit.SECONDS)
+            .callTimeout(600, TimeUnit.SECONDS).retryOnConnectionFailure(false).build()
     }
     private val noRedirectClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
         val wire = imageWireRequest(request)
-        val generation = retryImageRequest(waitBeforeRetry) { execute(wire, followRedirects = false) }
+        val generation = retryImageRequest(waitBeforeRetry) { execute(wire, followRedirects = false, timeoutMillis = request.timeoutMillis) }
         val root = parseSceneMediaJson(generation.bytes)
         val payload = decodeSceneMediaPayload {
             imagePayload(root, checkNotNull(AiImageModels.editProtocol(request.model.provider.protocol)))
@@ -48,7 +48,7 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
             val target = url.toHttpUrlOrNull()?.takeIf { it.isHttps }
                 ?: throw SceneMediaLocalException(SceneMediaIssue.DOWNLOAD_URL)
             retryImageRequest(waitBeforeRetry, downloadOnly = true) {
-                execute(Request.Builder().url(target).build())
+                execute(Request.Builder().url(target).build(), timeoutMillis = request.timeoutMillis)
             }
         }
         val bytes = payload.base64?.let {
@@ -66,8 +66,10 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
 
     private data class ImageHttpResponse(val bytes: ByteArray, val statusCode: Int, val mimeType: String?)
 
-    private suspend fun execute(request: Request, followRedirects: Boolean = true): ImageHttpResponse = suspendCancellableCoroutine { continuation ->
+    private suspend fun execute(request: Request, followRedirects: Boolean = true, timeoutMillis: Long = 600_000L): ImageHttpResponse = suspendCancellableCoroutine { continuation ->
         val call = (if (followRedirects) client else noRedirectClient).newCall(request)
+        // Request-specific timeout is controlled by the image generation setting; the shared client remains reusable.
+        call.timeout().timeout(timeoutMillis.coerceIn(60_000L, 1_800_000L), TimeUnit.MILLISECONDS)
         continuation.invokeOnCancellation { call.cancel() }
         call.enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) { if (continuation.isActive) continuation.resumeWithException(e) }
@@ -111,14 +113,19 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
     if (provider.baseUrl.isBlank() || provider.apiKey.split(',').none { it.isNotBlank() } || model.modelId.isBlank()) {
         throw SceneMediaLocalException(SceneMediaIssue.IMAGE_CONFIGURATION)
     }
+    val supportsNegativePrompt = protocol in setOf(AiProtocol.DASHSCOPE_IMAGES, AiProtocol.SILICONFLOW_IMAGES)
+    val negativePrompt = request.negativePrompt?.trim()?.takeIf(String::isNotBlank)
+    val prompt = if (negativePrompt != null && !supportsNegativePrompt) {
+        "${request.prompt}\nNegative prompt: $negativePrompt"
+    } else request.prompt
     val data = request.image?.dataUrl
     val ratio = request.aspectRatio.takeIf { it in SUPPORTED_ASPECT_RATIOS }
     val explicitSize = validatedImageSize(model, request.imageSize, request.image != null)
     val size = explicitSize.ifEmpty { ratio?.let { openAiImageSize(model.modelId, it).orEmpty() }.orEmpty() }.takeIf(String::isNotEmpty)
-    val textPart = mapOf("text" to request.prompt)
+    val textPart = mapOf("text" to prompt)
     val (path, body) = when (protocol) {
         AiProtocol.AGNES_IMAGES -> "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt)
+            put("model", model.modelId); put("prompt", prompt)
             put("size", "1K"); ratio?.let { put("ratio", it) }
             // Agnes currently documents no fixed-seed request parameter.
             if (data == null) put("return_base64", true)
@@ -129,17 +136,17 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
         })
         AiProtocol.OPENAI_IMAGES -> if (request.image != null) {
             "/images/edits" to MultipartBody.Builder().setType(MultipartBody.FORM)
-                .addFormDataPart("model", model.modelId).addFormDataPart("prompt", request.prompt)
+                .addFormDataPart("model", model.modelId).addFormDataPart("prompt", prompt)
                 .apply { size?.let { addFormDataPart("size", it) } }
                 .addFormDataPart("image", "input.png", Base64.getDecoder().decode(request.image.base64Data)
                     .toRequestBody(request.image.mimeType.toMediaType())).build()
         } else "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); size?.let { put("size", it) }; put("n", 1)
+            put("model", model.modelId); put("prompt", prompt); size?.let { put("size", it) }; put("n", 1)
         })
         AiProtocol.GEMINI_IMAGES -> "/interactions" to jsonBody(buildMap {
             put("model", model.modelId); put("store", false)
             put("input", buildList {
-                add(mapOf("type" to "text", "text" to request.prompt))
+                add(mapOf("type" to "text", "text" to prompt))
                 request.image?.let { add(mapOf("type" to "image", "mime_type" to it.mimeType, "data" to it.base64Data)) }
             })
             put("response_format", buildMap<String, Any> {
@@ -162,7 +169,7 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
             })
         }
         AiProtocol.SEEDREAM_IMAGES -> "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); if (explicitSize.isNotEmpty()) put("size", explicitSize) else ratio?.let { put("size", ratioToSeedreamSize(it)) }
+            put("model", model.modelId); put("prompt", prompt); if (explicitSize.isNotEmpty()) put("size", explicitSize) else ratio?.let { put("size", ratioToSeedreamSize(it)) }
             put("response_format", "b64_json"); put("stream", false); put("watermark", false)
             put("sequential_image_generation", "disabled")
             request.seed?.let { put("seed", it) }
@@ -173,16 +180,18 @@ internal fun imageWireRequest(request: AiImageRequest): Request {
             "input" to mapOf("messages" to listOf(mapOf("role" to "user", "content" to buildList {
                 data?.let { add(mapOf("image" to it)) }; add(textPart)
             }))), "parameters" to buildMap {
+                negativePrompt?.let { put("negative_prompt", it) }
                 put("n", 1); if (explicitSize.isNotEmpty()) put("size", explicitSize.replace('x', '*')) else ratio?.let { put("size", ratioToDashScopeSize(it)) }; put("prompt_extend", false)
                 request.seed?.let { put("seed", it) }
             },
         ))
         AiProtocol.XAI_IMAGES -> (if (data == null) "/images/generations" else "/images/edits") to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt); put("n", 1); put("response_format", "b64_json"); ratio?.let { put("aspect_ratio", it) }
+            put("model", model.modelId); put("prompt", prompt); put("n", 1); put("response_format", "b64_json"); ratio?.let { put("aspect_ratio", it) }
             data?.let { put("image", mapOf("url" to it, "type" to "image_url")) }
         })
         AiProtocol.SILICONFLOW_IMAGES -> "/images/generations" to jsonBody(buildMap {
-            put("model", model.modelId); put("prompt", request.prompt)
+            put("model", model.modelId); put("prompt", prompt)
+            negativePrompt?.let { put("negative_prompt", it) }
             request.seed?.let { put("seed", it) }
             if (data == null) { if (explicitSize.isNotEmpty()) put("image_size", explicitSize) else ratio?.let { put("image_size", ratioToImageSize(it)) } } else put("image", data)
         })

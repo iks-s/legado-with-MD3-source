@@ -139,6 +139,13 @@ fun BookshelfConfigSheet(
                 onStyleChange = onHeaderStyleChange,
             )
 
+            CompactSliderSettingItem(
+                title = stringResource(R.string.dimensional_shelf_offset),
+                value = settings.dimensionalShelfOffsetDp,
+                valueRange = -120f..120f,
+                steps = 23,
+                onValueChange = { value -> onUpdate { it.copy(dimensionalShelfOffsetDp = value) } },
+            )
             CompactSwitchSettingItem(
                 title = stringResource(R.string.dimensional_shelf_only),
                 description = stringResource(R.string.dimensional_shelf_only_summary),

@@ -23,24 +23,25 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Stable
-data class AiCastAutoUiState(val enabled: Boolean = false, val readingEnabled: Boolean = false, val aheadChapters: Int = 5)
+data class AiCastAutoUiState(val enabled: Boolean = false, val readingEnabled: Boolean = false, val aheadChapters: Int = 5, val assignBgm: Boolean = false)
 
 sealed interface AiCastAutoIntent {
     data class SetEnabled(val enabled: Boolean) : AiCastAutoIntent
     data class SetReadingEnabled(val enabled: Boolean) : AiCastAutoIntent
     data class SetAheadChapters(val count: Int) : AiCastAutoIntent
+    data class SetAssignBgm(val enabled: Boolean) : AiCastAutoIntent
 }
 
 class AiCastAutoSettingsViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(AiCastAutoStore.settings.value.let {
-        AiCastAutoUiState(it.enabled, it.readingEnabled, it.aheadChapters)
+        AiCastAutoUiState(it.enabled, it.readingEnabled, it.aheadChapters, it.assignBgm)
     })
     val uiState = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {
             AiCastAutoStore.settings.collect {
-                _uiState.value = AiCastAutoUiState(it.enabled, it.readingEnabled, it.aheadChapters)
+                _uiState.value = AiCastAutoUiState(it.enabled, it.readingEnabled, it.aheadChapters, it.assignBgm)
             }
         }
     }
@@ -50,6 +51,7 @@ class AiCastAutoSettingsViewModel : ViewModel() {
             is AiCastAutoIntent.SetEnabled -> AiCastAutoStore.update { it.copy(enabled = intent.enabled) }
             is AiCastAutoIntent.SetReadingEnabled -> AiCastAutoStore.update { it.copy(readingEnabled = intent.enabled) }
             is AiCastAutoIntent.SetAheadChapters -> AiCastAutoStore.update { it.copy(aheadChapters = intent.count) }
+            is AiCastAutoIntent.SetAssignBgm -> AiCastAutoStore.update { it.copy(assignBgm = intent.enabled) }
         }
     }
 }
@@ -77,6 +79,13 @@ private fun AiCastAutoSettings(state: AiCastAutoUiState, onIntent: (AiCastAutoIn
             checked = state.enabled,
             color = Color.Transparent,
             onCheckedChange = { onIntent(AiCastAutoIntent.SetEnabled(it)) },
+        )
+        TinySwitchSettingItem(
+            title = stringResource(R.string.feature_readaloud_cast_auto_bgm),
+            description = stringResource(R.string.feature_readaloud_cast_auto_bgm_summary),
+            checked = state.assignBgm,
+            color = Color.Transparent,
+            onCheckedChange = { onIntent(AiCastAutoIntent.SetAssignBgm(it)) },
         )
         TinySliderSettingItem(
             title = stringResource(R.string.feature_readaloud_cast_auto_ahead),

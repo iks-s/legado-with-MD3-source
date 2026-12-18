@@ -51,6 +51,8 @@ data class AiImageRequest(
     val aspectRatio: String = "1:1",
     val seed: Long? = null,
     val imageSize: String = "",
+    val timeoutMillis: Long = 600_000L,
+    val negativePrompt: String? = null,
 ) {
     override fun toString() = "AiImageRequest(model=${model.id}, editing=${image != null})"
 }

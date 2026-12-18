@@ -19,6 +19,7 @@ class AiCastAutoScheduler(
         val chapterTotal: Int,
         val aheadChapters: Int = 5,
         val active: Boolean = true,
+        val assignBgm: Boolean = false,
     ) {
         /** Prefetch only chapters after the one currently being read, so role changes cannot restart it. */
         val range: IntRange get() {
@@ -52,6 +53,10 @@ class AiCastAutoScheduler(
         }
         val previous = request
         request = next
+        if (previous != null && previous.assignBgm != next.assignBgm) {
+            // Revisit this rolling range; completed role/BGM ledgers prevent duplicate paid work.
+            session?.attempted?.removeAll(next.range.toSet())
+        }
         if (!next.active || next.bookUrl.isBlank() || next.range.isEmpty()) {
             cancelWorker()
             return

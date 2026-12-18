@@ -12,21 +12,21 @@ fun ReaderChapterSource.chapterImages(): List<ReaderChapterImage> = buildList {
     blocks.forEach { block ->
         when (block) {
             is ReaderChapterSourceBlock.Image -> add(
-                ReaderChapterImage(block.source, block.chapterPosition)
+                ReaderChapterImage(block.source, block.chapterPosition, chapterIndex = chapterIndex, chapterTitle = title, semanticContent = semanticContent)
             )
             is ReaderChapterSourceBlock.DecorationImage -> add(
-                ReaderChapterImage(block.source, block.chapterPosition, block.action)
+                ReaderChapterImage(block.source, block.chapterPosition, block.action, chapterIndex, title, semanticContent)
             )
             is ReaderChapterSourceBlock.Paragraph -> block.items
                 .filterIsInstance<ReaderChapterInlineSource.Image>()
-                .forEach { add(ReaderChapterImage(it.source, it.chapterPosition, it.action)) }
+                .forEach { add(ReaderChapterImage(it.source, it.chapterPosition, it.action, chapterIndex, title, semanticContent)) }
             is ReaderChapterSourceBlock.Html -> {
                 // Reuse the renderer's semantic parser: raw HTML offsets are not chapter anchors.
                 AndroidReaderHtmlSourceResolver(baseTextSizePx = 16f, density = 1f)
                     .resolve(block.value, block.chapterPosition)
                     .flatMap { it.items }
                     .filterIsInstance<ReaderChapterInlineSource.Image>()
-                    .forEach { add(ReaderChapterImage(it.source, it.chapterPosition, it.action)) }
+                    .forEach { add(ReaderChapterImage(it.source, it.chapterPosition, it.action, chapterIndex, title, semanticContent)) }
             }
             is ReaderChapterSourceBlock.Text,
             is ReaderChapterSourceBlock.PageBreak -> Unit

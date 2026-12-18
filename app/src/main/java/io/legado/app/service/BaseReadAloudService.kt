@@ -4,6 +4,7 @@ package io.legado.app.service
 
 import io.legado.app.service.readaloud.ReadAloudAutoCast
 import io.legado.app.help.readaloud.cast.AiCastAssignUseCase
+import io.legado.app.help.readaloud.cast.AiSceneAssignUseCase
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -208,7 +209,7 @@ abstract class BaseReadAloudService : BaseService(),
     protected val bookSession get() = ReadAloud.bookSession
     private val automaticCast by lazy {
         ReadAloudAutoCast(lifecycleScope, bookSession,
-            get(AiCastAssignUseCase::class.java))
+            get(AiCastAssignUseCase::class.java), get(AiSceneAssignUseCase::class.java))
     }
 
     private val useWakeLock = ReadConfig.readAloudWakeLock

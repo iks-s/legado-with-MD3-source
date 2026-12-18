@@ -129,6 +129,11 @@
     <string name="scene_media_aspect_ratio_desc">Choose a ratio or leave it at Provider default. When set, the selected protocol converts it to its supported ratio or size field.</string>
     <string name="scene_media_image_size">Image size (pixels)</string>
     <string name="scene_media_image_size_desc">Optional positive width×height, such as 1024x768. Leave blank for the provider default. Unsupported sizes or edit modes are rejected before paid requests; known model restrictions are checked locally.</string>
+    <string name="scene_media_prompt_format">Prompt format</string>
+    <string name="scene_media_prompt_format_natural">Natural language</string>
+    <string name="scene_media_prompt_format_tags">Positive/negative tags</string>
+    <string name="scene_media_image_timeout">Image request timeout seconds</string>
+    <string name="scene_media_image_timeout_desc">Use 600–1800 for slow local models; retry reuses saved scene prompts.</string>
     <string name="scene_media_seed">Fixed seed</string>
     <string name="scene_media_seed_desc">Leave blank to request no fixed seed. A nonnegative integer is sent only to supported services; unsupported seed fields are omitted. Results show the actual returned seed, or explicitly say that no seed was returned.</string>
     <string name="scene_media_content_guard_desc">Appended to every image prompt. Edit or clear it to change the saved content limits.</string>
@@ -182,6 +187,7 @@
     <string name="scene_media_display_group">Reader display</string>
     <string name="scene_media_visual_profile_kind">Kind: %1$s</string>
     <string name="scene_media_visual_profile_gender">Gender: %1$s</string>
+    <string name="scene_media_visual_profile_race">Species/type: %1$s</string>
     <string name="scene_media_visual_profile_observed">Observed: %1$s</string>
     <string name="scene_media_visual_profile_evidence">Evidence: %1$s</string>
     <string name="scene_media_visual_profile_assumptions">Assumptions: %1$s</string>

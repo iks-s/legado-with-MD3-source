@@ -18,6 +18,9 @@ internal data class SceneVisualProfile(
     val stableAppearance: String = "",
     /** Explicit gender attribute, kept separate so image prompts cannot lose it inside free text. */
     val gender: String = "unknown",
+    /** Subject species/type: human, alien, demon, half-demon, dog, spaceship, equipment, planet, etc. */
+    val race: String = "unknown",
+    val manualRace: String? = null,
     val enrichment: SceneVisualObservation? = null,
     /** Chapter-scoped state; latest applicable observation supplies dynamic appearance. */
     val dynamicStates: List<SceneVisualState> = emptyList(),
@@ -43,7 +46,8 @@ internal data class SceneVisualProfile(
             ((firstChapter < chapter || (firstChapter == chapter && evidenceEnd <= offset)) &&
                 aliases.any { sceneVisualName(it) == sceneVisualName(name) })
 
-    fun promptAt(chapter: Int, offset: Int = Int.MAX_VALUE): String = manualPrompt ?: run {
+    fun promptAt(chapter: Int, offset: Int = Int.MAX_VALUE): String {
+        val details = manualPrompt ?: run {
         val applicable = dynamicStates.filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
         fun <T> latest(value: (SceneVisualState) -> T): T? = applicable.asSequence()
             .filter { value(it).toString().isNotBlank() }
@@ -77,12 +81,17 @@ internal data class SceneVisualProfile(
                 )
             }.takeIf { it.isNotEmpty() }?.joinToString("; "),
         ).joinToString("; ")
+        }
+        val subjectType = (manualRace ?: race).takeIf { it.isNotBlank() && it != "unknown" }
+            ?.let { "race/species: $it" }
+        return listOfNotNull(subjectType, details.takeIf(String::isNotBlank)).joinToString("; ")
     }
 }
 
 @Serializable
 data class SceneVisualProfileAiProposal(
     val gender: String = "unknown",
+    val race: String = "unknown",
     val stableAppearance: String = "",
     val clothing: String = "",
     val expression: String = "",
@@ -134,6 +143,7 @@ internal data class SceneVisualCandidate(
     val assumptions: String = "",
     val stableAppearance: String = "",
     val gender: String = "unknown",
+    val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
     val wardrobe: String = "",
     val clothing: String = "",
@@ -187,6 +197,7 @@ internal fun mergeSceneVisualProfiles(
         val assumptions = candidate.assumptions.trim().take(320)
         val stableAppearance = candidate.observed.trim().take(800)
         val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
+        val race = candidate.race.trim().take(80).ifBlank { "unknown" }
         val dynamicState = SceneVisualState(
             chapter = chapter,
             offset = end,
@@ -208,7 +219,10 @@ internal fun mergeSceneVisualProfiles(
         if (matches.size > 1) continue
         val existing = matches.singleOrNull()
         if (existing != null) {
-            val profile = existing.value.copy(gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender)
+            val profile = existing.value.copy(
+                gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender,
+                race = if (existing.value.race != "unknown") existing.value.race else race,
+            )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
             // dynamic state can still be extended when the user asks AI to analyze a new chapter.
             if (!profile.visibleAt(chapter, end)) continue
@@ -234,8 +248,8 @@ internal fun mergeSceneVisualProfiles(
                     .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
-            if (profile.gender != existing.value.gender || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
-                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance)
+            if (profile.gender != existing.value.gender || profile.race != existing.value.race || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
+                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
             }
             continue
         }
@@ -252,6 +266,7 @@ internal fun mergeSceneVisualProfiles(
             observed = observed,
             stableAppearance = stableAppearance,
             gender = gender,
+            race = race,
             timeline = timeline,
             assumptions = assumptions,
             dynamicStates = listOf(dynamicState).takeIf { hasDynamicState }.orEmpty(),

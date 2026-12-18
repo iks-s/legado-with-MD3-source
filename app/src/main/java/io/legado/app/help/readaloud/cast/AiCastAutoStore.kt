@@ -12,6 +12,7 @@ object AiCastAutoStore {
         val readingEnabled: Boolean = false,
         val aheadChapters: Int = 5,
         val presetId: String = "",
+        val assignBgm: Boolean = false,
     )
 
     private val prefs by lazy { appCtx.getSharedPreferences("ai_cast_auto", Context.MODE_PRIVATE) }
@@ -21,6 +22,7 @@ object AiCastAutoStore {
             readingEnabled = prefs.getBoolean("readingEnabled", false),
             aheadChapters = prefs.getInt("aheadChapters", 5).coerceIn(0, 100),
             presetId = prefs.getString("presetId", "").orEmpty(),
+            assignBgm = prefs.getBoolean("assignBgm", false),
         ))
     }
     val settings get() = mutableSettings.asStateFlow()
@@ -29,7 +31,7 @@ object AiCastAutoStore {
     fun update(transform: (Settings) -> Settings) {
         val next = transform(mutableSettings.value).let { it.copy(aheadChapters = it.aheadChapters.coerceIn(0, 100)) }
         prefs.edit().putBoolean("enabled", next.enabled).putBoolean("readingEnabled", next.readingEnabled).putInt("aheadChapters", next.aheadChapters)
-            .putString("presetId", next.presetId).apply()
+            .putString("presetId", next.presetId).putBoolean("assignBgm", next.assignBgm).apply()
         mutableSettings.value = next
     }
 

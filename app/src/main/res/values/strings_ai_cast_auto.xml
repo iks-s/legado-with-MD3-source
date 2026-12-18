@@ -6,4 +6,6 @@
     <string name="feature_readaloud_cast_auto_summary">阅读当前章时提前分配后续未分配章节；已存在角色分配的章节跳过，不刷新或重启当前章节。沿用上次手动分配的预设和人物记忆。</string>
     <string name="feature_readaloud_cast_auto_ahead">提前分配的后续章数</string>
     <string name="feature_readaloud_cast_auto_ahead_summary">从下一章起预取 %1$d 章（0 表示不预取）</string>
+    <string name="feature_readaloud_cast_auto_bgm">同时自动分配背景音乐</string>
+    <string name="feature_readaloud_cast_auto_bgm_summary">角色分配完成后，按章节场景串行分配已有 BGM 池，不刷新当前阅读或朗读。</string>
 </resources>

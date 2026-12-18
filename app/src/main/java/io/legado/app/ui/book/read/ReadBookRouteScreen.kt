@@ -917,8 +917,9 @@ fun ReadBookRouteScreen(
                                         kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImage>(), source, sheet,
                                     ) {
                                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                            source?.takeIf { it.chapterIndex == sheet.chapterIndex }
-                                                ?.chapterImages().orEmpty().toImmutableList()
+                                            controller.chapterImagesSources()
+                                                 .flatMap { it.chapterImages() }
+                                                 .toImmutableList()
                                         }
                                     }
                                     val loadImage: suspend (io.legado.app.feature.reader.chapterimages.ReaderChapterImage) -> android.graphics.Bitmap? =
@@ -927,6 +928,8 @@ fun ReadBookRouteScreen(
                                         }
                                     if (visible) io.legado.app.feature.reader.chapterimages.ReaderChapterImagesPanel(
                                         images = images,
+                                         chapterTitle = source?.title.orEmpty(),
+                                         semanticContent = source?.semanticContent.orEmpty(),
                                         onDismiss = dismissSheet,
                                         onOpen = controller::openChapterImage,
                                         onLongPress = { image, position -> controller.onChapterImageLongPress(image, position.x, position.y) },

@@ -4162,7 +4162,9 @@
     <string name="bookshelf_series_reset_cover">Use volume covers</string>
     <string name="bookshelf_series">Book series</string>
     <string name="dimensional_bookshelf">3D bookshelf</string>
-    <string name="dimensional_shelf_only">Show dimensional bookshelf only</string>
+    <string name="dimensional_shelf_only">Show top bookshelf display only</string>
+    <string name="dimensional_shelf_offset">Top bookshelf vertical offset: %1$ddp</string>
+    <string name="dimensional_shelf_offset_summary">Adjust the top bookshelf position up or down.</string>
     <string name="dimensional_shelf_only_summary">Selecting this also enables the top bookshelf display.</string>
     <string name="dimensional_shelf_show_progress">Show reading progress</string>
     <string name="dimensional_shelf_show_chapter">Show chapter information</string>

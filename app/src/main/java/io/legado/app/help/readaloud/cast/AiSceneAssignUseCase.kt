@@ -18,6 +18,8 @@ import io.legado.app.help.book.ContentProcessor
 import io.legado.app.utils.GSON
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -33,6 +35,9 @@ class AiSceneAssignUseCase(
     private val aiProfileGateway: AiProfileGateway,
     private val aiTextGateway: AiTextGateway,
 ) {
+    companion object {
+        private val assignmentMutex = Mutex()
+    }
 
     /**
      * 配乐那一趟与角色那一趟跑同一份计划（[castChapterPlan]）：悬浮窗选了范围就两趟都按范围走，
@@ -49,7 +54,7 @@ class AiSceneAssignUseCase(
         onlyChapters: List<Int> = emptyList(),
         onProgress: suspend (Int, String, Int, Int, String?) -> Unit,
         onStream: suspend (AiCastStream) -> Unit = { },
-    ): Result<Int> {
+    ): Result<Int> = assignmentMutex.withLock {
         val toc = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) }
         if (toc.isEmpty()) return Result.failure(IllegalStateException("目录为空"))
         val plan = castChapterPlan(toc.size, startChapter, chapterCount, endChapter, onlyChapters)

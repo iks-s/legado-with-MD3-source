@@ -81,6 +81,8 @@ data class SceneCharacterReferenceUi(
 data class SceneVisualProfileUi(
     val id: String, val name: String, val chapterIndex: Int, val prompt: String, val assumptions: String,
     val gender: String = "unknown",
+    val race: String = "unknown",
+    val manualRace: String? = null,
     val edited: Boolean, val displayPrompt: String = "", val observed: String = "", val stableAppearance: String = "", val manualAppearance: String? = null,
     val manualPrompt: String? = null, val currentState: String = "", val currentClothing: String = "",
     val currentExpression: String = "", val currentWeather: String = "", val currentLighting: String = "",
@@ -161,6 +163,7 @@ sealed interface SceneMediaIntent {
     data class WorldStyle(val value: String) : SceneMediaIntent
     data class EditVisualProfile(val bookUrl: String, val id: String, val prompt: String?) : SceneMediaIntent
     data class EditVisualProfileAppearance(val bookUrl: String, val id: String, val appearance: String?) : SceneMediaIntent
+    data class EditVisualProfileRace(val bookUrl: String, val id: String, val race: String?) : SceneMediaIntent
     data class ResetVisualProfileState(val bookUrl: String, val id: String) : SceneMediaIntent
     data class EditVisualProfileState(val id: String, val bookUrl: String, val clothing: String, val expression: String, val weather: String, val lighting: String, val itemState: String) : SceneMediaIntent
     data class AddPreset(val category: SceneMediaPresetCategory) : SceneMediaIntent
@@ -177,6 +180,8 @@ sealed interface SceneMediaIntent {
     data class ImageSeed(val value: Long?) : SceneMediaIntent
     data class ImageAspectRatio(val value: String) : SceneMediaIntent
     data class ImageSize(val value: String) : SceneMediaIntent
+    data class PromptFormat(val value: io.legado.app.domain.model.SceneMediaPromptFormat) : SceneMediaIntent
+    data class ImageTimeout(val value: Int) : SceneMediaIntent
     data class SceneSelectionPrompt(val value: String) : SceneMediaIntent
     data class EditSavedPrompt(val taskKey: String, val prompt: String, val assetId: String? = null, val promptIndex: Int? = null) : SceneMediaIntent
     data object Retry : SceneMediaIntent
@@ -276,6 +281,8 @@ class SceneMediaViewModel(
                 val normalized = normalizeImageSize(intent.value)
                 if (normalized != null || intent.value.isBlank()) updateSettings { copy(imageSize = normalized.orEmpty()) }
             }
+            is SceneMediaIntent.PromptFormat -> updateSettings { copy(promptFormat = intent.value) }
+            is SceneMediaIntent.ImageTimeout -> updateSettings { copy(imageTimeoutSeconds = intent.value) }
             is SceneMediaIntent.SceneSelectionPrompt -> updateSettings {
                 copy(sceneSelectionPrompt = intent.value.trim().take(8000).ifBlank { DEFAULT_SCENE_SELECTION_PROMPT })
             }
@@ -285,6 +292,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.AutoVisualProfiles -> updateBookSettings { copy(autoVisualProfiles = intent.value) }
             is SceneMediaIntent.EditVisualProfile -> updateVisualProfile(intent.bookUrl, intent.id, intent.prompt, null, null)
             is SceneMediaIntent.EditVisualProfileAppearance -> updateVisualProfile(intent.bookUrl, intent.id, null, intent.appearance, null)
+            is SceneMediaIntent.EditVisualProfileRace -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, race = intent.race)
             is SceneMediaIntent.ResetVisualProfileState -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, resetState = true)
             is SceneMediaIntent.EditVisualProfileState -> updateVisualProfileState(intent)
             is SceneMediaIntent.EditSavedPrompt -> editSavedPrompt(intent)
@@ -346,7 +354,9 @@ class SceneMediaViewModel(
                         prompt = profile.promptAt(chapter),
                         assumptions = profile.assumptions,
                          gender = profile.gender,
-                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualState != null,
+                         race = profile.manualRace ?: profile.race,
+                         manualRace = profile.manualRace,
+                        edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,
                         stableAppearance = profile.stableAppearance,
@@ -463,11 +473,11 @@ class SceneMediaViewModel(
         updateVisualProfile(intent.bookUrl, intent.id, null, null, state, resetState = state == null)
     }
 
-    private fun updateVisualProfile(bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false) {
+    private fun updateVisualProfile(bookUrl: String, id: String, prompt: String?, appearance: String?, state: SceneVisualState?, resetState: Boolean = false, race: String? = null) {
         if (targetBook.value.url != bookUrl) return
         viewModelScope.launch {
             try {
-                repository.updateVisualProfile(bookUrl, id, prompt, appearance, state, resetState)
+                repository.updateVisualProfile(bookUrl, id, prompt, appearance, state, resetState, race)
                 refreshVisualProfiles(bookUrl)
                 _uiState.update { it.copy(visualProfileError = null) }
             } catch (error: Exception) {

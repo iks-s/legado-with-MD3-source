@@ -157,6 +157,7 @@ import io.legado.app.ui.widget.components.menu.AppActionGroup
 import io.legado.app.ui.widget.components.menu.AppActionMenu
 import io.legado.app.ui.widget.components.progressIndicator.AppContainedLoadingIndicator
 import io.legado.app.ui.widget.components.settingItem.TinySwitchSettingItem
+import io.legado.app.ui.widget.components.settingItem.TinySliderSettingItem
 import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
@@ -705,6 +706,7 @@ fun HomeScreen(
             dimensionalShelfShowChapter = state.dimensionalShelfShowChapter,
           dimensionalShelfShowNumbers = state.dimensionalShelfShowNumbers,
           dimensionalShelfCoverOverSpine = state.dimensionalShelfCoverOverSpine,
+                 verticalOffsetDp = state.dimensionalShelfOffsetDp,
             onIntent = onIntent,
         )
         AppAlertDialog(
@@ -776,7 +778,8 @@ internal fun HomeDashboardContent(
                 showProgress = state.dimensionalShelfShowProgress,
                 showChapter = state.dimensionalShelfShowChapter,
                 showTopOnly = state.dimensionalShelfOnly && state.headerStyle != BookshelfHeaderStyle.Hidden,
-                modifier = Modifier.extendIntoHorizontalPadding(sidePadding),
+verticalOffsetDp = state.dimensionalShelfOffsetDp,
+                                 modifier = Modifier.extendIntoHorizontalPadding(sidePadding),
             )
         }
 
@@ -1735,6 +1738,7 @@ private fun HomeDashboardSettingsSheet(
     dimensionalShelfShowChapter: Boolean,
     dimensionalShelfShowNumbers: Boolean,
     dimensionalShelfCoverOverSpine: Boolean,
+    dimensionalShelfOffsetDp: Float,
     onIntent: (HomeIntent) -> Unit,
     onHeaderStyleChanged: (BookshelfHeaderStyle) -> Unit,
     onSectionVisibilityChanged: (HomeDashboardSection, Boolean) -> Unit,
@@ -1765,7 +1769,8 @@ private fun HomeDashboardSettingsSheet(
                     onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfCoverOverSpine(it)) },
                 )
             }
-            TinySwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_progress), checked = dimensionalShelfShowProgress, onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowProgress(it)) })
+            TinySliderSettingItem(title = stringResource(R.string.dimensional_shelf_offset), description = stringResource(R.string.dimensional_shelf_offset_summary, dimensionalShelfOffsetDp.toInt()), value = dimensionalShelfOffsetDp, valueRange = -120f..120f, steps = 23, onValueChange = { onIntent(HomeIntent.SetDimensionalShelfOffset(it)) })
+             TinySwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_progress), checked = dimensionalShelfShowProgress, onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowProgress(it)) })
             TinySwitchSettingItem(title = stringResource(R.string.dimensional_shelf_show_chapter), checked = dimensionalShelfShowChapter, onCheckedChange = { onIntent(HomeIntent.SetDimensionalShelfShowChapter(it)) })
             for (section in HomeDashboardSection.entries) {
                 TinySwitchSettingItem(
@@ -1860,6 +1865,7 @@ private fun HomeSheets(
         dimensionalShelfShowChapter = dimensionalShelfShowChapter,
         dimensionalShelfShowNumbers = dimensionalShelfShowNumbers,
         dimensionalShelfCoverOverSpine = dimensionalShelfCoverOverSpine,
+         dimensionalShelfOffsetDp = dimensionalShelfOffsetDp,
         onIntent = onIntent,
         onHeaderStyleChanged = { onIntent(HomeIntent.SetHeaderStyle(it)) },
         onSectionVisibilityChanged = { section, visible ->

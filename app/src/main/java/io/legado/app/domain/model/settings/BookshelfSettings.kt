@@ -56,6 +56,8 @@ data class BookshelfSettings(
     val dimensionalShelfShowNumbers: Boolean = true,
     /** 立体书架封面覆盖到书脊区域。 */
     val dimensionalShelfCoverOverSpine: Boolean = false,
+    /** Vertical offset for the top bookshelf presentation in dp. */
+    val dimensionalShelfOffsetDp: Float = 0f,
     val bookshelfCardColor: Int = 0,
     val bookshelfCardColorDark: Int = 0,
     val bookshelfGroupListStyle: Int = 0,

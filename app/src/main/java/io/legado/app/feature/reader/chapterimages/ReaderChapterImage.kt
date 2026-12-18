@@ -7,4 +7,7 @@ data class ReaderChapterImage(
     val source: String,
     val chapterPosition: Int,
     val action: String? = null,
+    val chapterIndex: Int = -1,
+    val chapterTitle: String = "",
+    val semanticContent: String = "",
 )

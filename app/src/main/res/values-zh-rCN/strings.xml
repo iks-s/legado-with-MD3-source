@@ -4148,7 +4148,9 @@
     <string name="bookshelf_series_reset_cover">恢复卷封面</string>
     <string name="bookshelf_series">书籍系列</string>
     <string name="dimensional_bookshelf">立体书架</string>
-    <string name="dimensional_shelf_only">只显示立体书架</string>
+    <string name="dimensional_shelf_only">只显示顶部展示</string>
+    <string name="dimensional_shelf_offset">顶部书架垂直偏移：%1$ddp</string>
+    <string name="dimensional_shelf_offset_summary">调整顶部书架上下位置。</string>
     <string name="dimensional_shelf_only_summary">开启后只保留顶部展示，隐藏下方普通书架。</string>
     <string name="dimensional_shelf_show_progress">显示阅读进度</string>
     <string name="dimensional_shelf_show_chapter">显示章节信息</string>

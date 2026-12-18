@@ -87,6 +87,7 @@ class HomeViewModel(
              dimensionalShelfShowChapter = bookshelfSettings.dimensionalShelfShowChapter,
           dimensionalShelfShowNumbers = bookshelfSettings.dimensionalShelfShowNumbers,
           dimensionalShelfCoverOverSpine = bookshelfSettings.dimensionalShelfCoverOverSpine,
+             dimensionalShelfOffsetDp = bookshelfSettings.dimensionalShelfOffsetDp,
             headerBooks = if (headerStyle != BookshelfHeaderStyle.Hidden) {
                 val headerCandidates = if (headerStyle == BookshelfHeaderStyle.Diagonal) {
                     dashboard.recentBooks
@@ -152,6 +153,7 @@ class HomeViewModel(
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfShowNumbers = intent.enabled) }
             }
             is HomeIntent.SetDimensionalShelfCoverOverSpine -> viewModelScope.launch {
+             is HomeIntent.SetDimensionalShelfOffset -> viewModelScope.launch { bookshelfSettingsGateway.update { it.copy(dimensionalShelfOffsetDp = intent.value) } }
                 bookshelfSettingsGateway.update { it.copy(dimensionalShelfCoverOverSpine = intent.enabled) }
             }
             is HomeIntent.SetSectionVisible -> {
