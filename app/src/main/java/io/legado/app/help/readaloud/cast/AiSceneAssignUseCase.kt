@@ -132,6 +132,12 @@ class AiSceneAssignUseCase(
         if (reassign) {
             BgmSceneStore.clearChapter(book.bookUrl, chapterIndex)
         }
+        if (!reassign) {
+            val invalid = BgmSceneStore.marks(book.bookUrl, chapterIndex).filter { mark ->
+                mark.poolName.isBlank() || mark.trackName !in tracks[mark.poolName].orEmpty()
+            }
+            invalid.forEach { BgmSceneStore.clear(book.bookUrl, chapterIndex, it.paragraphOrdinal) }
+        }
         var hasConcreteTrack = BgmSceneStore.marks(book.bookUrl, chapterIndex).any { mark ->
             mark.poolName.isNotBlank() && mark.trackName in tracks[mark.poolName].orEmpty()
         }

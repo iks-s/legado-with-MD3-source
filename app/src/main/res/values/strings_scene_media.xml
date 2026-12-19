@@ -68,7 +68,7 @@
     <string name="scene_media_world_style_genre">Genre: %1$s</string>
     <string name="scene_media_world_style_edit">World book art direction (English)</string>
     <string name="scene_media_world_style_generation_prompt">World book generation prompt</string>
-    <string name="scene_media_world_style_generation_prompt_desc">Edit the full AI prompt used to generate this book's visual bible. Empty restores the built-in default.</string>
+    <string name="scene_media_world_style_generation_prompt_desc">Edit the full AI prompt used to generate this book visual bible. Empty restores the built-in default.</string>
     <string name="scene_media_world_style_edit_desc">Shared by every chapter after editing. Clear the text to stop adding saved art direction for this book.</string>
     <string name="scene_media_inherit_style">Use shared style</string>
     <string name="scene_media_character_profiles">Use character profiles</string>

@@ -649,29 +649,27 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
                 AppIcon(AppIcons.Add, contentDescription = stringResource(R.string.scene_media_add_preset))
             },
         )
-        state.settings.presets.forEach { preset ->
-            val togglePresetDescription = stringResource(
-                R.string.scene_media_toggle_preset,
-                preset.name,
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                ClickableSettingItem(
-                    title = preset.name.ifBlank { stringResource(R.string.scene_media_edit_prompt) },
-                    description = "${presetCategoryLabel(preset.category)} · ${presetRequestLabel(preset.request)}\n${preset.text.take(160)}",
-                    modifier = Modifier.weight(1f),
-                    onClick = { editing = preset },
-                     trailingContent = {
-                         TinySwitch(
-                             checked = preset.enabled,
-                             onCheckedChange = { onIntent(SceneMediaIntent.TogglePreset(preset.id, it)) },
-                             modifier = Modifier.semantics {
-                                 contentDescription = togglePresetDescription
-                             },
-                         )
-                     },
-                )
-                IconButton(onClick = { onIntent(SceneMediaIntent.DeletePreset(preset.id)) }) {
-                    AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.scene_media_delete))
+        state.settings.presets.groupBy { it.category }.forEach { (category, entries) ->
+            AppText(presetCategoryLabel(category), style = LegadoTheme.typography.titleSmall)
+            entries.forEach { preset ->
+                val togglePresetDescription = stringResource(R.string.scene_media_toggle_preset, preset.name)
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                    ClickableSettingItem(
+                        title = preset.name.ifBlank { stringResource(R.string.scene_media_edit_prompt) },
+                        description = "${presetRequestLabel(preset.request)}\n${preset.text.take(160)}",
+                        modifier = Modifier.weight(1f),
+                        onClick = { editing = preset },
+                        trailingContent = {
+                            TinySwitch(
+                                checked = preset.enabled,
+                                onCheckedChange = { onIntent(SceneMediaIntent.TogglePreset(preset.id, it)) },
+                                modifier = Modifier.semantics { contentDescription = togglePresetDescription },
+                            )
+                        },
+                    )
+                    IconButton(onClick = { onIntent(SceneMediaIntent.DeletePreset(preset.id)) }) {
+                        AppIcon(AppIcons.Delete, contentDescription = stringResource(R.string.scene_media_delete))
+                    }
                 }
             }
         }
