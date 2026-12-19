@@ -919,6 +919,7 @@ class SceneMediaRepository(
                 if (content.isBlank()) throw SceneMediaLocalException(SceneMediaIssue.CHAPTER_EMPTY)
                 // The first chapter-analysis request also returns the book style bible when absent;
                 // avoid a separate style-generation request in the image pipeline.
+                stage = "分析场景"
                 val planning = prepareScenePlans(
                     book = book,
                     source = source,
@@ -1264,7 +1265,7 @@ class SceneMediaRepository(
         var visuals = initialVisuals
         var world = initialWorld
         var task = initialTask
-        val savedAnalysisResponse = task.analysisResponse.takeIf(String::isNotBlank)
+        val savedAnalysisResponse = task.analysisResponse.takeIf(String::isNotBlank)?.substringAfterLast("--- Corrective response ---")?.trim()
         val resumedDecoded = savedAnalysisResponse?.let { saved ->
             runCatching { decodePlans(saved, content, options.sceneLimit, allowShortAnchors = paragraph != null) }.getOrNull()
         }
@@ -1382,6 +1383,7 @@ class SceneMediaRepository(
         }
         task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString()).also { save(key, it) }
         var response = answer.toString()
+        val originalResponse = response
         check(response.isNotBlank()) { "场景分析没有返回正文" }
         currentCoroutineContext().ensureActive()
         val decoded = try {
@@ -1420,15 +1422,25 @@ class SceneMediaRepository(
                 analysisResponse = task.analysisResponse + "\n\n--- Corrective response ---\n" + response,
             ).also { save(key, it) }
             currentCoroutineContext().ensureActive()
-            decodePlans(response, content, options.sceneLimit, allowShortAnchors = false)
+            try {
+                decodePlans(response, content, options.sceneLimit, allowShortAnchors = false)
+            } catch (parseError: Exception) {
+                throw SceneMediaLocalException(SceneMediaIssue.SCENE_RESPONSE_FORMAT)
+            }
         }
         if (paragraph == null) {
-            runCatching { persistBookVisualStyleFromAnalysis(book.bookUrl, response) }
-                .onFailure { if (it is CancellationException) throw it }
+            // Keep valid visual profile/style metadata from the first response even when its
+            // scene list needed correction. The corrected response is only authoritative for scenes.
+            listOf(originalResponse, response).distinct().forEach { metadataResponse ->
+                runCatching { persistBookVisualStyleFromAnalysis(book.bookUrl, metadataResponse) }
+                    .onFailure { if (it is CancellationException) throw it }
+                if (options.useCharacterProfiles && options.autoVisualProfiles) {
+                    runCatching { discoverVisualProfiles(book.bookUrl, chapter.index, content, metadataResponse) }
+                        .onFailure { if (it is CancellationException) throw it }
+                }
+            }
             world = readWorldStyle(book.bookUrl)
             if (options.useCharacterProfiles && options.autoVisualProfiles) {
-                runCatching { discoverVisualProfiles(book.bookUrl, chapter.index, content, response) }
-                    .onFailure { if (it is CancellationException) throw it }
                 visuals = visualProfiles(book.bookUrl)
             }
         }

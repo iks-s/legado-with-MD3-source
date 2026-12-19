@@ -18,6 +18,7 @@ internal enum class SceneMediaIssue(val description: String) {
     INVALID_RESPONSE("服务响应格式无效"),
     SCENE_ANCHOR("未匹配到原文场景锚点"),
     SCENE_EMPTY("文本模型未返回可用的视觉场景，请调整文本模型或场景规则后重试"),
+    SCENE_RESPONSE_FORMAT("场景分析 JSON 格式无效，请展开场景分析详情查看模型原始返回"),
     CHAPTER_EMPTY("章节正文为空或处理后无可用文字"),
     IMAGE_MODEL_UNAVAILABLE("所选图片模型不可用，请检查模型和服务是否启用"),
     IMAGE_PROTOCOL("所选服务协议不支持图片生成或编辑"),
