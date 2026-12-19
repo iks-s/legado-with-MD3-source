@@ -986,27 +986,13 @@ class SceneMediaRepository(
                 ).also { save(key, it) }
                 return task
             }
-            val plansToGenerate = plans.filterNot { planned ->
+            for (plan in plans.filterNot { planned ->
                 task.assets.any { it.anchor == planned.anchor && hasUsableOutput(it) }
-            }
-            task = task.copy(
-                imageRequest = task.imageRequest + "\n\n--- Scene analysis accepted ---\n" +
-                    "plans=${plans.size}; pending=${plansToGenerate.size}; kind=${options.kind}; " +
-                    if (plansToGenerate.isEmpty()) "all selected scenes already have usable image output; prompt and image requests skipped" else "final prompt generation will run for each pending scene",
-                analysisRequest = task.analysisRequest + "\n\n--- Pipeline marker: scene plans accepted ---\n" +
-                    "plans=${plans.size}; pending=${plansToGenerate.size}; kind=${options.kind}; " +
-                    if (plansToGenerate.isEmpty()) "all selected scenes already have usable image output; no new prompt request is needed" else "pending scene processing starts next",
-            ).also { save(key, it) }
-            for (plan in plansToGenerate) {
+            }) {
                 currentCoroutineContext().ensureActive()
                 // Paid calls only continue while the automatic worker still owns the generation,
                 // except for an explicit one-shot request from the management screen.
-                if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
-                    task = task.copy(
-                        imageRequest = task.imageRequest + "\n\n--- Scene generation paused before final prompt ---\nanchor=${plan.anchor}",
-                    ).also { save(key, it) }
-                    return pauseBeforeRequest()
-                }
+                if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                 val cast = characters.filter { profile ->
                     plan.characters.any { requested -> characterProfileMatches(profile, requested) }
                 }.take(6)
@@ -1029,10 +1015,6 @@ class SceneMediaRepository(
                         io.legado.app.domain.model.sceneVisualMention(profile.name, plan.anchor)
                 }.take(4)
                 val savedPending = task.pending?.takeIf { it.anchor == plan.anchor && it.kind == options.kind }
-                task = task.copy(
-                    imageRequest = task.imageRequest + "\n\n--- Scene entered final prompt stage ---\nanchor=${plan.anchor}; kind=${options.kind}; hasPending=${savedPending != null}",
-                    analysisRequest = task.analysisRequest + "\n\n--- Pipeline marker: final prompt stage entered ---\nanchor=${plan.anchor}; kind=${options.kind}; hasPending=${savedPending != null}",
-                ).also { save(key, it) }
                 val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
                     options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
                     append(formatPromptText(plan.prompt, options.promptFormat))
@@ -1135,21 +1117,9 @@ class SceneMediaRepository(
                             stage = stage,
                             updatedAt = System.currentTimeMillis(),
                         ).also { save(key, it) }
-                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
-                            task = task.copy(
-                                imageRequest = task.imageRequest + "\n\n--- Final prompt request not sent: task paused before request ---",
-                                analysisRequest = task.analysisRequest + "\n--- Final prompt request not sent: task paused before request ---",
-                            ).also { save(key, it) }
-                            return pauseBeforeRequest()
-                        }
+                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         awaitRequestSlot()
-                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
-                            task = task.copy(
-                                imageRequest = task.imageRequest + "\n\n--- Final prompt request not sent: task paused while waiting for request slot ---",
-                                analysisRequest = task.analysisRequest + "\n--- Final prompt request not sent: task paused while waiting for request slot ---",
-                            ).also { save(key, it) }
-                            return pauseBeforeRequest()
-                        }
+                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         val answer = StringBuilder()
                         val reasoning = StringBuilder()
                         try {
