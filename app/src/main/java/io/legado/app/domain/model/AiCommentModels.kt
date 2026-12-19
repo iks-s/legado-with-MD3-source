@@ -7,6 +7,7 @@ enum class AiCommentStyle(val storageLabel: String) {
     BANTER("吐槽"),
     EXPLAIN("科普"),
     MEME("玩梗"),
+    CHARACTER("人物评论"),
 }
 
 @Serializable
@@ -68,6 +69,18 @@ data class AiParagraphComment(
     val pendingAiReplyRequestId: String? = null,
     /** AI-simulated audience; kept separate from this install's optional like. */
     val simulatedLikeCount: Int = 0,
+    /** Narrator or the exact character voice selected for this comment. */
+    val speakerName: String? = null,
+)
+
+@Serializable
+data class AiCommentCharacterProfile(
+    val name: String,
+    val aliases: List<String> = emptyList(),
+    val role: String = "",
+    val personality: String = "",
+    val stableAppearance: String = "",
+    val currentState: String = "",
 )
 
 @Serializable
@@ -99,10 +112,12 @@ data class AiCommentPreferences(
     val globalPrompt: String = "",
     val bookPrompt: String = "",
     val selectedModelId: String = "",
-    val enabledStyles: Set<AiCommentStyle> = AiCommentStyle.entries.toSet(),
+    val enabledStyles: Set<AiCommentStyle> = setOf(AiCommentStyle.CHARACTER),
     val autoGenerate: Boolean = false,
     /** How many different short comments one paragraph gets; replies below each stay random 1-3. */
     val commentsPerParagraph: Int = 1,
+    val humanizerEnabled: Boolean = true,
+    val humanizerSkill: String = "",
 )
 
 data class AiCommentModelOption(

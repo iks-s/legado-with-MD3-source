@@ -114,6 +114,23 @@ fun AiCommentScreen(
                     label = { Text(stringResource(R.string.feature_ai_comment_book_prompt_label)) },
                     modifier = Modifier.fillMaxWidth(), enabled = !state.busy, maxLines = 4,
                 )
+                val humanizerLabel = stringResource(R.string.feature_ai_comment_humanizer_enabled)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = state.humanizerEnabled,
+                        onCheckedChange = { onIntent(AiCommentIntent.HumanizerEnabled(it)) },
+                        enabled = !state.busy,
+                        modifier = Modifier.semantics { contentDescription = humanizerLabel },
+                    )
+                    Text(humanizerLabel)
+                }
+                Text(stringResource(R.string.feature_ai_comment_humanizer_source), style = LegadoTheme.typography.bodySmall)
+                OutlinedTextField(
+                    value = state.humanizerSkill,
+                    onValueChange = { onIntent(AiCommentIntent.HumanizerSkill(it)) },
+                    label = { Text(stringResource(R.string.feature_ai_comment_humanizer_skill)) },
+                    modifier = Modifier.fillMaxWidth(), enabled = !state.busy, minLines = 4, maxLines = 10,
+                )
                 TextButton(onClick = { onIntent(AiCommentIntent.SavePreferences) }, enabled = !state.busy) {
                     Text(
                         stringResource(
@@ -178,6 +195,9 @@ private fun ModelPicker(state: AiCommentUiState, onSelect: (String) -> Unit) {
 private fun AiCommentCard(item: AiCommentItemUi, busy: Boolean, showAiBadge: Boolean, onLike: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         CommentAuthor(item.id, isUser = false, showAiBadge = showAiBadge) {
+            item.speakerName?.takeIf(String::isNotBlank)?.let { speaker ->
+                Text(speaker, style = LegadoTheme.typography.labelSmall, color = LegadoTheme.colorScheme.primary)
+            }
             Text(item.text, style = LegadoTheme.typography.bodyLarge)
         }
         Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -243,6 +263,7 @@ private fun styleLabel(style: AiCommentStyle): String = when (style) {
     AiCommentStyle.BANTER -> stringResource(R.string.feature_ai_comment_style_banter)
     AiCommentStyle.EXPLAIN -> stringResource(R.string.feature_ai_comment_style_explain)
     AiCommentStyle.MEME -> stringResource(R.string.feature_ai_comment_style_meme)
+    AiCommentStyle.CHARACTER -> stringResource(R.string.feature_ai_comment_style_character)
 }
 
 @Composable

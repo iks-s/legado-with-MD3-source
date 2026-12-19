@@ -534,8 +534,11 @@ val appModule = module {
     single<io.legado.app.domain.gateway.AiVideoGateway> { io.legado.app.data.repository.ai.AiVideoRepository() }
     single<io.legado.app.domain.gateway.SceneMediaSettingsGateway> { io.legado.app.data.repository.SceneMediaSettingsRepository(get()) }
     single { io.legado.app.data.repository.SceneMediaRepository(get(), get(), get(), get(), get(), get(), get(), get()) }
+    single<io.legado.app.domain.gateway.AiCommentCharacterProfileGateway> {
+        get<io.legado.app.data.repository.SceneMediaRepository>()
+    }
     single { io.legado.app.model.SceneMediaCoordinator(get(), get(), get()) }
-    single<io.legado.app.domain.gateway.AiCommentGateway> { io.legado.app.data.repository.AiCommentRepository(get(), get(), get()) }
+    single<io.legado.app.domain.gateway.AiCommentGateway> { io.legado.app.data.repository.AiCommentRepository(get(), get(), get(), get(), get()) }
     single { io.legado.app.model.AiCommentCoordinator(get()) }
     viewModel { io.legado.app.feature.aicomment.AiCommentViewModel(get()) }
     viewModel {

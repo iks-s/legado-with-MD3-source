@@ -16,6 +16,11 @@ internal data class SceneVisualProfile(
     val assumptions: String = "",
     /** Stable textual appearance for image consistency: age, face, hair, build and distinctive traits. */
     val stableAppearance: String = "",
+    /** Fixed visual fields, kept explicit so later chapters can preserve them. */
+    val age: String = "",
+    val hairstyle: String = "",
+    val hairColor: String = "",
+    val wardrobeBaseline: String = "",
     /** Explicit gender attribute, kept separate so image prompts cannot lose it inside free text. */
     val gender: String = "unknown",
     /** Subject species/type: human, alien, demon, half-demon, dog, spaceship, equipment, planet, etc. */
@@ -67,10 +72,18 @@ internal data class SceneVisualProfile(
             (manualState?.expression?.takeIf(String::isNotBlank) ?: latest { it.expression })?.let { "expression: $it" },
             (manualState?.itemState?.takeIf(String::isNotBlank) ?: latest { it.itemState })?.let { "state: $it" },
         ).joinToString("; ")
+        val attributes = customAttributes + manualCustomAttributes
+        val fixedAge = attributes["年龄"].takeIf(String::isNotBlank) ?: age
+        val fixedHair = attributes["发型"].takeIf(String::isNotBlank) ?: hairstyle
+        val fixedHairColor = attributes["发色"].takeIf(String::isNotBlank) ?: hairColor
+        val fixedWardrobe = attributes["标准服装"].takeIf(String::isNotBlank) ?: wardrobeBaseline.ifBlank { wardrobe }
         listOfNotNull(
             (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
+            fixedAge.takeIf(String::isNotBlank)?.let { "apparent age: $it" },
+            fixedHair.takeIf(String::isNotBlank)?.let { "hairstyle: $it" },
+            fixedHairColor.takeIf(String::isNotBlank)?.let { "hair color: $it" },
             manualAnimeReference?.takeIf(String::isNotBlank)?.let { "anime/game visual reference: $it" },
-            (customAttributes + manualCustomAttributes).entries.mapNotNull { (name, value) ->
+            attributes.entries.filterNot { it.key in setOf("年龄", "发型", "发色", "标准服装") }.mapNotNull { (name, value) ->
                 value.takeIf(String::isNotBlank)?.let { "$name: $it" }
             }.takeIf { it.isNotEmpty() }?.joinToString("; "),
             (manualAppearance?.takeIf(String::isNotBlank) ?: stableAppearance.takeIf(String::isNotBlank)),
@@ -81,7 +94,7 @@ internal data class SceneVisualProfile(
             enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
             stateText.takeIf(String::isNotBlank),
             // Legacy wardrobe remains a default until a chapter state supplies clothing.
-            wardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
+            fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),
             timeline.filter { it.chapter <= chapter }.takeLast(3).flatMap { entry ->
                 listOfNotNull(
@@ -102,6 +115,10 @@ data class SceneVisualProfileAiProposal(
     val gender: String = "unknown",
     val race: String = "unknown",
     val stableAppearance: String = "",
+    val age: String = "",
+    val hairstyle: String = "",
+    val hairColor: String = "",
+    val wardrobeBaseline: String = "",
     val clothing: String = "",
     val expression: String = "",
     val weather: String = "",
@@ -152,6 +169,9 @@ internal data class SceneVisualCandidate(
     val observed: String = "",
     val assumptions: String = "",
     val stableAppearance: String = "",
+    val age: String = "",
+    val hairstyle: String = "",
+    val hairColor: String = "",
     val gender: String = "unknown",
     val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
@@ -231,13 +251,23 @@ internal fun mergeSceneVisualProfiles(
         val existing = matches.singleOrNull()
         if (existing != null) {
             val attributeKeys = existing.value.customAttributeNames + existing.value.manualCustomAttributes.keys + existing.value.customAttributes.keys
-            val generatedAttributes = existing.value.customAttributes + candidate.customAttributes.entries.mapNotNull { (name, value) ->
+            val fixedValues = mapOf(
+                "年龄" to candidate.age,
+                "发型" to candidate.hairstyle,
+                "发色" to candidate.hairColor,
+                "标准服装" to candidate.wardrobe,
+            )
+            val generatedAttributes = existing.value.customAttributes + (candidate.customAttributes + fixedValues).entries.mapNotNull { (name, value) ->
                 val key = attributeKeys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
                 value.trim().takeIf(String::isNotBlank)?.let { key to it.take(240) }
             }.toMap()
             val profile = existing.value.copy(
                 gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender,
                 race = if (existing.value.race != "unknown") existing.value.race else race,
+                age = existing.value.age.ifBlank { candidate.age.trim().take(80) },
+                hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
+                hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
+                wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobe.trim().take(320) },
                 customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
@@ -265,7 +295,10 @@ internal fun mergeSceneVisualProfiles(
                     .sortedWith(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })
                     .takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.stableUpdates
-            if (profile.gender != existing.value.gender || profile.race != existing.value.race || profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
+            if (profile.gender != existing.value.gender || profile.race != existing.value.race ||
+                profile.age != existing.value.age || profile.hairstyle != existing.value.hairstyle ||
+                profile.hairColor != existing.value.hairColor || profile.wardrobeBaseline != existing.value.wardrobeBaseline ||
+                profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
                 profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
             }
             continue
@@ -278,10 +311,23 @@ internal fun mergeSceneVisualProfiles(
             evidence = evidence,
             stateChanges = candidate.stateChanges.trim().take(600),
         )).takeIf { candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank() }.orEmpty()
+        val globalKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
+            listOf("年龄", "发型", "发色", "标准服装")).distinct().take(40)
+        val generatedAttributes = (candidate.customAttributes + mapOf(
+            "年龄" to candidate.age,
+            "发型" to candidate.hairstyle,
+            "发色" to candidate.hairColor,
+            "标准服装" to candidate.wardrobe,
+        )).entries.filter { (name, value) ->
+            name in globalKeys && value.isNotBlank()
+        }.associate { it.key to it.value.trim().take(240) }
         profiles += SceneVisualProfile(
             newId(), name, aliases, chapter, start, evidence, end,
             observed = observed,
             stableAppearance = stableAppearance,
+            age = candidate.age.trim().take(80),
+            hairstyle = candidate.hairstyle.trim().take(120),
+            hairColor = candidate.hairColor.trim().take(80),
             gender = gender,
             race = race,
             timeline = timeline,
@@ -291,6 +337,9 @@ internal fun mergeSceneVisualProfiles(
                 .takeIf { candidate.explicitStableUpdate && observed.isNotBlank() }.orEmpty(),
             kind = kind,
             wardrobe = candidate.wardrobe.trim().take(160),
+            wardrobeBaseline = candidate.wardrobe.trim().take(320),
+            customAttributeNames = globalKeys,
+            customAttributes = generatedAttributes,
         )
     }
     return profiles

@@ -129,8 +129,11 @@ class AiCastAssignUseCase(
                 val alreadyAssigned = withContext(Dispatchers.IO) {
                     appDb.chapterRoleAssignmentDao.getForChapter(book.bookUrl, index).isNotEmpty()
                 }
-                val bgmComplete = !assignScene || BgmAutoStore.isComplete(book.bookUrl, index, chapter.url) ||
-                    withContext(Dispatchers.IO) { BgmSceneStore.marks(book.bookUrl, index).isNotEmpty() }
+                val bgmComplete = !assignScene || withContext(Dispatchers.IO) {
+                    BgmSceneStore.marks(book.bookUrl, index).any { mark ->
+                        mark.poolName.isNotBlank() && mark.trackName in bgmTracks[mark.poolName].orEmpty()
+                    }
+                }
                 if ((complete && bgmComplete) || (alreadyAssigned && !assignScene)) {
                     // Manual/previous AI assignments win even if the auto ledger has a stale
                     // pending marker. Marking complete prevents a retry on every page advance.
@@ -278,11 +281,21 @@ class AiCastAssignUseCase(
                 ?.let { CastWindow(window.excerpt, it) }
         }
         if (assignScene && reassign) BgmSceneStore.clearChapter(book.bookUrl, chapterIndex)
-        val existingBgmMarks = BgmSceneStore.marks(book.bookUrl, chapterIndex)
-        if (assignScene && !reassign && existingBgmMarks.isNotEmpty()) {
+        var existingBgmMarks = BgmSceneStore.marks(book.bookUrl, chapterIndex)
+        if (assignScene && !reassign) {
+            val invalid = existingBgmMarks.filter { mark ->
+                mark.poolName.isBlank() || mark.trackName !in bgmTracks[mark.poolName].orEmpty()
+            }
+            invalid.forEach { BgmSceneStore.clear(book.bookUrl, chapterIndex, it.paragraphOrdinal) }
+            if (invalid.isNotEmpty()) existingBgmMarks = BgmSceneStore.marks(book.bookUrl, chapterIndex)
+        }
+        val hasValidBgmMark = existingBgmMarks.any { mark ->
+            mark.poolName.isNotBlank() && mark.trackName in BgmPoolStore.playableTracksOfPool(mark.poolName).map { it.name }
+        }
+        if (assignScene && !reassign && hasValidBgmMark) {
             BgmAutoStore.markComplete(book.bookUrl, chapterIndex, chapter.url)
         }
-        val includeBgm = assignScene && (reassign || existingBgmMarks.isEmpty())
+        val includeBgm = assignScene && (reassign || !hasValidBgmMark)
         val requestWindows = when {
             windows.isNotEmpty() -> windows
             includeBgm && bgmPools.isNotEmpty() -> listOf(CastWindow("", emptyList()))
@@ -395,12 +408,13 @@ class AiCastAssignUseCase(
                     val pool = bgmPools.firstOrNull { it == scene.pool } ?: return@forEach
                     if (bgmParagraphs.none { it.ordinal == scene.i }) return@forEach
                     if (writtenBgmOrdinals.any { kotlin.math.abs(scene.i - it) < 10 }) return@forEach
-                    val track = scene.track.trim().takeIf { it in bgmTracks[pool].orEmpty() }.orEmpty()
+                    val track = scene.track.trim().takeIf { it in bgmTracks[pool].orEmpty() }
+                        ?: return@forEach
                     BgmSceneStore.put(book.bookUrl, chapterIndex, scene.i, pool, track)
                     writtenBgmOrdinals += scene.i
                     wroteBgmScene = true
                 }
-                if (!wroteBgmScene) error("AI 没有返回有效的背景音乐场景或音乐池名称")
+                if (!wroteBgmScene) error("AI 未返回有效的背景音乐场景和池内具体曲目")
                 BgmAutoStore.markComplete(book.bookUrl, chapterIndex, chapter.url)
             }
             // 下一块只带最后几条已定说话人：跨块时同一个人接着说不至于换个名字

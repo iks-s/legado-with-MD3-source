@@ -67,6 +67,8 @@
     <string name="scene_media_world_style_empty">还没有世界书。生成图片时会自动创建一次，也可以现在生成。</string>
     <string name="scene_media_world_style_genre">类型：%1$s</string>
     <string name="scene_media_world_style_edit">世界书画风（英文提示词）</string>
+    <string name="scene_media_world_style_generation_prompt">世界书生成提示词</string>
+    <string name="scene_media_world_style_generation_prompt_desc">编辑 AI 生成本书世界书时使用的完整提示词；留空会恢复内置默认值。</string>
     <string name="scene_media_world_style_edit_desc">改写后所有章节共用；清空后不再附加本书保存的画风提示词。</string>
     <string name="scene_media_inherit_style">使用共享画风</string>
     <string name="scene_media_character_profiles">使用人物档案</string>
@@ -75,6 +77,8 @@
     <string name="scene_media_character_prompt">人物一致性要求</string>
     <string name="scene_media_presets">提示词规则与画风预设</string>
     <string name="scene_media_add_preset">添加预设</string>
+    <string name="scene_media_preset_category">预设分类</string>
+    <string name="scene_media_preset_request">作用于哪次 AI 请求</string>
     <string name="scene_media_toggle_preset">切换预设 %1$s</string>
     <string name="scene_media_edit_name">预设名称</string>
     <string name="scene_media_edit_prompt">提示词或规则内容</string>
@@ -178,6 +182,8 @@
     <string name="scene_media_builtin_rules">内置生图规则</string>
     <string name="scene_media_selection_rules">场景选择与分镜</string>
     <string name="scene_media_composition_rules">人物位置、姿态与构图</string>
+    <string name="scene_media_selection_rules_desc">AI 场景分析请求的完整选场规则，留空恢复内置默认值。</string>
+    <string name="scene_media_composition_rules_desc">AI 场景分析请求的人物位置、动作和构图规则；内置安全/格式约束不会被替换。</string>
     <string name="scene_media_manual_presets">生图预设</string>
     <string name="scene_media_manual_presets_desc">选择本次生图参考的已保存预设，不改变全局开关。</string>
     <string name="scene_media_manual_generate">生成图片</string>

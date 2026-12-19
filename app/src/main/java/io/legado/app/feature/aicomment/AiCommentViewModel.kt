@@ -66,6 +66,8 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             is AiCommentIntent.CommentsPerParagraph -> _uiState.update {
                 it.copy(commentsPerParagraph = intent.count.coerceIn(1, 3), settingsSaved = false)
             }
+            is AiCommentIntent.HumanizerEnabled -> _uiState.update { it.copy(humanizerEnabled = intent.enabled, settingsSaved = false) }
+            is AiCommentIntent.HumanizerSkill -> _uiState.update { it.copy(humanizerSkill = intent.value.take(6000), settingsSaved = false) }
             AiCommentIntent.SavePreferences -> savePreferences()
             is AiCommentIntent.Generate -> generate(intent.style, intent.confirmedRetry)
             is AiCommentIntent.GenerateBatch -> generate(intent.style, confirmedRetry = false, scope = intent.scope)
@@ -112,7 +114,7 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             try {
                 val snapshot = repository.savePreferences(
                     target, state.globalPrompt, state.bookPrompt, state.selectedModelId,
-                    state.enabledStyles, state.commentsPerParagraph,
+                    state.enabledStyles, state.commentsPerParagraph, state.humanizerEnabled, state.humanizerSkill,
                 )
                 if (activeTarget == target) _uiState.value = snapshot.toUiState().copy(settingsSaved = true)
             } catch (cancelled: CancellationException) {
@@ -130,7 +132,7 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             _uiState.update { it.copy(busy = true, error = null, retryConfirmation = null, generatedParagraphCount = 0) }
             try {
                 val current = _uiState.value
-                repository.savePreferences(target, current.globalPrompt, current.bookPrompt, current.selectedModelId, current.enabledStyles, current.commentsPerParagraph)
+                repository.savePreferences(target, current.globalPrompt, current.bookPrompt, current.selectedModelId, current.enabledStyles, current.commentsPerParagraph, current.humanizerEnabled, current.humanizerSkill)
                 if (scope == null) {
                     val snapshot = repository.generate(target, style, confirmedRetry)
                     if (activeTarget == target) _uiState.value = snapshot.toUiState()
@@ -160,7 +162,7 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             _uiState.update { it.copy(busy = true, busyReplyCommentId = commentId, error = null, retryConfirmation = null) }
             try {
                 val current = _uiState.value
-                repository.savePreferences(target, current.globalPrompt, current.bookPrompt, current.selectedModelId, current.enabledStyles, current.commentsPerParagraph)
+                repository.savePreferences(target, current.globalPrompt, current.bookPrompt, current.selectedModelId, current.enabledStyles, current.commentsPerParagraph, current.humanizerEnabled, current.humanizerSkill)
                 val snapshot = repository.generateAiReply(target, commentId, confirmedRetry)
                 if (activeTarget == target) _uiState.value = snapshot.toUiState()
             } catch (cancelled: CancellationException) {
@@ -207,6 +209,7 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             id = comment.id,
             style = comment.style,
             text = comment.text,
+            speakerName = comment.speakerName,
             localLikeCount = comment.localLikeCount,
             simulatedLikeCount = comment.simulatedLikeCount,
             locallyLiked = comment.locallyLiked,
@@ -219,6 +222,8 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
         selectedModelId = preferences.selectedModelId,
         enabledStyles = preferences.enabledStyles.toImmutableSet(),
         commentsPerParagraph = preferences.commentsPerParagraph,
+        humanizerEnabled = preferences.humanizerEnabled,
+        humanizerSkill = preferences.humanizerSkill,
         interruptedBatch = thread.pendingRequestKind == io.legado.app.domain.model.AiCommentRequestKind.COMMENT_BATCH && thread.pendingRequestId != null,
     )
 

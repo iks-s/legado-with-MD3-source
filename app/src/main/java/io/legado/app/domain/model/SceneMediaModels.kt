@@ -15,6 +15,7 @@ enum class SceneMediaPreset { DIRECTOR, ILLUSTRATION }
 enum class SceneMediaPromptFormat { NATURAL_LANGUAGE, TAGS }
 
 const val DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS = 600
+const val DEFAULT_WORLD_STYLE_GENERATION_PROMPT = "只根据书名、简介和当前章节原文，写一段可复用的英文视觉风格指南。不得编造建筑、服饰或道具；只描述原文确立的时代、地点、色彩、材质、光影和画面技法。"
 
 @Serializable
 enum class SceneMediaPlacement { SCENE, START, END }
@@ -22,6 +23,12 @@ enum class SceneMediaPlacement { SCENE, START, END }
 @Serializable
 enum class SceneMediaPresetCategory {
     COMIC_STORYBOARD, REALISTIC_ACTION, DIRECTOR, CHARACTER, PROMPT, STYLE, NEGATIVE_RULE,
+    WORLD_BOOK, SCENE_SELECTION, COMPOSITION, CHARACTER_POSITION, CHARACTER_PROFILE,
+}
+
+@Serializable
+enum class SceneMediaPresetRequest {
+    FINAL_IMAGE_PROMPT, FINAL_VIDEO_PROMPT, WORLD_STYLE, SCENE_SELECTION, SCENE_COMPOSITION, CHARACTER_PROFILE,
 }
 
 @Serializable
@@ -38,6 +45,8 @@ data class SceneMediaPresetEntry(
     @OptIn(ExperimentalSerializationApi::class)
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val target: SceneMediaPromptTarget = SceneMediaPromptTarget.ALL,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val request: SceneMediaPresetRequest = SceneMediaPresetRequest.FINAL_IMAGE_PROMPT,
 ) {
     /** Scope is part of the instruction, never evidence for inventing a character or gender. */
     fun referenceRule(): String = when (target) {
@@ -72,9 +81,12 @@ data class SceneMediaSettings(
     val sceneLimit: Int = 1,
     @EncodeDefault(EncodeDefault.Mode.NEVER)
     val sceneSelectionPrompt: String = DEFAULT_SCENE_SELECTION_PROMPT,
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val compositionPrompt: String = "",
     /** Optional positive prompt applied to every generated image after scene analysis. */
     val positivePrompt: String = "",
     val style: String = "",
+    val worldStyleGenerationPrompt: String = DEFAULT_WORLD_STYLE_GENERATION_PROMPT,
     val negativePrompt: String = "",
     val promptFormat: SceneMediaPromptFormat = SceneMediaPromptFormat.NATURAL_LANGUAGE,
     val imageTimeoutSeconds: Int = DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS,
@@ -118,10 +130,12 @@ data class SceneMediaSettings(
         sceneLimit = sceneLimit.coerceIn(1, 3),
         sceneSelectionPrompt = if (sceneSelectionPrompt == DEFAULT_SCENE_SELECTION_PROMPT) sceneSelectionPrompt
             else sceneSelectionPrompt.trim().take(8000),
+        compositionPrompt = compositionPrompt.trim().take(8000),
         modelId = modelId.trim(),
         textModelId = textModelId.trim(),
         positivePrompt = positivePrompt.trim().take(2000),
         style = style.trim().take(1000),
+        worldStyleGenerationPrompt = worldStyleGenerationPrompt.trim().take(8000).ifBlank { DEFAULT_WORLD_STYLE_GENERATION_PROMPT },
         negativePrompt = negativePrompt.trim().take(1000),
         imageTimeoutSeconds = imageTimeoutSeconds.coerceIn(60, 1800),
         characterPrompt = characterPrompt.trim().take(1000),

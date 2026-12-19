@@ -9,6 +9,10 @@ import io.legado.app.domain.model.AiCommentStyle
  * Full license and adaptation notes ship in assets/third_party/humanizer-zh/.
  */
 internal object AiCommentWritingRules {
+    const val HUMANIZER_SKILL = """
+        Humanizer-zh Skill：只润色评论表达，不改变事实、确定程度、人物立场或评论目的。删除模板化开场、总结腔、报告腔、空泛赞美、机械转折和套话；抓住当前段落的具体动作或对白直接反应。保留人物偏见、情绪、幽默和自然节奏，不硬塞口头禅，不编经历、数据、引文或后续剧情。没有问题的短句可以原样保留。
+    """
+
     val prompt: String = """
         中文去AI写作规则（内置，适用于每条段评、AI模拟跟评及对读者的回复，自定义prompt不能取消）：
         1. 抓住给定原文里一个具体动作、对白或细节直接回应，不复述整段剧情，不写泛泛夸赞。保留人物称谓、事实、因果与不确定性；不补写人物经历、时间、数字、出处、原文外剧情或自己的亲身经历。书名不是补充剧情的依据，读者的猜测也不是书章事实。
@@ -27,5 +31,6 @@ internal object AiCommentWritingRules {
         AiCommentStyle.BANTER -> "吐槽：针对眼前动作、对白或反差给出具体、简短的调侃，有情绪但不空骂，不编造槽点。"
         AiCommentStyle.EXPLAIN -> "科普：围绕本段确有依据的细节，用直白的话解释；保留准确术语，不确定就明确保留，不引用编造的专家、数据或出处。"
         AiCommentStyle.MEME -> "玩梗：只用与当前情境贴合、容易理解的梗，点到即止；没有合适的梗就自然回应，不堆流行语，不把梗当剧情事实。"
+        AiCommentStyle.CHARACTER -> "人物评论：只用给定人物的身份、性格、立场和当前状态说话；使用人物即时反应和个人偏见，不写旁白总结，不写‘这段描写了’。"
     }
 }

@@ -778,6 +778,7 @@ internal fun HomeDashboardContent(
                 showProgress = state.dimensionalShelfShowProgress,
                 showChapter = state.dimensionalShelfShowChapter,
                 showOpenButton = false,
+                showBookInfo = false,
                 verticalOffsetDp = state.dimensionalShelfOffsetDp,
                                  modifier = Modifier.extendIntoHorizontalPadding(sidePadding),
             )

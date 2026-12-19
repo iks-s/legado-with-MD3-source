@@ -11,6 +11,10 @@
     <string name="feature_ai_comment_style_banter">吐槽</string>
     <string name="feature_ai_comment_style_explain">科普（不确定事实会标明不确定）</string>
     <string name="feature_ai_comment_style_meme">玩梗</string>
+    <string name="feature_ai_comment_style_character">人物评论</string>
+    <string name="feature_ai_comment_humanizer_enabled">人物评论启用 Humanizer-zh Skill</string>
+    <string name="feature_ai_comment_humanizer_source">Skill 提示词（可查看和编辑；只调整表达，不改变事实和角色设定）</string>
+    <string name="feature_ai_comment_humanizer_skill">Humanizer-zh Skill 提示词</string>
     <string name="feature_ai_comment_choose">选择此风格</string>
     <string name="feature_ai_comment_selected">当前风格</string>
     <string name="feature_ai_comment_random">随机选择启用风格</string>

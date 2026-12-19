@@ -11,6 +11,10 @@
     <string name="feature_ai_comment_style_banter">Banter</string>
     <string name="feature_ai_comment_style_explain">Explain (uncertain facts stay qualified)</string>
     <string name="feature_ai_comment_style_meme">Jokes</string>
+    <string name="feature_ai_comment_style_character">Character voice</string>
+    <string name="feature_ai_comment_humanizer_enabled">Use Humanizer-zh Skill for character comments</string>
+    <string name="feature_ai_comment_humanizer_source">Skill prompt (editable; changes wording only, not facts or character design)</string>
+    <string name="feature_ai_comment_humanizer_skill">Humanizer-zh Skill prompt</string>
     <string name="feature_ai_comment_choose">Choose style</string>
     <string name="feature_ai_comment_selected">Selected</string>
     <string name="feature_ai_comment_random">Random enabled style</string>

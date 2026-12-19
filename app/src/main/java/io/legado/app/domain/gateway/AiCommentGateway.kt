@@ -5,6 +5,7 @@ import io.legado.app.domain.model.AiCommentBatchRequest
 import io.legado.app.domain.model.AiCommentSnapshot
 import io.legado.app.domain.model.AiCommentStyle
 import io.legado.app.domain.model.AiCommentTarget
+import io.legado.app.domain.model.AiCommentCharacterProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -38,6 +39,8 @@ interface AiCommentGateway {
         selectedModelId: String,
         enabledStyles: Set<AiCommentStyle>,
         commentsPerParagraph: Int = 1,
+        humanizerEnabled: Boolean = true,
+        humanizerSkill: String = "",
     ): AiCommentSnapshot
 
     /** `allowInterruptedRetry` is an explicit user confirmation for a possibly billed request. */
@@ -56,6 +59,11 @@ interface AiCommentGateway {
         commentId: String,
         allowInterruptedRetry: Boolean = false,
     ): AiCommentSnapshot
+}
+
+/** Read-only projection of the saved image-character archive for character-voice comments. */
+interface AiCommentCharacterProfileGateway {
+    suspend fun profilesForComment(bookUrl: String, chapterIndex: Int, paragraphOffset: Int): List<AiCommentCharacterProfile>
 }
 
 class AiCommentOperationException(val failure: AiCommentFailure) : IllegalStateException(failure.name)

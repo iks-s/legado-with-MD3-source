@@ -76,9 +76,10 @@ internal fun dimensionalBookshelfHeight(
     showProgress: Boolean = true,
     verticalOffsetDp: Float = 0f,
     showOpenButton: Boolean = true,
+    showBookInfo: Boolean = true,
 ): Dp {
     val heights = rememberShelfCaptionHeights()
-    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress, showOpenButton) +
+    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress, showOpenButton, showBookInfo) +
         verticalOffsetDp.coerceAtLeast(0f).dp
 }
 
@@ -94,6 +95,7 @@ internal fun DimensionalBookshelf(
     showProgress: Boolean = false,
     showChapter: Boolean = false,
     showOpenButton: Boolean = true,
+    showBookInfo: Boolean = true,
 ) {
     if (books.isEmpty()) return
     var selectedKey by rememberSaveable { mutableStateOf(books.first().bookUrl) }
@@ -171,6 +173,7 @@ internal fun DimensionalBookshelf(
                             }
                     },
                     showOpenButton = showOpenButton,
+                    showBookInfo = showBookInfo,
                 )
             }
         }
@@ -230,7 +233,8 @@ private class ShelfFlingBehavior(
 }
 
 private data class ShelfCaptionHeights(val title: Dp, val author: Dp, val pager: Dp, val total: Dp) {
-    fun selectionHeight(showChapter: Boolean, showProgress: Boolean, showOpenButton: Boolean = true): Dp =
+    fun selectionHeight(showChapter: Boolean, showProgress: Boolean, showOpenButton: Boolean = true, showBookInfo: Boolean = true): Dp =
+        if (!showBookInfo) 0.dp else
         total + (if (showOpenButton) 56.dp else 0.dp) +
         (if (showChapter) author + ShelfCaptionSpacing else 0.dp) +
         (if (showProgress) 18.dp + ShelfCaptionSpacing else 0.dp)
@@ -272,13 +276,15 @@ private fun ShelfSelectionDetails(
     showProgress: Boolean,
     showChapter: Boolean,
     showOpenButton: Boolean,
+    showBookInfo: Boolean,
     onOpen: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
     val colors = LegadoTheme.colorScheme
     val typography = LegadoTheme.typography
     val heights = rememberShelfCaptionHeights()
-    val detailsHeight = heights.selectionHeight(showChapter, showProgress, showOpenButton)
+    if (!showBookInfo) return
+    val detailsHeight = heights.selectionHeight(showChapter, showProgress, showOpenButton, showBookInfo)
     val progressText = book.readingProgress?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
     val chapterText = when {
         book.chapterTitle?.isNotBlank() == true -> book.chapterTitle

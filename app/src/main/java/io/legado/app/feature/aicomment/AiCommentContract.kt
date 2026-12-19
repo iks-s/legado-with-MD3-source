@@ -23,6 +23,7 @@ data class AiCommentItemUi(
     val id: String,
     val style: AiCommentStyle,
     val text: String,
+    val speakerName: String? = null,
     val localLikeCount: Int,
     val simulatedLikeCount: Int,
     val locallyLiked: Boolean,
@@ -46,6 +47,8 @@ data class AiCommentUiState(
     val enabledStyles: ImmutableSet<AiCommentStyle> = persistentSetOf(),
     /** How many distinct comments one paragraph gets (1-3); each keeps random 1-3 replies. */
     val commentsPerParagraph: Int = 1,
+    val humanizerEnabled: Boolean = true,
+    val humanizerSkill: String = "",
     val interruptedBatch: Boolean = false,
     val chapterAvailable: Boolean = false,
     val generatedParagraphCount: Int = 0,
@@ -88,6 +91,8 @@ sealed interface AiCommentIntent {
     data class SelectModel(val id: String) : AiCommentIntent
     data class ToggleStyle(val style: AiCommentStyle, val enabled: Boolean) : AiCommentIntent
     data class CommentsPerParagraph(val count: Int) : AiCommentIntent
+    data class HumanizerEnabled(val enabled: Boolean) : AiCommentIntent
+    data class HumanizerSkill(val value: String) : AiCommentIntent
     data object SavePreferences : AiCommentIntent
     data class Generate(val style: AiCommentStyle? = null, val confirmedRetry: Boolean = false) : AiCommentIntent
     data class GenerateBatch(val scope: AiCommentContextScope, val style: AiCommentStyle?) : AiCommentIntent

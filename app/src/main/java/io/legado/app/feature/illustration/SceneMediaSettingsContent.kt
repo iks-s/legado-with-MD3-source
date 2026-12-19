@@ -30,14 +30,13 @@ import androidx.compose.ui.layout.ContentScale
 import coil3.compose.AsyncImage
 import io.legado.app.R
 import io.legado.app.domain.model.SceneMediaKind
-import io.legado.app.domain.model.DEFAULT_SCENE_SELECTION_PROMPT
-import io.legado.app.data.repository.SCENE_COMPOSITION_RULES
 import io.legado.app.domain.model.SceneMediaPlacement
 import io.legado.app.domain.model.SceneMediaPromptFormat
 import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaPresetCategory
 import io.legado.app.domain.model.SceneMediaPresetEntry
 import io.legado.app.domain.model.SceneMediaPromptTarget
+import io.legado.app.domain.model.SceneMediaPresetRequest
 import io.legado.app.domain.model.SceneVisualState
 import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.widget.components.AppTextField
@@ -337,6 +336,14 @@ private fun SceneMediaBookSettingsContent(
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_world_style)) {
         val worldStyle = state.worldStyle
+        ScenePromptField(
+            state = state,
+            title = stringResource(R.string.scene_media_world_style_generation_prompt),
+            source = settings.worldStyleGenerationPrompt,
+            onIntent = onIntent,
+            description = stringResource(R.string.scene_media_world_style_generation_prompt_desc),
+            onSave = { onIntent(SceneMediaIntent.WorldStyleGenerationPrompt(it)) },
+        )
         SceneMediaPromptField(
             state = state,
             title = stringResource(R.string.scene_media_world_style_edit),
@@ -620,8 +627,16 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
     var showAdd by rememberSaveable { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf<SceneMediaPresetEntry?>(null) }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_presets)) {
-        ScenePromptField(title = stringResource(R.string.scene_media_selection_rules), source = DEFAULT_SCENE_SELECTION_PROMPT.trim(), translation = null, onTranslate = {}, onSave = {}, readOnly = true)
-        ScenePromptField(title = stringResource(R.string.scene_media_composition_rules), source = SCENE_COMPOSITION_RULES.trim(), translation = null, onTranslate = {}, onSave = {}, readOnly = true)
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_selection_rules), state.settings.sceneSelectionPrompt, onIntent,
+            description = stringResource(R.string.scene_media_selection_rules_desc),
+            onSave = { onIntent(SceneMediaIntent.SceneSelectionPrompt(it)) },
+        )
+        SceneMediaPromptField(
+            state, stringResource(R.string.scene_media_composition_rules), state.settings.compositionPrompt.ifBlank { io.legado.app.data.repository.SCENE_COMPOSITION_RULES }, onIntent,
+            description = stringResource(R.string.scene_media_composition_rules_desc),
+            onSave = { onIntent(SceneMediaIntent.CompositionPrompt(it)) },
+        )
         SceneMediaPromptField(
             state, stringResource(R.string.scene_media_style), state.settings.style, onIntent,
             onSave = { onIntent(SceneMediaIntent.Style(it)) },
@@ -642,7 +657,7 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 ClickableSettingItem(
                     title = preset.name.ifBlank { stringResource(R.string.scene_media_edit_prompt) },
-                    description = preset.text.take(160),
+                    description = "${presetCategoryLabel(preset.category)} · ${presetRequestLabel(preset.request)}\n${preset.text.take(160)}",
                     modifier = Modifier.weight(1f),
                     onClick = { editing = preset },
                      trailingContent = {
@@ -671,13 +686,15 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
             title = stringResource(R.string.scene_media_add_preset),
             initialName = "",
             initialText = "",
+            initialCategory = SceneMediaPresetCategory.PROMPT,
+            initialRequest = SceneMediaPresetRequest.FINAL_IMAGE_PROMPT,
             onDismiss = { showAdd = false },
-            onSave = { name, text ->
-                onIntent(SceneMediaIntent.AddPresetFromDescription(SceneMediaPresetCategory.PROMPT, name, text))
+            onSave = { name, text, category, request ->
+                onIntent(SceneMediaIntent.AddPresetFromDescription(category, name, text, request))
                 showAdd = false
             },
-            onAi = { name, description ->
-                onIntent(SceneMediaIntent.DraftEnglishPreset(SceneMediaPresetCategory.PROMPT, description.ifBlank { name }))
+            onAi = { name, description, category, request ->
+                onIntent(SceneMediaIntent.DraftEnglishPreset(category, description.ifBlank { name }, request))
                 showAdd = false
             },
         )
@@ -687,13 +704,15 @@ private fun SceneMediaPresetSettingsContent(state: SceneMediaUiState, onIntent: 
             title = preset.name,
             initialName = preset.name,
             initialText = preset.text,
+            initialCategory = preset.category,
+            initialRequest = preset.request,
             onDismiss = { editing = null },
-            onSave = { name, text ->
-                onIntent(SceneMediaIntent.UpdatePreset(preset.copy(name = name, text = text)))
+            onSave = { name, text, category, request ->
+                onIntent(SceneMediaIntent.UpdatePreset(preset.copy(name = name, text = text, category = category, request = request)))
                 editing = null
             },
-            onAi = { name, description ->
-                onIntent(SceneMediaIntent.DraftPresetEdit(preset.id, preset.category, name, description))
+            onAi = { name, description, category, request ->
+                onIntent(SceneMediaIntent.DraftPresetEdit(preset.id, category, name, description, request))
                 editing = null
             },
         )
@@ -705,19 +724,58 @@ private fun ScenePresetEditorDialog(
     title: String,
     initialName: String,
     initialText: String,
+    initialCategory: SceneMediaPresetCategory,
+    initialRequest: SceneMediaPresetRequest,
     onDismiss: () -> Unit,
-    onSave: (String, String) -> Unit,
-    onAi: (String, String) -> Unit,
+    onSave: (String, String, SceneMediaPresetCategory, SceneMediaPresetRequest) -> Unit,
+    onAi: (String, String, SceneMediaPresetCategory, SceneMediaPresetRequest) -> Unit,
 ) {
     val name = rememberTextFieldState(initialText = initialName)
     val text = rememberTextFieldState(initialText = initialText)
-    AppAlertDialog(show = true, title = title, onDismissRequest = onDismiss, confirmText = stringResource(R.string.save), dismissText = stringResource(R.string.cancel), onDismiss = onDismiss, onConfirm = { onSave(name.text.toString(), text.text.toString()) }, content = {
+    var categoryName by rememberSaveable { mutableStateOf(initialCategory.name) }
+    var requestName by rememberSaveable { mutableStateOf(initialRequest.name) }
+    val category = SceneMediaPresetCategory.valueOf(categoryName)
+    val request = SceneMediaPresetRequest.valueOf(requestName)
+    AppAlertDialog(show = true, title = title, onDismissRequest = onDismiss, confirmText = stringResource(R.string.save), dismissText = stringResource(R.string.cancel), onDismiss = onDismiss, onConfirm = { onSave(name.text.toString(), text.text.toString(), category, request) }, content = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             AppTextField(state = name, modifier = Modifier.fillMaxWidth(), label = stringResource(R.string.scene_media_edit_name))
+            DropdownListSettingItem(
+                title = stringResource(R.string.scene_media_preset_category),
+                selectedValue = categoryName,
+                displayEntries = SceneMediaPresetCategory.entries.map(::presetCategoryLabel).toTypedArray(),
+                entryValues = SceneMediaPresetCategory.entries.map { it.name }.toTypedArray(),
+                onValueChange = { categoryName = it },
+            )
+            DropdownListSettingItem(
+                title = stringResource(R.string.scene_media_preset_request),
+                selectedValue = requestName,
+                displayEntries = SceneMediaPresetRequest.entries.map(::presetRequestLabel).toTypedArray(),
+                entryValues = SceneMediaPresetRequest.entries.map { it.name }.toTypedArray(),
+                onValueChange = { requestName = it },
+            )
             AppTextField(state = text, modifier = Modifier.fillMaxWidth(), label = stringResource(R.string.scene_media_edit_prompt), lineLimits = TextFieldLineLimits.MultiLine(minHeightInLines = 3, maxHeightInLines = 8))
-            SecondaryButton(text = stringResource(R.string.scene_media_draft_english), onClick = { onAi(name.text.toString(), text.text.toString()) })
+            SecondaryButton(text = stringResource(R.string.scene_media_draft_english), onClick = { onAi(name.text.toString(), text.text.toString(), category, request) })
         }
     })
+}
+
+private fun presetCategoryLabel(category: SceneMediaPresetCategory): String = when (category) {
+    SceneMediaPresetCategory.WORLD_BOOK -> "世界书"
+    SceneMediaPresetCategory.SCENE_SELECTION -> "AI 场景选择"
+    SceneMediaPresetCategory.COMPOSITION -> "构图规则"
+    SceneMediaPresetCategory.CHARACTER_POSITION -> "人物位置与动作"
+    SceneMediaPresetCategory.CHARACTER_PROFILE -> "人物档案"
+    SceneMediaPresetCategory.NEGATIVE_RULE -> "负面规则"
+    else -> category.name.replace('_', ' ')
+}
+
+private fun presetRequestLabel(request: SceneMediaPresetRequest): String = when (request) {
+    SceneMediaPresetRequest.WORLD_STYLE -> "世界书生成请求"
+    SceneMediaPresetRequest.SCENE_SELECTION -> "场景选择请求"
+    SceneMediaPresetRequest.SCENE_COMPOSITION -> "场景构图请求"
+    SceneMediaPresetRequest.CHARACTER_PROFILE -> "人物档案请求"
+    SceneMediaPresetRequest.FINAL_VIDEO_PROMPT -> "最终视频提示词请求"
+    SceneMediaPresetRequest.FINAL_IMAGE_PROMPT -> "最终图片提示词请求"
 }
 
 @Composable

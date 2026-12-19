@@ -67,6 +67,8 @@
     <string name="scene_media_world_style_empty">No world book yet. It is created automatically on the first image request, or you can create it now.</string>
     <string name="scene_media_world_style_genre">Genre: %1$s</string>
     <string name="scene_media_world_style_edit">World book art direction (English)</string>
+    <string name="scene_media_world_style_generation_prompt">World book generation prompt</string>
+    <string name="scene_media_world_style_generation_prompt_desc">Edit the full AI prompt used to generate this book's visual bible. Empty restores the built-in default.</string>
     <string name="scene_media_world_style_edit_desc">Shared by every chapter after editing. Clear the text to stop adding saved art direction for this book.</string>
     <string name="scene_media_inherit_style">Use shared style</string>
     <string name="scene_media_character_profiles">Use character profiles</string>
@@ -75,6 +77,8 @@
     <string name="scene_media_character_prompt">Character consistency instructions</string>
     <string name="scene_media_presets">Prompt rules and style presets</string>
     <string name="scene_media_add_preset">Add preset</string>
+    <string name="scene_media_preset_category">Preset category</string>
+    <string name="scene_media_preset_request">AI request to apply to</string>
     <string name="scene_media_toggle_preset">Toggle preset %1$s</string>
     <string name="scene_media_edit_name">Preset name</string>
     <string name="scene_media_edit_prompt">Prompt or rule text</string>
@@ -178,6 +182,8 @@
     <string name="scene_media_builtin_rules">Built-in generation rules</string>
     <string name="scene_media_selection_rules">Scene selection and storyboard</string>
     <string name="scene_media_composition_rules">Character positions, pose and composition</string>
+    <string name="scene_media_selection_rules_desc">Full scene-selection rules used in analysis requests. Empty restores the built-in default.</string>
+    <string name="scene_media_composition_rules_desc">Character position, action, and composition rules for scene-analysis requests; required safety and format constraints remain built in.</string>
     <string name="scene_media_manual_presets">Image presets</string>
     <string name="scene_media_manual_presets_desc">Choose saved presets for this image. Global switches remain unchanged.</string>
     <string name="scene_media_manual_generate">Generate image</string>

@@ -174,6 +174,7 @@ sealed interface SceneMediaIntent {
     data object RejectPromptAdjustment : SceneMediaIntent
     data object GenerateWorldStyle : SceneMediaIntent
     data class WorldStyle(val value: String) : SceneMediaIntent
+    data class WorldStyleGenerationPrompt(val value: String) : SceneMediaIntent
     data class EditVisualProfile(val bookUrl: String, val id: String, val prompt: String?) : SceneMediaIntent
     data class EditVisualProfileAppearance(val bookUrl: String, val id: String, val appearance: String?) : SceneMediaIntent
     data class EditVisualProfileRace(val bookUrl: String, val id: String, val race: String?) : SceneMediaIntent
@@ -187,9 +188,9 @@ sealed interface SceneMediaIntent {
     data class UpdatePreset(val value: SceneMediaPresetEntry) : SceneMediaIntent
     data class TogglePreset(val id: String, val enabled: Boolean) : SceneMediaIntent
     data class DeletePreset(val id: String) : SceneMediaIntent
-    data class DraftEnglishPreset(val category: SceneMediaPresetCategory, val description: String) : SceneMediaIntent
-    data class AddPresetFromDescription(val category: SceneMediaPresetCategory, val name: String, val description: String) : SceneMediaIntent
-    data class DraftPresetEdit(val id: String, val category: SceneMediaPresetCategory, val name: String, val description: String) : SceneMediaIntent
+    data class DraftEnglishPreset(val category: SceneMediaPresetCategory, val description: String, val request: io.legado.app.domain.model.SceneMediaPresetRequest = io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_IMAGE_PROMPT) : SceneMediaIntent
+    data class AddPresetFromDescription(val category: SceneMediaPresetCategory, val name: String, val description: String, val request: io.legado.app.domain.model.SceneMediaPresetRequest = io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_IMAGE_PROMPT) : SceneMediaIntent
+    data class DraftPresetEdit(val id: String, val category: SceneMediaPresetCategory, val name: String, val description: String, val request: io.legado.app.domain.model.SceneMediaPresetRequest = io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_IMAGE_PROMPT) : SceneMediaIntent
     data class DeleteTask(val key: String) : SceneMediaIntent
     data object ClearFinishedTasks : SceneMediaIntent
     data class RetryTask(val key: String) : SceneMediaIntent
@@ -201,6 +202,7 @@ sealed interface SceneMediaIntent {
     data class PromptFormat(val value: io.legado.app.domain.model.SceneMediaPromptFormat) : SceneMediaIntent
     data class ImageTimeout(val value: Int) : SceneMediaIntent
     data class SceneSelectionPrompt(val value: String) : SceneMediaIntent
+    data class CompositionPrompt(val value: String) : SceneMediaIntent
     data class EditSavedPrompt(val taskKey: String, val prompt: String, val assetId: String? = null, val promptIndex: Int? = null) : SceneMediaIntent
     data object Retry : SceneMediaIntent
 }
@@ -304,6 +306,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.SceneSelectionPrompt -> updateSettings {
                 copy(sceneSelectionPrompt = intent.value.trim().take(8000).ifBlank { DEFAULT_SCENE_SELECTION_PROMPT })
             }
+            is SceneMediaIntent.CompositionPrompt -> updateSettings { copy(compositionPrompt = intent.value.take(8000)) }
             is SceneMediaIntent.UseCharacterProfiles -> updateBookSettings { copy(useCharacterProfiles = intent.value) }
             is SceneMediaIntent.UseCharacterReferences -> updateBookSettings { copy(useCharacterReferences = intent.value) }
             is SceneMediaIntent.CharacterPrompt -> updateBookSettings { copy(characterPrompt = intent.value) }
@@ -319,6 +322,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.EditVisualProfileState -> updateVisualProfileState(intent)
             is SceneMediaIntent.EditSavedPrompt -> editSavedPrompt(intent)
             is SceneMediaIntent.WorldStyle -> updateWorldStyle(intent.value)
+            is SceneMediaIntent.WorldStyleGenerationPrompt -> updateSettings { copy(worldStyleGenerationPrompt = intent.value) }
             SceneMediaIntent.GenerateWorldStyle -> generateWorldStyle()
             SceneMediaIntent.GenerateVisualProfiles -> generateVisualProfiles()
             is SceneMediaIntent.AnalyzeVisualProfile -> analyzeVisualProfile(intent.id)
@@ -331,7 +335,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.TogglePreset -> updateSettings { copy(presets = presets.map { if (it.id == intent.id) it.copy(enabled = intent.enabled) else it }) }
             is SceneMediaIntent.DeletePreset -> updateSettings { copy(presets = presets.filterNot { it.id == intent.id }) }
             is SceneMediaIntent.AddPreset -> addPreset(intent.category)
-            is SceneMediaIntent.DraftEnglishPreset -> draftEnglishPreset(intent.category, intent.description)
+            is SceneMediaIntent.DraftEnglishPreset -> draftEnglishPreset(intent.category, intent.description, intent.request)
             is SceneMediaIntent.AddPresetFromDescription -> addPresetFromDescription(intent)
             is SceneMediaIntent.DraftPresetEdit -> draftPresetEdit(intent)
             is SceneMediaIntent.TranslatePrompt -> translatePrompt(intent.source)
@@ -402,9 +406,18 @@ class SceneMediaViewModel(
                          race = profile.manualRace ?: profile.race,
                          manualRace = profile.manualRace,
                          manualGender = profile.manualGender,
-                         animeReference = profile.manualAnimeReference,
-                         customAttributes = (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct()
-                             .map { name -> SceneVisualAttributeUi(name, profile.manualCustomAttributes[name] ?: profile.customAttributes[name].orEmpty()) }.toImmutableList(),
+                          animeReference = profile.manualAnimeReference,
+                          customAttributes = (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct()
+                              .map { name ->
+                                  val value = profile.manualCustomAttributes[name] ?: profile.customAttributes[name] ?: when (name) {
+                                      "年龄" -> profile.age
+                                      "发型" -> profile.hairstyle
+                                      "发色" -> profile.hairColor
+                                      "标准服装" -> profile.wardrobeBaseline.ifBlank { profile.wardrobe }
+                                      else -> ""
+                                  }
+                                  SceneVisualAttributeUi(name, value)
+                              }.toImmutableList(),
                         edited = profile.manualPrompt != null || profile.manualAppearance != null || profile.manualRace != null || profile.manualGender != null || profile.manualAnimeReference != null || profile.manualCustomAttributes.isNotEmpty() || profile.manualState != null,
                         displayPrompt = profile.promptAt(chapter),
                         observed = profile.observed,
@@ -678,7 +691,7 @@ class SceneMediaViewModel(
                     timeoutMillis = 60_000,
                 )).getOrThrow().text.trim().take(1000)
                 check(text.isNotBlank()) { "empty preset draft" }
-                updateSettings { copy(presets = presets.map { if (it.id == intent.id) it.copy(name = intent.name.trim().take(100), text = text) else it }) }
+                updateSettings { copy(presets = presets.map { if (it.id == intent.id) it.copy(name = intent.name.trim().take(100), text = text, request = intent.request) else it }) }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 _uiState.update { it.copy(error = safeSceneMediaFailure("Draft preset", error)) }
@@ -690,10 +703,10 @@ class SceneMediaViewModel(
         val name = intent.name.trim().take(100).ifBlank { intent.category.name.lowercase().replace('_', ' ') }
         val text = intent.description.trim().take(1000)
         if (text.isBlank()) return
-        updateSettings { copy(presets = presets + SceneMediaPresetEntry(java.util.UUID.randomUUID().toString(), intent.category, name, text)) }
+        updateSettings { copy(presets = presets + SceneMediaPresetEntry(java.util.UUID.randomUUID().toString(), intent.category, name, text, request = intent.request)) }
     }
 
-    private fun draftEnglishPreset(category: SceneMediaPresetCategory, description: String) {
+    private fun draftEnglishPreset(category: SceneMediaPresetCategory, description: String, requestType: io.legado.app.domain.model.SceneMediaPresetRequest) {
         val request = description.trim().take(1000)
         if (request.isBlank()) return
         val existing = _uiState.value.settings.presets
@@ -720,6 +733,7 @@ class SceneMediaViewModel(
                     category = category,
                     name = request.take(100),
                     text = text,
+                    request = requestType,
                 )
                 updateSettings { copy(presets = presets + preset) }
                 _effects.tryEmit("Preset draft added")

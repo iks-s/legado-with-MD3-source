@@ -39,8 +39,12 @@ class AiSceneAssignUseCase(
         appDb.bookChapterDao.getChapterList(bookUrl).getOrNull(chapterIndex)?.url
     }
 
-    suspend fun chapterHasBgm(bookUrl: String, chapterIndex: Int): Boolean =
-        BgmSceneStore.marks(bookUrl, chapterIndex).isNotEmpty()
+    suspend fun chapterHasBgm(bookUrl: String, chapterIndex: Int): Boolean {
+        val tracks = BgmPoolStore.enabledTrackNamesByPool()
+        return BgmSceneStore.marks(bookUrl, chapterIndex).any { mark ->
+            mark.poolName.isNotBlank() && mark.trackName in tracks[mark.poolName].orEmpty()
+        }
+    }
 
 
     /**
@@ -65,13 +69,14 @@ class AiSceneAssignUseCase(
         if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size
         val pools = withContext(Dispatchers.IO) { BgmPoolStore.enabledPoolNames() }
+        val tracks = withContext(Dispatchers.IO) { BgmPoolStore.enabledTrackNamesByPool() }
         if (pools.isEmpty()) {
             return@withLock Result.failure(IllegalStateException("还没有可用的背景音乐池，请先在背景音乐池里创建"))
         }
         var written = 0
         for ((offset, index) in plan.withIndex()) {
             val error = runCatching {
-                assignChapter(book, toc, index, reassign, pools, reasoningLevel, onStream)
+                assignChapter(book, toc, index, reassign, pools, tracks, reasoningLevel, onStream)
             }.exceptionOrNull()
             if (error is CancellationException) throw error
             if (error == null) written++
@@ -92,6 +97,7 @@ class AiSceneAssignUseCase(
         chapterIndex: Int,
         reassign: Boolean,
         pools: List<String>,
+        tracks: Map<String, List<String>>,
         reasoningLevel: AiReasoningLevel,
         onStream: suspend (AiCastStream) -> Unit,
     ) = withContext(Dispatchers.IO) {
@@ -126,6 +132,9 @@ class AiSceneAssignUseCase(
         if (reassign) {
             BgmSceneStore.clearChapter(book.bookUrl, chapterIndex)
         }
+        var hasConcreteTrack = BgmSceneStore.marks(book.bookUrl, chapterIndex).any { mark ->
+            mark.poolName.isNotBlank() && mark.trackName in tracks[mark.poolName].orEmpty()
+        }
         // 降频游标：上一条留下的池与它的段序号。跨块不重置，否则每块开头都算「刚换过池」，
         // 块边界上会连着切两次。
         var lastKeptPool: String? = null
@@ -141,6 +150,7 @@ class AiSceneAssignUseCase(
             }
             val payload = AiScenePayload.Request(
                 pools = pools,
+                tracks = tracks,
                 chapterTitle = chapter.title,
                 previousPool = previousPool,
                 contextBefore = chapterExcerpt(toc, book, chapterIndex - 1, tail = true),
@@ -184,16 +194,19 @@ class AiSceneAssignUseCase(
             val valid = chunk.map { it.first }.toSet()
             for (item in parseResponse(answer.toString()).filter { it.i in valid }) {
                 val pool = resolvePool(item.pool, pools) ?: continue
+                val track = item.track.trim().takeIf { it in tracks[pool].orEmpty() } ?: continue
                 // 同池连续两条 = 根本没切换，留着只会让总览和朗读都变啰嗦
                 if (pool == lastKeptPool) continue
                 // 切得太密的一律丢掉：模型很爱在每一小段对话后「换一个氛围」，
                 // 但两三次呼吸就换一首曲子听感是灾难，间隔由代码兜底而不是指望提示词
                 if (lastKeptPool != null && item.i - lastKeptOrdinal < MIN_SCENE_GAP) continue
-                BgmSceneStore.put(book.bookUrl, chapterIndex, item.i, pool, "")
+                BgmSceneStore.put(book.bookUrl, chapterIndex, item.i, pool, track)
+                hasConcreteTrack = true
                 lastKeptPool = pool
                 lastKeptOrdinal = item.i
             }
         }
+        if (!hasConcreteTrack) error("AI 没有为背景音乐场景分配音乐池内的具体曲目")
     }
 
     /** 精确 → 去符号/全半角规范化；都不中就丢弃这条（宁可没音乐，也不要放错音乐）。 */
@@ -239,6 +252,7 @@ class AiSceneAssignUseCase(
                     AiScenePayload.Scene(
                         i = obj.get("i").asInt,
                         pool = obj.get("pool")?.asString.orEmpty(),
+                        track = obj.get("track")?.asString.orEmpty(),
                     )
                 }.orEmpty()
         }.getOrDefault(emptyList())
@@ -278,6 +292,7 @@ private object AiScenePayload {
 
     data class Request(
         @SerializedName("pools") val pools: List<String>,
+        @SerializedName("bgmTracks") val tracks: Map<String, List<String>>,
         @SerializedName("chapterTitle") val chapterTitle: String,
         @SerializedName("previousPool") val previousPool: String,
         @SerializedName("contextBefore") val contextBefore: String,
@@ -285,5 +300,5 @@ private object AiScenePayload {
         @SerializedName("contextAfter") val contextAfter: String,
     )
 
-    data class Scene(val i: Int, val pool: String)
+    data class Scene(val i: Int, val pool: String, val track: String = "")
 }
