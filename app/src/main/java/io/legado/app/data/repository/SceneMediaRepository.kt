@@ -1075,6 +1075,7 @@ class SceneMediaRepository(
                         asset = asset.copy(promptRequest = requestText)
                         task = task.copy(
                             imageRequest = "finalPromptRequest:\n${requestText.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
+                            analysisRequest = task.analysisRequest + "\n\n--- Final prompt request ---\n" + requestText,
                             imageResponse = "",
                             inFlight = true,
                             error = null,
@@ -1098,6 +1099,7 @@ class SceneMediaRepository(
                         } catch (error: Exception) {
                             task = task.copy(
                                 imageResponse = "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}\nfinalPromptReasoning:\n$reasoning",
+                                analysisResponse = task.analysisResponse + "\n\n--- Final prompt exception ---\n" + io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error) + "\nfinalPromptReasoning:\n$reasoning",
                                 pending = asset,
                                 updatedAt = System.currentTimeMillis(),
                             ).also { save(key, it) }
@@ -1108,6 +1110,7 @@ class SceneMediaRepository(
                         asset = asset.copy(promptResponse = finalText)
                         task = task.copy(
                             imageResponse = "finalPromptReasoning:\n$reasoning\nfinalPromptResponse:\n$finalText",
+                            analysisResponse = task.analysisResponse + "\n\n--- Final prompt reasoning ---\n" + reasoning + "\n--- Final prompt response ---\n" + finalText,
                             pending = asset,
                             stage = "解析最终提示词",
                             updatedAt = System.currentTimeMillis(),
