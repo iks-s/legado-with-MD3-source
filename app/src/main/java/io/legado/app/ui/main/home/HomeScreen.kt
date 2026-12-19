@@ -777,7 +777,8 @@ internal fun HomeDashboardContent(
                 coverOverSpine = state.dimensionalShelfCoverOverSpine,
                 showProgress = state.dimensionalShelfShowProgress,
                 showChapter = state.dimensionalShelfShowChapter,
-verticalOffsetDp = state.dimensionalShelfOffsetDp,
+                showOpenButton = false,
+                verticalOffsetDp = state.dimensionalShelfOffsetDp,
                                  modifier = Modifier.extendIntoHorizontalPadding(sidePadding),
             )
         }

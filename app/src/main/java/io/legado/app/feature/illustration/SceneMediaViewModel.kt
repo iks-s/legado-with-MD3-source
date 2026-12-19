@@ -1,5 +1,6 @@
 package io.legado.app.feature.illustration
 
+import android.net.Uri
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Stable
@@ -124,6 +126,9 @@ data class SceneMediaUiState(
     val imageTestRunning: Boolean = false,
     val imageTestResult: SceneMediaImageTestUiResult? = null,
     val imageTestError: String? = null,
+    val diagnosticsSavingKey: String? = null,
+    val diagnosticsSavedKey: String? = null,
+    val diagnosticsExportError: String? = null,
     val visualProfileError: String? = null,
     val promptAdjustmentLoading: Boolean = false,
     val promptAdjustment: ScenePromptAdjustment? = null,
@@ -188,6 +193,7 @@ sealed interface SceneMediaIntent {
     data class DeleteTask(val key: String) : SceneMediaIntent
     data object ClearFinishedTasks : SceneMediaIntent
     data class RetryTask(val key: String) : SceneMediaIntent
+    data class ExportTaskDiagnostics(val key: String, val destination: Uri) : SceneMediaIntent
     data object TestImage : SceneMediaIntent
     data class ImageSeed(val value: Long?) : SceneMediaIntent
     data class ImageAspectRatio(val value: String) : SceneMediaIntent
@@ -333,9 +339,32 @@ class SceneMediaViewModel(
             is SceneMediaIntent.DeleteTask -> viewModelScope.launch { coordinator.deleteTask(intent.key); refreshHistory(targetBook.value.url) }
             SceneMediaIntent.ClearFinishedTasks -> viewModelScope.launch { coordinator.clearFinishedTasks(); refreshHistory(targetBook.value.url) }
             is SceneMediaIntent.RetryTask -> coordinator.retryTask(intent.key)
+            is SceneMediaIntent.ExportTaskDiagnostics -> exportTaskDiagnostics(intent)
             SceneMediaIntent.Retry -> coordinator.retryCurrentChapter()
             SceneMediaIntent.TestImage -> runImageTest()
             else -> Unit
+        }
+    }
+
+    private fun exportTaskDiagnostics(intent: SceneMediaIntent.ExportTaskDiagnostics) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(diagnosticsSavingKey = intent.key, diagnosticsExportError = null) }
+            try {
+                repository.exportTaskDiagnostics(intent.key, intent.destination)
+                _uiState.update {
+                    it.copy(diagnosticsSavingKey = null, diagnosticsSavedKey = intent.key, diagnosticsExportError = null)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _uiState.update {
+                    it.copy(
+                        diagnosticsSavingKey = null,
+                        diagnosticsSavedKey = null,
+                        diagnosticsExportError = error.message?.take(240)?.ifBlank { null } ?: "无法保存完整生图日志",
+                    )
+                }
+            }
         }
     }
 

@@ -159,6 +159,7 @@ internal fun BookshelfHeader(
     showProgress: Boolean = false,
     showChapter: Boolean = false,
     verticalOffsetDp: Float = 0f,
+    showOpenButton: Boolean = true,
 ) {
     if (books.isEmpty()) return
     val shiftedModifier = modifier.offset(y = if (style == BookshelfHeaderStyle.Dimensional) verticalOffsetDp.dp else 0.dp)
@@ -174,6 +175,7 @@ internal fun BookshelfHeader(
             coverOverSpine = coverOverSpine,
             showProgress = showProgress,
             showChapter = showChapter,
+            showOpenButton = showOpenButton,
         )
         BookshelfHeaderStyle.Diagonal -> if (diagonalHeight > 0.dp) {
             DiagonalCoverGrid(books, diagonalHeight, onOpen, onPreview, shiftedModifier)

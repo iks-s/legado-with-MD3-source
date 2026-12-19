@@ -441,6 +441,38 @@ class SceneMediaRepository(
         }
     }
 
+    internal suspend fun exportTaskDiagnostics(key: String, destination: Uri) = withContext(Dispatchers.IO) {
+        require(taskKeyPattern.matches(key)) { "任务标识无效" }
+        val stored = task(key)
+        val contents = buildString {
+            appendLine("Legado scene media generation log")
+            appendLine("taskKey=$key")
+            appendLine("book=${stored.bookName}")
+            appendLine("chapterIndex=${stored.chapterIndex}")
+            appendLine("chapterTitle=${stored.chapterTitle}")
+            appendLine("stage=${stored.stage}")
+            appendLine("complete=${stored.complete}; inFlight=${stored.inFlight}; error=${stored.error.orEmpty()}")
+            appendLine()
+            appendLine("===== First and corrective analysis requests =====")
+            appendLine(stored.analysisRequest)
+            appendLine("===== Analysis reasoning =====")
+            appendLine(stored.analysisReasoning)
+            appendLine("===== Analysis and corrective responses =====")
+            appendLine(stored.analysisResponse)
+            appendLine("===== Final prompt and image generation requests =====")
+            appendLine(stored.imageRequest)
+            appendLine("===== Final prompt and image generation responses =====")
+            appendLine(stored.imageResponse)
+            appendLine("===== Complete task snapshot (JSON) =====")
+            appendLine(json.encodeToString(Task.serializer(), stored))
+        }
+        val output = requireNotNull(context.contentResolver.openOutputStream(destination, "w")) {
+            "无法打开所选文件"
+        }
+        output.bufferedWriter(Charsets.UTF_8).use { it.write(contents) }
+        contents.length
+    }
+
     internal suspend fun validateAiToolModelSettings(options: SceneMediaSettings) {
         if (options.modelId.isNotBlank()) {
             val model = profiles.getModelConfig(options.modelId) ?: throw IllegalArgumentException("Unknown image/video model id")
@@ -954,13 +986,27 @@ class SceneMediaRepository(
                 ).also { save(key, it) }
                 return task
             }
-            for (plan in plans.filterNot { planned ->
+            val plansToGenerate = plans.filterNot { planned ->
                 task.assets.any { it.anchor == planned.anchor && hasUsableOutput(it) }
-            }) {
+            }
+            task = task.copy(
+                imageRequest = task.imageRequest + "\n\n--- Scene analysis accepted ---\n" +
+                    "plans=${plans.size}; pending=${plansToGenerate.size}; kind=${options.kind}; " +
+                    if (plansToGenerate.isEmpty()) "all selected scenes already have usable image output; prompt and image requests skipped" else "final prompt generation will run for each pending scene",
+                analysisRequest = task.analysisRequest + "\n\n--- Pipeline marker: scene plans accepted ---\n" +
+                    "plans=${plans.size}; pending=${plansToGenerate.size}; kind=${options.kind}; " +
+                    if (plansToGenerate.isEmpty()) "all selected scenes already have usable image output; no new prompt request is needed" else "pending scene processing starts next",
+            ).also { save(key, it) }
+            for (plan in plansToGenerate) {
                 currentCoroutineContext().ensureActive()
                 // Paid calls only continue while the automatic worker still owns the generation,
                 // except for an explicit one-shot request from the management screen.
-                if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
+                if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
+                    task = task.copy(
+                        imageRequest = task.imageRequest + "\n\n--- Scene generation paused before final prompt ---\nanchor=${plan.anchor}",
+                    ).also { save(key, it) }
+                    return pauseBeforeRequest()
+                }
                 val cast = characters.filter { profile ->
                     plan.characters.any { requested -> characterProfileMatches(profile, requested) }
                 }.take(6)
@@ -982,7 +1028,11 @@ class SceneMediaRepository(
                         profile.visibleAt(chapter.index, plan.anchorOffset) &&
                         io.legado.app.domain.model.sceneVisualMention(profile.name, plan.anchor)
                 }.take(4)
-                val savedPending = task.pending?.takeIf { it.anchor == plan.anchor }
+                val savedPending = task.pending?.takeIf { it.anchor == plan.anchor && it.kind == options.kind }
+                task = task.copy(
+                    imageRequest = task.imageRequest + "\n\n--- Scene entered final prompt stage ---\nanchor=${plan.anchor}; kind=${options.kind}; hasPending=${savedPending != null}",
+                    analysisRequest = task.analysisRequest + "\n\n--- Pipeline marker: final prompt stage entered ---\nanchor=${plan.anchor}; kind=${options.kind}; hasPending=${savedPending != null}",
+                ).also { save(key, it) }
                 val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
                     options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
                     append(formatPromptText(plan.prompt, options.promptFormat))
@@ -1074,18 +1124,32 @@ class SceneMediaRepository(
                         val requestText = formatSceneAnalysisRequest(promptRequest)
                         asset = asset.copy(promptRequest = requestText)
                         task = task.copy(
-                            imageRequest = "finalPromptRequest:\n${requestText.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
+                            imageRequest = listOf(
+                                task.imageRequest,
+                                "finalPromptRequest:\n$requestText",
+                            ).filter(String::isNotBlank).joinToString("\n\n"),
                             analysisRequest = task.analysisRequest + "\n\n--- Final prompt request ---\n" + requestText,
-                            imageResponse = "",
                             inFlight = true,
                             error = null,
                             pending = asset,
                             stage = stage,
                             updatedAt = System.currentTimeMillis(),
                         ).also { save(key, it) }
-                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
+                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
+                            task = task.copy(
+                                imageRequest = task.imageRequest + "\n\n--- Final prompt request not sent: task paused before request ---",
+                                analysisRequest = task.analysisRequest + "\n--- Final prompt request not sent: task paused before request ---",
+                            ).also { save(key, it) }
+                            return pauseBeforeRequest()
+                        }
                         awaitRequestSlot()
-                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
+                        if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) {
+                            task = task.copy(
+                                imageRequest = task.imageRequest + "\n\n--- Final prompt request not sent: task paused while waiting for request slot ---",
+                                analysisRequest = task.analysisRequest + "\n--- Final prompt request not sent: task paused while waiting for request slot ---",
+                            ).also { save(key, it) }
+                            return pauseBeforeRequest()
+                        }
                         val answer = StringBuilder()
                         val reasoning = StringBuilder()
                         try {
@@ -1098,7 +1162,10 @@ class SceneMediaRepository(
                             }
                         } catch (error: Exception) {
                             task = task.copy(
-                                imageResponse = "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}\nfinalPromptReasoning:\n$reasoning",
+                                imageResponse = listOf(
+                                    task.imageResponse,
+                                    "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}\nfinalPromptReasoning:\n$reasoning",
+                                ).filter(String::isNotBlank).joinToString("\n\n"),
                                 analysisResponse = task.analysisResponse + "\n\n--- Final prompt exception ---\n" + io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error) + "\nfinalPromptReasoning:\n$reasoning",
                                 pending = asset,
                                 updatedAt = System.currentTimeMillis(),
@@ -1106,10 +1173,24 @@ class SceneMediaRepository(
                             throw error
                         }
                         val finalText = answer.toString()
-                        require(finalText.isNotBlank()) { "最终提示词模型没有返回正文" }
+                        if (finalText.isBlank()) {
+                            task = task.copy(
+                                imageResponse = listOf(
+                                    task.imageResponse,
+                                    "finalPromptException: 最终提示词模型没有返回正文\nfinalPromptReasoning:\n$reasoning",
+                                ).filter(String::isNotBlank).joinToString("\n\n"),
+                                analysisResponse = task.analysisResponse + "\n\n--- Final prompt response was empty ---\nreasoning:\n$reasoning",
+                                pending = asset,
+                                updatedAt = System.currentTimeMillis(),
+                            ).also { save(key, it) }
+                            throw IllegalStateException("最终提示词模型没有返回正文")
+                        }
                         asset = asset.copy(promptResponse = finalText)
                         task = task.copy(
-                            imageResponse = "finalPromptReasoning:\n$reasoning\nfinalPromptResponse:\n$finalText",
+                            imageResponse = listOf(
+                                task.imageResponse,
+                                "finalPromptReasoning:\n$reasoning\nfinalPromptResponse:\n$finalText",
+                            ).filter(String::isNotBlank).joinToString("\n\n"),
                             analysisResponse = task.analysisResponse + "\n\n--- Final prompt reasoning ---\n" + reasoning + "\n--- Final prompt response ---\n" + finalText,
                             pending = asset,
                             stage = "解析最终提示词",

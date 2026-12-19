@@ -75,9 +75,10 @@ internal fun dimensionalBookshelfHeight(
     showChapter: Boolean = true,
     showProgress: Boolean = true,
     verticalOffsetDp: Float = 0f,
+    showOpenButton: Boolean = true,
 ): Dp {
     val heights = rememberShelfCaptionHeights()
-    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress) +
+    return dimensionalShelfSceneHeight(viewportWidth) + heights.selectionHeight(showChapter, showProgress, showOpenButton) +
         verticalOffsetDp.coerceAtLeast(0f).dp
 }
 
@@ -92,6 +93,7 @@ internal fun DimensionalBookshelf(
     coverOverSpine: Boolean = false,
     showProgress: Boolean = false,
     showChapter: Boolean = false,
+    showOpenButton: Boolean = true,
 ) {
     if (books.isEmpty()) return
     var selectedKey by rememberSaveable { mutableStateOf(books.first().bookUrl) }
@@ -139,7 +141,7 @@ internal fun DimensionalBookshelf(
                     position = position,
                     viewportWidth = viewportWidth,
                     selectedSlot = selectedSlot,
-                    onOpen = { /* Cover selection is visual; details button is the single open entry. */ },
+                    onOpen = onOpen,
                     onPreview = onPreview,
                     preferCache = preferCache,
                     showNumbers = showNumbers,
@@ -168,6 +170,7 @@ internal fun DimensionalBookshelf(
                                 scrollState.animateScrollBy(((target - start) * dragStep).toFloat(), animation)
                             }
                     },
+                    showOpenButton = showOpenButton,
                 )
             }
         }
@@ -227,7 +230,8 @@ private class ShelfFlingBehavior(
 }
 
 private data class ShelfCaptionHeights(val title: Dp, val author: Dp, val pager: Dp, val total: Dp) {
-    fun selectionHeight(showChapter: Boolean, showProgress: Boolean): Dp = total + 56.dp +
+    fun selectionHeight(showChapter: Boolean, showProgress: Boolean, showOpenButton: Boolean = true): Dp =
+        total + (if (showOpenButton) 56.dp else 0.dp) +
         (if (showChapter) author + ShelfCaptionSpacing else 0.dp) +
         (if (showProgress) 18.dp + ShelfCaptionSpacing else 0.dp)
 }
@@ -267,13 +271,14 @@ private fun ShelfSelectionDetails(
     showNumbers: Boolean,
     showProgress: Boolean,
     showChapter: Boolean,
+    showOpenButton: Boolean,
     onOpen: () -> Unit,
     onSelect: (Int) -> Unit,
 ) {
     val colors = LegadoTheme.colorScheme
     val typography = LegadoTheme.typography
     val heights = rememberShelfCaptionHeights()
-    val detailsHeight = heights.selectionHeight(showChapter, showProgress)
+    val detailsHeight = heights.selectionHeight(showChapter, showProgress, showOpenButton)
     val progressText = book.readingProgress?.let { "${(it.coerceIn(0f, 1f) * 100f).roundToInt()}%" }
     val chapterText = when {
         book.chapterTitle?.isNotBlank() == true -> book.chapterTitle
@@ -357,12 +362,14 @@ private fun ShelfSelectionDetails(
         } else {
             Spacer(Modifier.height(heights.pager))
         }
-        MediumTonalButton(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            onClick = onOpen,
-            icon = Icons.Default.MenuBook,
-            text = stringResource(R.string.dimensional_bookshelf_open_book),
-            contentDescription = stringResource(R.string.dimensional_bookshelf_open_book),
-        )
+        if (showOpenButton) {
+            MediumTonalButton(
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+                onClick = onOpen,
+                icon = Icons.Default.MenuBook,
+                text = stringResource(R.string.dimensional_bookshelf_open_book),
+                contentDescription = stringResource(R.string.dimensional_bookshelf_open_book),
+            )
+        }
     }
 }

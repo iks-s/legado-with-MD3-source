@@ -146,6 +146,9 @@
     <string name="scene_media_analysis_response">AI response</string>
     <string name="scene_media_image_request">Image service request summary</string>
     <string name="scene_media_image_response">Image service response summary</string>
+    <string name="scene_media_diagnostics_export">Save complete generation log</string>
+    <string name="scene_media_diagnostics_saving">Saving complete log…</string>
+    <string name="scene_media_diagnostics_saved">Complete generation log saved</string>
     <string name="scene_media_prompt_field_show">Show %1$s</string>
     <string name="scene_media_prompt_field_hide">Hide %1$s</string>
     <string name="scene_media_prompt_expanded">Expanded</string>

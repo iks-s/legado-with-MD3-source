@@ -62,6 +62,7 @@ fun SceneMediaManagementScreen(
     onBack: () -> Unit,
     onOpenVideo: ((String) -> Unit)? = null,
     onOpenPromptChat: ((String) -> Unit)? = null,
+    onExportDiagnostics: (String, String) -> Unit,
 ) {
     var showResults by rememberSaveable { mutableStateOf(false) }
     val settingsList = rememberLazyListState()
@@ -232,6 +233,7 @@ private fun SceneMediaHistory(
                                 onRetry = if (canRetry(task)) ({ retryKey = task.key }) else null,
                                 onDelete = if (!task.inFlight) ({ deleteKey = task.key }) else null,
                                 onOpenVideo = onOpenVideo,
+                                onExportDiagnostics = onExportDiagnostics,
                             )
                         }
                     }
@@ -309,6 +311,7 @@ private fun SceneMediaTaskCard(
     onRetry: (() -> Unit)?,
     onDelete: (() -> Unit)?,
     onOpenVideo: ((String) -> Unit)?,
+    onExportDiagnostics: (String, String) -> Unit,
 ) {
     val clipboard = LocalClipboardManager.current
     NormalCard(modifier = Modifier.fillMaxWidth()) {
@@ -346,6 +349,23 @@ private fun SceneMediaTaskCard(
             )
             task.error?.let { failure ->
                 AppText(failure, color = LegadoTheme.colorScheme.error)
+            }
+            SecondaryButton(
+                text = stringResource(
+                    if (state.diagnosticsSavingKey == task.key) R.string.scene_media_diagnostics_saving
+                    else R.string.scene_media_diagnostics_export,
+                ),
+                enabled = state.diagnosticsSavingKey != task.key,
+                onClick = {
+                    val chapter = if (task.chapterIndex >= 0) "chapter-${task.chapterIndex + 1}" else "task"
+                    onExportDiagnostics(task.key, "legado-scene-$chapter-${task.key.take(8)}.txt")
+                },
+            )
+            if (state.diagnosticsSavedKey == task.key) {
+                AppText(stringResource(R.string.scene_media_diagnostics_saved), color = LegadoTheme.colorScheme.primary)
+            }
+            state.diagnosticsExportError?.let { error ->
+                AppText(error, color = LegadoTheme.colorScheme.error)
             }
             task.assets.forEach { asset ->
                 key(asset.id) {

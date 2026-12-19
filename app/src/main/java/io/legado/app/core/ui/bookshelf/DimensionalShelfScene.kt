@@ -286,7 +286,7 @@ internal fun DimensionalShelfScene(
                                 role = Role.Button,
                                 onClickLabel = openLabel,
                                 onLongClickLabel = previewLabel,
-                                onClick = { /* Opening is handled by the details button below the shelf. */ },
+                                onClick = { onOpen(index) },
                                 onLongClick = { onPreview(index) },
                             )
                         }

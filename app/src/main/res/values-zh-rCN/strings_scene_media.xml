@@ -146,6 +146,9 @@
     <string name="scene_media_analysis_response">AI 返回内容</string>
     <string name="scene_media_image_request">图片服务请求摘要</string>
     <string name="scene_media_image_response">图片服务返回摘要</string>
+    <string name="scene_media_diagnostics_export">保存本次完整生图日志</string>
+    <string name="scene_media_diagnostics_saving">正在保存完整日志…</string>
+    <string name="scene_media_diagnostics_saved">完整生图日志已保存</string>
     <string name="scene_media_prompt_field_show">展开%1$s</string>
     <string name="scene_media_prompt_field_hide">收起%1$s</string>
     <string name="scene_media_prompt_expanded">已展开</string>
