@@ -48,6 +48,8 @@ internal fun scenePromptSettingsSnapshot(
             "useCharacterReferences" to settings.useCharacterReferences,
             "autoVisualProfiles" to settings.autoVisualProfiles,
             "sceneSelectionPrompt" to settings.sceneSelectionPrompt,
+            "worldStyleGenerationPrompt" to settings.worldStyleGenerationPrompt,
+            "compositionPrompt" to settings.compositionPrompt,
         ),
         "bookOverrides" to mapOf(
             "style" to book?.style,
@@ -58,7 +60,7 @@ internal fun scenePromptSettingsSnapshot(
         ),
         "presets" to settings.presets.map {
             mapOf("id" to it.id, "category" to it.category.name, "name" to it.name, "text" to it.text,
-                "enabled" to it.enabled, "target" to it.target.name)
+                "enabled" to it.enabled, "target" to it.target.name, "request" to it.request.name)
         },
         "visualProfiles" to profiles.map { profile ->
             mapOf(
@@ -74,6 +76,12 @@ internal fun scenePromptSettingsSnapshot(
                 "firstChapter" to profile.firstChapter,
                 "manualAppearance" to profile.manualAppearance,
                 "manualPrompt" to profile.manualPrompt,
+                "age" to profile.age,
+                "hairstyle" to profile.hairstyle,
+                "hairColor" to profile.hairColor,
+                "wardrobeBaseline" to profile.wardrobeBaseline,
+                "timeline" to profile.timeline,
+                "dynamicStates" to profile.dynamicStates,
                 "manualState" to profile.manualState?.let { state ->
                     mapOf("clothing" to state.clothing, "expression" to state.expression, "itemState" to state.itemState)
                 },
@@ -102,7 +110,7 @@ internal fun applyScenePromptSettingsPatch(
     val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetAdds", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
-        "visualProfilePatches")
+        "worldStyleGenerationPrompt", "compositionPrompt", "visualProfilePatches")
     require(args.keySet().all { it in allowed }) { "unknown scene settings field" }
     fun text(key: String, old: String): String = when {
         !args.has(key) -> old
@@ -144,7 +152,7 @@ internal fun applyScenePromptSettingsPatch(
         for (element in additions.asJsonArray) {
             require(element.isJsonObject) { "preset addition must be an object" }
             val entry = element.asJsonObject
-            require(entry.keySet().all { it in setOf("id", "category", "name", "text", "enabled", "target") }) { "unknown preset addition property" }
+            require(entry.keySet().all { it in setOf("id", "category", "name", "text", "enabled", "target", "request") }) { "unknown preset addition property" }
             val id = entry.scenePromptText("id")?.trim()?.takeIf(String::isNotBlank)?.take(80) ?: UUID.randomUUID().toString()
             require(ids.add(id)) { "duplicate preset id" }
             val category = runCatching { SceneMediaPresetCategory.valueOf(requiredString(entry, "category")) }
@@ -155,7 +163,12 @@ internal fun applyScenePromptSettingsPatch(
             require(enabledValue.isJsonPrimitive && enabledValue.asJsonPrimitive.isBoolean) { "enabled must be boolean" }
             val target = runCatching { SceneMediaPromptTarget.valueOf(entry.get("target")?.asString ?: SceneMediaPromptTarget.ALL.name) }
                 .getOrElse { throw IllegalArgumentException("invalid prompt target") }
-            presets = presets + SceneMediaPresetEntry(id, category, name, text, enabledValue.asBoolean, target)
+            val request = runCatching {
+                io.legado.app.domain.model.SceneMediaPresetRequest.valueOf(
+                    entry.get("request")?.asString ?: io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_IMAGE_PROMPT.name,
+                )
+            }.getOrElse { throw IllegalArgumentException("invalid preset request") }
+            presets = presets + SceneMediaPresetEntry(id, category, name, text, enabledValue.asBoolean, target, request)
         }
     }
     val updates = args.get("presetUpdates")
@@ -165,7 +178,7 @@ internal fun applyScenePromptSettingsPatch(
         val entries = updates.asJsonArray.map { element ->
             require(element.isJsonObject) { "preset update must be an object" }
             val patch = element.asJsonObject
-            require(patch.keySet().all { it in setOf("id", "name", "text", "enabled", "target") }) { "unknown preset property" }
+            require(patch.keySet().all { it in setOf("id", "name", "text", "enabled", "target", "request", "category") }) { "unknown preset property" }
             val id = requiredString(patch, "id")
             require(ids.add(id)) { "duplicate preset id" }
             val index = presets.indexOfFirst { it.id == id }
@@ -184,8 +197,16 @@ internal fun applyScenePromptSettingsPatch(
                 val raw = strictString(patch.get("target"), "target")
                 runCatching { SceneMediaPromptTarget.valueOf(raw) }.getOrElse { throw IllegalArgumentException("invalid target") }
             }
+            val category = if (!patch.has("category")) current.category else {
+                runCatching { SceneMediaPresetCategory.valueOf(strictString(patch.get("category"), "category")) }
+                    .getOrElse { throw IllegalArgumentException("invalid preset category") }
+            }
+            val request = if (!patch.has("request")) current.request else {
+                runCatching { io.legado.app.domain.model.SceneMediaPresetRequest.valueOf(strictString(patch.get("request"), "request")) }
+                    .getOrElse { throw IllegalArgumentException("invalid preset request") }
+            }
             current.copy(name = patchText("name", current.name), text = patchText("text", current.text),
-                enabled = patchBool("enabled", current.enabled), target = target)
+                enabled = patchBool("enabled", current.enabled), target = target, category = category, request = request)
         }
         entries.forEach { updated -> presets = presets.map { if (it.id == updated.id) updated else it } }
     }
@@ -244,6 +265,8 @@ internal fun applyScenePromptSettingsPatch(
         contentGuard = text("contentGuard", before.contentGuard),
         characterPrompt = text("characterPrompt", before.characterPrompt),
         sceneSelectionPrompt = text("sceneSelectionPrompt", before.sceneSelectionPrompt),
+        worldStyleGenerationPrompt = text("worldStyleGenerationPrompt", before.worldStyleGenerationPrompt),
+        compositionPrompt = text("compositionPrompt", before.compositionPrompt),
         presets = presets,
         bookSettings = books,
     ).let { intermediate ->

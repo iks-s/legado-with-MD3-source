@@ -471,6 +471,12 @@ class AiCommentRepository(
     }
 
     private fun readPreferences(bookUrl: String): AiCommentPreferences = synchronized(fileLock) {
+        if (preferences.getInt(KEY_COMMENT_MODE_MIGRATION, 0) < 1) {
+            preferences.edit()
+                .putString(KEY_STYLES, AiCommentStyle.CHARACTER.name)
+                .putInt(KEY_COMMENT_MODE_MIGRATION, 1)
+                .apply()
+        }
         val storedStyles = preferences.getString(KEY_STYLES, null)?.split(',')?.mapNotNull { value ->
             AiCommentStyle.entries.firstOrNull { it.name == value }
         }?.toSet()
@@ -827,5 +833,6 @@ class AiCommentRepository(
         private const val KEY_COMMENTS_PER_PARAGRAPH = "comments_per_paragraph"
         private const val KEY_HUMANIZER_ENABLED = "humanizer_enabled"
         private const val KEY_HUMANIZER_SKILL = "humanizer_skill"
+        private const val KEY_COMMENT_MODE_MIGRATION = "character_comment_mode_migration"
     }
 }
