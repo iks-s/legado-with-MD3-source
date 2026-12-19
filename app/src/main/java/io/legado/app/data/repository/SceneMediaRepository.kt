@@ -1085,7 +1085,16 @@ class SceneMediaRepository(
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         awaitRequestSlot()
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
-                        val answer = text.generate(promptRequest).getOrThrow().text
+                        val answer = try {
+                            text.generate(promptRequest).getOrThrow().text
+                        } catch (error: Exception) {
+                            task = task.copy(
+                                imageResponse = "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}",
+                                pending = asset,
+                                updatedAt = System.currentTimeMillis(),
+                            ).also { save(key, it) }
+                            throw error
+                        }
                         asset = asset.copy(promptResponse = answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS))
                         task = task.copy(
                             imageResponse = "finalPromptResponse:\n${answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
