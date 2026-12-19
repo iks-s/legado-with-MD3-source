@@ -1421,9 +1421,9 @@ class SceneMediaRepository(
             task = task.copy(
                 analysisRequest = task.analysisRequest + "\n\n--- Corrective request ---\n" + correctedRequestText,
                 analysisReasoning = task.analysisReasoning + "\n\n--- Corrective reasoning ---\n" + correctedReasoning,
-                // Keep the corrected JSON canonical so a later retry can parse it directly.
-                // The original response remains visible in the request/reasoning transcript.
-                analysisResponse = response,
+                // Keep both responses visible; resume logic explicitly takes the last corrective
+                // response instead of trying to parse the first failed JSON object.
+                analysisResponse = task.analysisResponse + "\n\n--- Corrective response ---\n" + response,
             ).also { save(key, it) }
             currentCoroutineContext().ensureActive()
             try {
