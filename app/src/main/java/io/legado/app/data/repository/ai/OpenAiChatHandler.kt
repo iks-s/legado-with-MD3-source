@@ -134,8 +134,8 @@ class OpenAiChatHandler : AiProtocolHandler {
         }
         try {
             response.readSseData { data ->
-                val root = data.toJsonObject()
-                root?.extractApiErrorMessage()?.let { throw Exception(it) }
+                val root = data.toJsonObject() ?: return@readSseData
+                root.extractApiErrorMessage()?.let { throw Exception(it) }
                 runCatching {
                     val chunk = GSON.fromJson(data, OpenAiChatStreamChunk::class.java)
                     val delta = chunk?.choices?.firstOrNull()?.delta
@@ -158,9 +158,7 @@ class OpenAiChatHandler : AiProtocolHandler {
                             )
                         )
                     }
-                }.getOrElse {
-                    throw Exception("Invalid OpenAI chat stream chunk", it)
-                }
+                }.getOrElse { /* Ignore a provider-specific non-content chunk and keep the stream alive. */ }
             }
         } finally {
             response.close()

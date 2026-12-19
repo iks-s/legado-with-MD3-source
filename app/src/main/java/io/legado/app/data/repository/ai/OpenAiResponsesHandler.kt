@@ -129,7 +129,7 @@ class OpenAiResponsesHandler : AiProtocolHandler {
         }
         try {
             response.readSseData { data ->
-                val root = data.toJsonObject() ?: throw Exception("Invalid OpenAI Responses stream chunk")
+                val root = data.toJsonObject() ?: return@readSseData
                 root.extractApiErrorMessage()?.let { throw Exception(it) }
                 when (root.getString("type")) {
                     "response.output_text.delta",

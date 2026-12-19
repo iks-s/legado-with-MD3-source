@@ -1301,10 +1301,15 @@ class SceneMediaRepository(
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             // Failure handling must preserve the latest plan and pending paid output on disk.
+            val failureStage = when {
+                task.analysisRequest.contains("--- Final prompt request ---") -> "生成最终提示词"
+                task.analysisRequest.isNotBlank() && task.analysisResponse.isBlank() -> "分析场景"
+                else -> stage
+            }
             task = task.copy(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
-                error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
+                error = io.legado.app.data.repository.ai.safeSceneMediaFailure(failureStage, error),
                 updatedAt = System.currentTimeMillis(),
             )
             runCatching { save(key, task) }.onFailure {
@@ -1459,7 +1464,13 @@ class SceneMediaRepository(
                 }
             }
         } catch (error: Exception) {
-            task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString(), updatedAt = System.currentTimeMillis()).also { save(key, it) }
+            val diagnostic = "analysisException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}"
+            task = task.copy(
+                analysisRequest = requestText,
+                analysisReasoning = reasoning.toString(),
+                analysisResponse = answer.toString() + "\n\n--- Analysis exception ---\n" + diagnostic,
+                updatedAt = System.currentTimeMillis(),
+            ).also { save(key, it) }
             throw error
         }
         task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString()).also { save(key, it) }
