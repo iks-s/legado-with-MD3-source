@@ -93,7 +93,7 @@ fun SceneMediaManagementScreen(
                     modifier = Modifier.padding(top = 8.dp),
                 )
                 if (showResults) {
-                    SceneMediaHistory(state, resultsList, onIntent, onOpenVideo)
+                    SceneMediaHistory(state, resultsList, onIntent, onOpenVideo, onExportDiagnostics)
                 } else {
                     LazyColumn(
                         state = settingsList,
@@ -178,6 +178,7 @@ private fun SceneMediaHistory(
     listState: LazyListState,
     onIntent: (SceneMediaIntent) -> Unit,
     onOpenVideo: ((String) -> Unit)?,
+    onExportDiagnostics: (String, String) -> Unit,
 ) {
     var deleteKey by rememberSaveable { mutableStateOf<String?>(null) }
     var retryKey by rememberSaveable { mutableStateOf<String?>(null) }
