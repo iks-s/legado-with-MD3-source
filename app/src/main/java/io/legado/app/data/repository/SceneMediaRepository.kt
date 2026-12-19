@@ -1071,24 +1071,34 @@ class SceneMediaRepository(
                         .map { it.referenceRule() }
                     val negativeRules = options.presets.filter { it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
                         .map { it.referenceRule() }
-                    val promptInput = json.encodeToString(mapOf(
-                        "chapterTitle" to chapter.title,
-                        "selectedExcerpt" to plan.anchor,
-                        "sceneSummary" to plan.prompt,
-                        "composition" to plan.composition,
-                        "updatedCharacterProfiles" to visualCast.map { profile -> mapOf("name" to profile.name, "attributes" to profile.promptAt(chapter.index, plan.anchorOffset)) },
-                        "savedCharacterReferences" to manualCast.map(::characterDescription),
-                        "recurringObjects" to itemCast.map { item -> mapOf("name" to item.name, "attributes" to item.promptAt(chapter.index, plan.anchorOffset)) },
-                        "bookVisualStyle" to world?.visualStyle.orEmpty(),
-                        "bookCharacterPrompt" to options.characterPrompt,
-                        "positiveBase" to options.positivePrompt,
-                        "negativeBase" to options.negativePrompt,
-                        "contentGuard" to options.contentGuard,
-                        "style" to options.style,
-                        "positiveRules" to positiveRules,
-                        "negativeRules" to negativeRules,
-                        "promptFormat" to options.promptFormat.name,
-                    ))
+                    val promptInput = buildJsonObject {
+                        put("chapterTitle", chapter.title)
+                        put("selectedExcerpt", plan.anchor)
+                        put("sceneSummary", plan.prompt)
+                        put("composition", json.encodeToJsonElement(plan.composition))
+                        put("updatedCharacterProfiles", json.encodeToJsonElement(
+                            visualCast.map { profile -> mapOf(
+                                "name" to profile.name,
+                                "attributes" to profile.promptAt(chapter.index, plan.anchorOffset),
+                            ) }
+                        ))
+                        put("savedCharacterReferences", json.encodeToJsonElement(manualCast.map(::characterDescription)))
+                        put("recurringObjects", json.encodeToJsonElement(
+                            itemCast.map { item -> mapOf(
+                                "name" to item.name,
+                                "attributes" to item.promptAt(chapter.index, plan.anchorOffset),
+                            ) }
+                        ))
+                        put("bookVisualStyle", world?.visualStyle.orEmpty())
+                        put("bookCharacterPrompt", options.characterPrompt)
+                        put("positiveBase", options.positivePrompt)
+                        put("negativeBase", options.negativePrompt)
+                        put("contentGuard", options.contentGuard)
+                        put("style", options.style)
+                        put("positiveRules", json.encodeToJsonElement(positiveRules))
+                        put("negativeRules", json.encodeToJsonElement(negativeRules))
+                        put("promptFormat", options.promptFormat.name)
+                    }.toString()
                     val formatInstruction = if (options.promptFormat == io.legado.app.domain.model.SceneMediaPromptFormat.TAGS)
                         "Write both fields as concise comma-separated English tags, without prose sentences."
                     else "Write positivePrompt and negativePrompt as clear natural-language English descriptions."
