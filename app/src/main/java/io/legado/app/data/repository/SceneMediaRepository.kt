@@ -1085,19 +1085,29 @@ class SceneMediaRepository(
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                         awaitRequestSlot()
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
-                        val answer = try {
-                            text.generate(promptRequest).getOrThrow().text
+                        val answer = StringBuilder()
+                        val reasoning = StringBuilder()
+                        try {
+                            text.generateStream(promptRequest).collect { event ->
+                                when (event) {
+                                    is AiStreamEvent.Content -> answer.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                    is AiStreamEvent.Reasoning -> reasoning.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                                    is AiStreamEvent.ToolCallDelta -> Unit
+                                }
+                            }
                         } catch (error: Exception) {
                             task = task.copy(
-                                imageResponse = "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}",
+                                imageResponse = "finalPromptException: ${io.legado.app.data.repository.ai.safeSceneMediaFailure("最终提示词请求", error)}\nfinalPromptReasoning:\n$reasoning",
                                 pending = asset,
                                 updatedAt = System.currentTimeMillis(),
                             ).also { save(key, it) }
                             throw error
                         }
-                        asset = asset.copy(promptResponse = answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS))
+                        val finalText = answer.toString()
+                        require(finalText.isNotBlank()) { "最终提示词模型没有返回正文" }
+                        asset = asset.copy(promptResponse = finalText)
                         task = task.copy(
-                            imageResponse = "finalPromptResponse:\n${answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
+                            imageResponse = "finalPromptReasoning:\n$reasoning\nfinalPromptResponse:\n$finalText",
                             pending = asset,
                             stage = "解析最终提示词",
                             updatedAt = System.currentTimeMillis(),
