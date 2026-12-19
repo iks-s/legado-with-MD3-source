@@ -1063,6 +1063,7 @@ class SceneMediaRepository(
                         params = promptModel.defaultParams.copy(maxOutputTokens = 2400),
                         timeoutMillis = 90_000,
                     )
+                    stage = "生成最终提示词"
                     if (asset.promptResponse.isBlank()) {
                         val requestText = formatSceneAnalysisRequest(promptRequest)
                         asset = asset.copy(promptRequest = requestText)
@@ -1072,7 +1073,7 @@ class SceneMediaRepository(
                             inFlight = true,
                             error = null,
                             pending = asset,
-                            stage = "生成最终提示词",
+                            stage = stage,
                             updatedAt = System.currentTimeMillis(),
                         ).also { save(key, it) }
                         if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
@@ -1083,13 +1084,14 @@ class SceneMediaRepository(
                         task = task.copy(
                             imageResponse = "finalPromptResponse:\n${answer.take(MAX_ANALYSIS_TRANSCRIPT_CHARS)}",
                             pending = asset,
-                            stage = "整理正反面提示词",
+                            stage = "解析最终提示词",
                             updatedAt = System.currentTimeMillis(),
                         ).also { save(key, it) }
                     }
                     val promptResponse = try {
                         json.decodeFromString<ScenePromptResponse>(extractJsonObject(asset.promptResponse))
                     } catch (error: Exception) {
+                        stage = "解析最终提示词"
                         asset = asset.copy(promptResponse = "")
                         task = task.copy(pending = asset, updatedAt = System.currentTimeMillis()).also { save(key, it) }
                         throw IllegalStateException("最终提示词格式无法解析：${error.message.orEmpty()}", error)
@@ -1220,7 +1222,7 @@ class SceneMediaRepository(
         } catch (error: Exception) {
             currentCoroutineContext().ensureActive()
             // Failure handling must preserve the latest plan and pending paid output on disk.
-            task = this.task(key).copy(
+            task = task.copy(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
@@ -1419,7 +1421,9 @@ class SceneMediaRepository(
             task = task.copy(
                 analysisRequest = task.analysisRequest + "\n\n--- Corrective request ---\n" + correctedRequestText,
                 analysisReasoning = task.analysisReasoning + "\n\n--- Corrective reasoning ---\n" + correctedReasoning,
-                analysisResponse = task.analysisResponse + "\n\n--- Corrective response ---\n" + response,
+                // Keep the corrected JSON canonical so a later retry can parse it directly.
+                // The original response remains visible in the request/reasoning transcript.
+                analysisResponse = response,
             ).also { save(key, it) }
             currentCoroutineContext().ensureActive()
             try {
