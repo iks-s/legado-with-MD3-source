@@ -1071,34 +1071,18 @@ class SceneMediaRepository(
                         .map { it.referenceRule() }
                     val negativeRules = options.presets.filter { it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
                         .map { it.referenceRule() }
-                    val promptInput = buildJsonObject {
-                        put("chapterTitle", chapter.title)
-                        put("selectedExcerpt", plan.anchor)
-                        put("sceneSummary", plan.prompt)
-                        put("composition", json.encodeToJsonElement(plan.composition))
-                        put("updatedCharacterProfiles", json.encodeToJsonElement(
-                            visualCast.map { profile -> mapOf(
-                                "name" to profile.name,
-                                "attributes" to profile.promptAt(chapter.index, plan.anchorOffset),
-                            ) }
-                        ))
-                        put("savedCharacterReferences", json.encodeToJsonElement(manualCast.map(::characterDescription)))
-                        put("recurringObjects", json.encodeToJsonElement(
-                            itemCast.map { item -> mapOf(
-                                "name" to item.name,
-                                "attributes" to item.promptAt(chapter.index, plan.anchorOffset),
-                            ) }
-                        ))
-                        put("bookVisualStyle", world?.visualStyle.orEmpty())
-                        put("bookCharacterPrompt", options.characterPrompt)
-                        put("positiveBase", options.positivePrompt)
-                        put("negativeBase", options.negativePrompt)
-                        put("contentGuard", options.contentGuard)
-                        put("style", options.style)
-                        put("positiveRules", json.encodeToJsonElement(positiveRules))
-                        put("negativeRules", json.encodeToJsonElement(negativeRules))
-                        put("promptFormat", options.promptFormat.name)
-                    }.toString()
+                    val promptInput = buildFinalPromptInput(
+                        chapterTitle = chapter.title,
+                        chapterIndex = chapter.index,
+                        plan = plan,
+                        visualCast = visualCast,
+                        manualCast = manualCast,
+                        itemCast = itemCast,
+                        worldStyle = world?.visualStyle.orEmpty(),
+                        options = options,
+                        positiveRules = positiveRules,
+                        negativeRules = negativeRules,
+                    )
                     val formatInstruction = if (options.promptFormat == io.legado.app.domain.model.SceneMediaPromptFormat.TAGS)
                         "Write both fields as concise comma-separated English tags, without prose sentences."
                     else "Write positivePrompt and negativePrompt as clear natural-language English descriptions."
@@ -1887,6 +1871,40 @@ class SceneMediaRepository(
         return runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }
             .getOrDefault(emptyList()).any { it == requested }
     }
+
+    private fun buildFinalPromptInput(
+        chapterTitle: String,
+        chapterIndex: Int,
+        plan: SceneMediaPlan,
+        visualCast: List<SceneVisualProfile>,
+        manualCast: List<BookCharacterProfile>,
+        itemCast: List<SceneVisualProfile>,
+        worldStyle: String,
+        options: SceneMediaSettings,
+        positiveRules: List<String>,
+        negativeRules: List<String>,
+    ): String = buildJsonObject {
+        put("chapterTitle", chapterTitle)
+        put("selectedExcerpt", plan.anchor)
+        put("sceneSummary", plan.prompt)
+        put("composition", json.encodeToJsonElement(plan.composition))
+        put("updatedCharacterProfiles", json.encodeToJsonElement(visualCast.map { profile ->
+            mapOf("name" to profile.name, "attributes" to profile.promptAt(chapterIndex, plan.anchorOffset))
+        }))
+        put("savedCharacterReferences", json.encodeToJsonElement(manualCast.map(::characterDescription)))
+        put("recurringObjects", json.encodeToJsonElement(itemCast.map { item ->
+            mapOf("name" to item.name, "attributes" to item.promptAt(chapterIndex, plan.anchorOffset))
+        }))
+        put("bookVisualStyle", worldStyle)
+        put("bookCharacterPrompt", options.characterPrompt)
+        put("positiveBase", options.positivePrompt)
+        put("negativeBase", options.negativePrompt)
+        put("contentGuard", options.contentGuard)
+        put("style", options.style)
+        put("positiveRules", json.encodeToJsonElement(positiveRules))
+        put("negativeRules", json.encodeToJsonElement(negativeRules))
+        put("promptFormat", options.promptFormat.name)
+    }.toString()
 
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
         append(profile.name)
