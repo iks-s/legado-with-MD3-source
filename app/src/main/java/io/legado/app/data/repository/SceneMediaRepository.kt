@@ -1024,7 +1024,13 @@ class SceneMediaRepository(
                     paragraphStart = paragraph?.start,
                     presetRules = options.presets.joinToString("") { "\n${it.referenceRule()}" },
                 )
-                if (asset.kind == SceneMediaKind.IMAGE && asset.prompt.isBlank()) {
+                if (asset.kind == SceneMediaKind.IMAGE && (asset.prompt.isBlank() || asset.promptRequest.isBlank() || asset.promptResponse.isBlank())) {
+                    // Older app versions persisted a locally assembled positive prompt without any
+                    // second-stage request/response. Do not treat that legacy prompt as finalized:
+                    // rebuild it through the required prompt-writing model call.
+                    if (asset.promptRequest.isBlank() || asset.promptResponse.isBlank()) {
+                        asset = asset.copy(prompt = "", negativePrompt = "", promptResponse = "")
+                    }
                     val promptModel = if (options.textModelId.isBlank()) profiles.getTaskPreset(AiTaskType.CHAT)?.model
                         else profiles.getModelConfig(options.textModelId)
                     checkNotNull(promptModel) { "no text model for final image prompt" }
