@@ -73,10 +73,10 @@ internal data class SceneVisualProfile(
             (manualState?.itemState?.takeIf(String::isNotBlank) ?: latest { it.itemState })?.let { "state: $it" },
         ).joinToString("; ")
         val attributes = customAttributes + manualCustomAttributes
-        val fixedAge = attributes["年龄"].takeIf(String::isNotBlank) ?: age
-        val fixedHair = attributes["发型"].takeIf(String::isNotBlank) ?: hairstyle
-        val fixedHairColor = attributes["发色"].takeIf(String::isNotBlank) ?: hairColor
-        val fixedWardrobe = attributes["标准服装"].takeIf(String::isNotBlank) ?: wardrobeBaseline.ifBlank { wardrobe }
+        val fixedAge = attributes["年龄"]?.takeIf(String::isNotBlank) ?: age
+        val fixedHair = attributes["发型"]?.takeIf(String::isNotBlank) ?: hairstyle
+        val fixedHairColor = attributes["发色"]?.takeIf(String::isNotBlank) ?: hairColor
+        val fixedWardrobe = attributes["标准服装"]?.takeIf(String::isNotBlank) ?: wardrobeBaseline.ifBlank { wardrobe }
         listOfNotNull(
             (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
             fixedAge.takeIf(String::isNotBlank)?.let { "apparent age: $it" },
@@ -172,6 +172,7 @@ internal data class SceneVisualCandidate(
     val age: String = "",
     val hairstyle: String = "",
     val hairColor: String = "",
+    val wardrobeBaseline: String = "",
     val gender: String = "unknown",
     val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
@@ -226,7 +227,7 @@ internal fun mergeSceneVisualProfiles(
         val end = start + evidence.length
         val observed = candidate.observed.trim().take(320)
         val assumptions = candidate.assumptions.trim().take(320)
-        val stableAppearance = candidate.observed.trim().take(800)
+        val stableAppearance = candidate.stableAppearance.trim().take(800).ifBlank { candidate.observed.trim().take(800) }
         val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
         val race = candidate.race.trim().take(80).ifBlank { "unknown" }
         val dynamicState = SceneVisualState(
@@ -255,7 +256,7 @@ internal fun mergeSceneVisualProfiles(
                 "年龄" to candidate.age,
                 "发型" to candidate.hairstyle,
                 "发色" to candidate.hairColor,
-                "标准服装" to candidate.wardrobe,
+                "标准服装" to candidate.wardrobeBaseline.ifBlank { candidate.wardrobe },
             )
             val generatedAttributes = existing.value.customAttributes + (candidate.customAttributes + fixedValues).entries.mapNotNull { (name, value) ->
                 val key = attributeKeys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
@@ -267,7 +268,7 @@ internal fun mergeSceneVisualProfiles(
                 age = existing.value.age.ifBlank { candidate.age.trim().take(80) },
                 hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
                 hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
-                wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobe.trim().take(320) },
+                wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320) },
                 customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
@@ -317,7 +318,7 @@ internal fun mergeSceneVisualProfiles(
             "年龄" to candidate.age,
             "发型" to candidate.hairstyle,
             "发色" to candidate.hairColor,
-            "标准服装" to candidate.wardrobe,
+            "标准服装" to candidate.wardrobeBaseline.ifBlank { candidate.wardrobe },
         )).entries.filter { (name, value) ->
             name in globalKeys && value.isNotBlank()
         }.associate { it.key to it.value.trim().take(240) }
@@ -337,7 +338,7 @@ internal fun mergeSceneVisualProfiles(
                 .takeIf { candidate.explicitStableUpdate && observed.isNotBlank() }.orEmpty(),
             kind = kind,
             wardrobe = candidate.wardrobe.trim().take(160),
-            wardrobeBaseline = candidate.wardrobe.trim().take(320),
+            wardrobeBaseline = candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320),
             customAttributeNames = globalKeys,
             customAttributes = generatedAttributes,
         )
