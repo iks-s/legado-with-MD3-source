@@ -771,6 +771,7 @@ private fun presetRequestLabel(request: SceneMediaPresetRequest): String = when 
     SceneMediaPresetRequest.WORLD_STYLE -> "世界书生成请求"
     SceneMediaPresetRequest.SCENE_SELECTION -> "场景选择请求"
     SceneMediaPresetRequest.SCENE_COMPOSITION -> "场景构图请求"
+    SceneMediaPresetRequest.CHARACTER_POSITION -> "人物位置与动作请求"
     SceneMediaPresetRequest.CHARACTER_PROFILE -> "人物档案请求"
     SceneMediaPresetRequest.FINAL_VIDEO_PROMPT -> "最终视频提示词请求"
     SceneMediaPresetRequest.FINAL_IMAGE_PROMPT -> "最终图片提示词请求"
