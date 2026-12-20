@@ -336,7 +336,7 @@ private fun SceneMediaBookSettingsContent(
     }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_world_style)) {
         val worldStyle = state.worldStyle
-        ScenePromptField(
+        SceneMediaPromptField(
             state = state,
             title = stringResource(R.string.scene_media_world_style_generation_prompt),
             source = settings.worldStyleGenerationPrompt,
