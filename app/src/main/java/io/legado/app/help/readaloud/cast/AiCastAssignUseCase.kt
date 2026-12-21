@@ -404,17 +404,25 @@ class AiCastAssignUseCase(
             )
             if (includeBgm && windowIndex == 0 && bgmPools.isNotEmpty()) {
                 var wroteBgmScene = false
+                var rejectedPool = 0
+                var rejectedOrdinal = 0
+                var rejectedTrack = 0
+                var rejectedSpacing = 0
                 parsed.scenes.sortedBy { it.i }.forEach { scene ->
-                    val pool = bgmPools.firstOrNull { it == scene.pool } ?: return@forEach
-                    if (bgmParagraphs.none { it.ordinal == scene.i }) return@forEach
-                    if (writtenBgmOrdinals.any { kotlin.math.abs(scene.i - it) < 10 }) return@forEach
+                    val pool = bgmPools.firstOrNull { it == scene.pool } ?: run { rejectedPool++; return@forEach }
+                    if (bgmParagraphs.none { it.ordinal == scene.i }) { rejectedOrdinal++; return@forEach }
+                    if (writtenBgmOrdinals.any { kotlin.math.abs(scene.i - it) < 10 }) { rejectedSpacing++; return@forEach }
                     val track = scene.track.trim().takeIf { it in bgmTracks[pool].orEmpty() }
-                        ?: return@forEach
+                    if (track == null) { rejectedTrack++; return@forEach }
                     BgmSceneStore.put(book.bookUrl, chapterIndex, scene.i, pool, track)
                     writtenBgmOrdinals += scene.i
                     wroteBgmScene = true
                 }
-                if (!wroteBgmScene) error("AI 未返回有效的背景音乐场景和池内具体曲目")
+                if (!wroteBgmScene) error(
+                    "AI 返回了 ${parsed.scenes.size} 条 BGM 场景，但保存为 0 条；" +
+                        "pool=$rejectedPool，段落序号=$rejectedOrdinal，具体曲目=$rejectedTrack，间隔=$rejectedSpacing；" +
+                        "本地段落范围=${bgmParagraphs.minOfOrNull { it.ordinal } ?: "empty"}-${bgmParagraphs.maxOfOrNull { it.ordinal } ?: "empty"}",
+                )
                 BgmAutoStore.markComplete(book.bookUrl, chapterIndex, chapter.url)
             }
             // 下一块只带最后几条已定说话人：跨块时同一个人接着说不至于换个名字
