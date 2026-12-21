@@ -177,6 +177,8 @@ internal data class SceneVisualCandidate(
     val hairstyle: String = "",
     val hairColor: String = "",
     val wardrobeBaseline: String = "",
+    val personality: String = "",
+    val relationships: String = "",
     val gender: String = "unknown",
     val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
