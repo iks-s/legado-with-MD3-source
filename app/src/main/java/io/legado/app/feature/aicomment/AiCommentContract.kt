@@ -16,6 +16,7 @@ data class AiCommentReplyUi(
     val role: AiCommentReplyRole,
     val text: String,
     val isSimulated: Boolean = false,
+    val speakerName: String? = null,
 )
 
 @Stable

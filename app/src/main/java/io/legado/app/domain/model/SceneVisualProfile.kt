@@ -21,6 +21,8 @@ internal data class SceneVisualProfile(
     val hairstyle: String = "",
     val hairColor: String = "",
     val wardrobeBaseline: String = "",
+    val personality: String = "",
+    val relationships: String = "",
     /** Explicit gender attribute, kept separate so image prompts cannot lose it inside free text. */
     val gender: String = "unknown",
     /** Subject species/type: human, alien, demon, half-demon, dog, spaceship, equipment, planet, etc. */
@@ -119,6 +121,8 @@ data class SceneVisualProfileAiProposal(
     val hairstyle: String = "",
     val hairColor: String = "",
     val wardrobeBaseline: String = "",
+    val personality: String = "",
+    val relationships: String = "",
     val clothing: String = "",
     val expression: String = "",
     val weather: String = "",
@@ -190,6 +194,12 @@ internal data class SceneVisualCandidate(
 
 internal const val KIND_CHARACTER = "character"
 internal const val KIND_ITEM = "item"
+
+private fun mergeProfileRelationships(old: String, fresh: String): String = listOf(old, fresh)
+    .flatMap { it.split('\n', ';', '；').map(String::trim) }
+    .filter(String::isNotBlank)
+    .distinct()
+    .joinToString("; ")
 
 internal const val SCENE_VISUAL_LIMIT = 120
 internal const val SCENE_VISUAL_BATCH = 6
@@ -269,6 +279,8 @@ internal fun mergeSceneVisualProfiles(
                 hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
                 hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
                 wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320) },
+                personality = existing.value.personality.ifBlank { candidate.personality.trim().take(600) },
+                relationships = mergeProfileRelationships(existing.value.relationships, candidate.relationships),
                 customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
@@ -299,6 +311,7 @@ internal fun mergeSceneVisualProfiles(
             if (profile.gender != existing.value.gender || profile.race != existing.value.race ||
                 profile.age != existing.value.age || profile.hairstyle != existing.value.hairstyle ||
                 profile.hairColor != existing.value.hairColor || profile.wardrobeBaseline != existing.value.wardrobeBaseline ||
+                profile.personality != existing.value.personality || profile.relationships != existing.value.relationships ||
                 profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
                 profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
             }
@@ -339,6 +352,8 @@ internal fun mergeSceneVisualProfiles(
             kind = kind,
             wardrobe = candidate.wardrobe.trim().take(160),
             wardrobeBaseline = candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320),
+            personality = candidate.personality.trim().take(600),
+            relationships = candidate.relationships.trim().take(1000),
             customAttributeNames = globalKeys,
             customAttributes = generatedAttributes,
         )

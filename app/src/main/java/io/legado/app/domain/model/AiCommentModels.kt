@@ -53,6 +53,7 @@ data class AiCommentReply(
     val createdAt: Long,
     /** Generated with the initial batch, not a response to a local reader message. */
     val isSimulated: Boolean = false,
+    val speakerName: String? = null,
 )
 
 @Serializable

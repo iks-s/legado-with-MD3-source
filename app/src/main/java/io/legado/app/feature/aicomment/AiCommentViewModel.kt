@@ -213,7 +213,7 @@ class AiCommentViewModel(private val repository: AiCommentGateway) : ViewModel()
             localLikeCount = comment.localLikeCount,
             simulatedLikeCount = comment.simulatedLikeCount,
             locallyLiked = comment.locallyLiked,
-            replies = comment.replies.map { AiCommentReplyUi(it.id, it.role, it.text, it.isSimulated) }.toImmutableList(),
+             replies = comment.replies.map { AiCommentReplyUi(it.id, it.role, it.text, it.isSimulated, it.speakerName) }.toImmutableList(),
             aiReplyInterrupted = comment.pendingAiReplyRequestId != null,
         ) }.toImmutableList(),
         models = models.map { AiCommentModelUi(it.id, it.displayName) }.toImmutableList(),

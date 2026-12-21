@@ -400,6 +400,8 @@ class AiCommentRepository(
             }
             val settings = readPreferences(safe.bookUrl)
             val model = resolveModel(settings.selectedModelId)
+            val characterProfiles = if (comment.style == AiCommentStyle.CHARACTER) loadCharacterProfiles(safe) else emptyList()
+            val speaker = comment.speakerName ?: characterProfiles.firstOrNull()?.name ?: "旁白"
             val requestId = UUID.randomUUID().toString()
             thread = thread.copy(comments = thread.comments.map {
                 if (it.id == commentId) it.copy(pendingAiReplyRequestId = requestId) else it
@@ -407,7 +409,8 @@ class AiCommentRepository(
             writeThread(thread)
             try {
                 val prompt = buildString {
-                    append("你是明确标注的AI段评回复者。只依据这段小说原文和该条AI段评回复读者，不假装真人、不要剧透后文。回复简短（最多120个汉字），不确定的知识不要说成事实。\n")
+                    append(if (comment.style == AiCommentStyle.CHARACTER) "你是 $speaker 的人物评论追评。使用该人物自己的口吻和立场回应读者，不使用路人昵称，不剧透后文；最多120字。\n" else "你是明确标注的AI段评回复者。只依据这段小说原文和该条AI段评回复读者，不假装真人、不要剧透后文。回复简短（最多120个汉字），不确定的知识不要说成事实。\n")
+                    append(characterProfilePrompt(characterProfiles, comment.style, settings)).append('\n')
                     append(AiCommentWritingRules.stylePrompt(comment.style)).append('\n')
                     append("本段原文：\n").append(safe.paragraphText).append("\nAI段评：\n").append(comment.text)
                     append("\n读者回复：\n").append(userReply.text)
@@ -431,7 +434,7 @@ class AiCommentRepository(
                     val latestComment = latest.comments.firstOrNull { it.id == commentId }
                         ?: throw AiCommentOperationException(AiCommentFailure.COMMENT_NOT_FOUND)
                     if (latestComment.pendingAiReplyRequestId != requestId) throw AiCommentOperationException(AiCommentFailure.REQUEST)
-                    val answer = AiCommentReply(UUID.randomUUID().toString(), AiCommentReplyRole.AI, reply, System.currentTimeMillis())
+                     val answer = AiCommentReply(UUID.randomUUID().toString(), AiCommentReplyRole.AI, reply, System.currentTimeMillis(), speakerName = speaker)
                     latest.copy(
                         comments = latest.comments.map { if (it.id == commentId) it.copy(replies = it.replies + answer, pendingAiReplyRequestId = null) else it },
                         updatedAt = System.currentTimeMillis(),

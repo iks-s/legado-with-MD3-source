@@ -215,6 +215,7 @@ private fun AiCommentCard(item: AiCommentItemUi, busy: Boolean, showAiBadge: Boo
                     reply.id, isUser = reply.role == AiCommentReplyRole.USER, compact = true,
                     showAiBadge = showAiBadge,
                 ) {
+                    reply.speakerName?.takeIf(String::isNotBlank)?.let { Text(it, style = LegadoTheme.typography.labelSmall, color = LegadoTheme.colorScheme.primary) }
                     Text(reply.text, style = LegadoTheme.typography.bodyMedium)
                 }
             }

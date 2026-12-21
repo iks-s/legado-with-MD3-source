@@ -159,9 +159,11 @@ class SceneMediaRepository(
                 name = profile.name,
                 aliases = profile.aliases,
                 role = profile.race,
-                personality = profile.customAttributes["性格"].orEmpty(),
+                personality = listOf(profile.personality, profile.customAttributes["性格"].orEmpty())
+                    .filter(String::isNotBlank).distinct().joinToString("; "),
                 stableAppearance = profile.manualAppearance ?: profile.stableAppearance,
-                currentState = profile.promptAt(chapterIndex, paragraphOffset),
+                currentState = listOf(profile.promptAt(chapterIndex, paragraphOffset), profile.relationships)
+                    .filter(String::isNotBlank).joinToString("; relationships: "),
             )
         }
 

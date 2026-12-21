@@ -754,7 +754,11 @@ class AiCastAssignUseCase(
             val scenes = root.getAsJsonArray("scenes")?.mapNotNull { element ->
                 runCatching {
                     val obj = element.asJsonObject
-                    AiCastPayload.Scene(obj.get("i").asInt, obj.get("pool")?.asString.orEmpty())
+                    AiCastPayload.Scene(
+                        i = obj.get("i").asInt,
+                        pool = obj.get("pool")?.asString.orEmpty(),
+                        track = obj.get("track")?.asString.orEmpty(),
+                    )
                 }.getOrNull()
             }.orEmpty()
             AiCastPayload.Response(assignments, memory, scenes)
