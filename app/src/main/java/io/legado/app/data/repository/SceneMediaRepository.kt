@@ -153,18 +153,6 @@ class SceneMediaRepository(
     private data class DeepVisualWindowOutput(val chapters: List<DeepVisualChapterOutput> = emptyList())
 
     @Serializable
-    private data class DeepVisualChapterInput(val chapterIndex: Int, val title: String, val text: String)
-
-    @Serializable
-    private data class DeepVisualChapterOutput(
-        val chapterIndex: Int,
-        val visualProfiles: List<SceneVisualCandidate> = emptyList(),
-    )
-
-    @Serializable
-    private data class DeepVisualWindowOutput(val chapters: List<DeepVisualChapterOutput> = emptyList())
-
-    @Serializable
     private data class ScenePromptResponse(
         val positivePrompt: String = "",
         val negativePrompt: String = "",
