@@ -110,7 +110,7 @@ internal fun applyScenePromptSettingsPatch(
     val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetAdds", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
-        "worldStyleGenerationPrompt", "compositionPrompt", "visualProfilePatches")
+        "worldStyleGenerationPrompt", "compositionPrompt", "visualProfilePatches", "presetName")
     require(args.keySet().all { it in allowed }) { "unknown scene settings field" }
     fun text(key: String, old: String): String = when {
         !args.has(key) -> old
@@ -218,14 +218,19 @@ internal fun applyScenePromptSettingsPatch(
         require(ids.all { id -> presets.any { it.id == id } }) { "unknown preset id" }
         presets = presets.filterNot { it.id in ids }
     }
-    if (args.has("presetId") || args.has("presetText")) {
-        val id = args.scenePromptText("presetId")?.takeIf(String::isNotBlank)
-            ?: throw IllegalArgumentException("presetId is required")
-        require(presets.any { it.id == id }) { "unknown preset id" }
-        if (args.has("presetText")) {
-            val text = args.scenePromptText("presetText") ?: ""
-            presets = presets.map { if (it.id == id) it.copy(text = text) else it }
+    if (args.has("presetText")) {
+        val requestedId = args.scenePromptText("presetId")?.trim()?.takeIf(String::isNotBlank)
+        val requestedName = args.scenePromptText("presetName")?.trim()?.takeIf(String::isNotBlank)
+        val matches = when {
+            requestedId != null -> presets.filter { it.id == requestedId }
+            requestedName != null -> presets.filter { it.name.equals(requestedName, ignoreCase = true) }
+            presets.size == 1 -> presets
+            else -> throw IllegalArgumentException("Choose a preset by presetId or exact presetName; available presets are included in the settings snapshot")
         }
+        require(matches.size == 1) { "preset selector is unknown or ambiguous; use an exact id from the latest settings snapshot" }
+        val id = matches.single().id
+        val text = args.scenePromptText("presetText") ?: ""
+        presets = presets.map { if (it.id == id) it.copy(text = text) else it }
     }
     val currentBook = before.bookSettings[currentBookUrl] ?: SceneMediaBookSettings()
     val updatedBook = currentBook.copy(
@@ -287,11 +292,21 @@ internal fun applyVisualProfilePatches(
     for (element in patches.asJsonArray) {
         require(element.isJsonObject) { "profile patch must be an object" }
         val patch = element.asJsonObject
-        require(patch.keySet().all { it in setOf("id", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState", "customAttributePatches") }) { "profile field is read-only or unknown" }
-        val id = requiredString(patch, "id")
-        require(ids.add(id)) { "duplicate profile id" }
-        val originalIndex = profiles.indexOfFirst { it.id == id }
-        require(originalIndex >= 0) { "unknown profile id" }
+        require(patch.keySet().all { it in setOf("id", "profileName", "name", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState", "customAttributePatches") }) { "profile field is read-only or unknown" }
+        val requestedId = patch.scenePromptText("id")?.trim()?.takeIf(String::isNotBlank)
+        val requestedName = (patch.scenePromptText("profileName") ?: patch.scenePromptText("name"))
+            ?.trim()?.takeIf(String::isNotBlank)
+        require(requestedId != null || requestedName != null) { "profile selector required: provide id or profileName from the latest settings snapshot" }
+        val matches = when {
+            requestedId != null -> profiles.withIndex().filter { it.value.id == requestedId }
+            else -> profiles.withIndex().filter { (_, profile) ->
+                profile.name.equals(requestedName, ignoreCase = true) || profile.aliases.any { it.equals(requestedName, ignoreCase = true) }
+            }
+        }
+        require(matches.size == 1) { "profile selector is unknown or ambiguous; use an exact id from the latest settings snapshot" }
+        val originalIndex = matches.single().index
+        val id = profiles[originalIndex].id
+        require(ids.add(id)) { "duplicate profile patch" }
         val index = result.indexOfFirst { it.id == id }
         require(index >= 0) { "visual profile set changed during update" }
         val profile = result[index]
@@ -352,6 +367,12 @@ internal fun applyVisualProfilePatches(
             manualPrompt = manualText("manualPrompt", profile.manualPrompt),
             manualState = state,
         )
+    }
+    val addedGlobalKeys = result.flatMap { it.customAttributeNames }.distinct()
+    if (addedGlobalKeys.isNotEmpty()) {
+        for (index in result.indices) {
+            result[index] = result[index].copy(customAttributeNames = (result[index].customAttributeNames + addedGlobalKeys).distinct())
+        }
     }
     return result
 }

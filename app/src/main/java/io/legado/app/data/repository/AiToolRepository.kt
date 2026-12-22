@@ -1009,7 +1009,6 @@ class AiToolRepository(
             TOOL_SAVE_BOOK_OUTLINE_NODE,
             TOOL_SAVE_MEMORY,
             TOOL_DELETE_MEMORY,
-            TOOL_UPDATE_SCENE_PROMPT_SETTINGS,
         )
 
         private val scenePromptTools = listOf(
@@ -1024,7 +1023,7 @@ class AiToolRepository(
             ),
             AiToolDefinition(
                 name = TOOL_UPDATE_SCENE_PROMPT_SETTINGS,
-                description = "Update scene image prompt settings and allowlisted manual visual profile fields for a local book. Requires user confirmation. Omitted fields are unchanged; null clears global text or restores nullable book inheritance; empty text clears an instruction. Batch edits are validated before either independent store is written.",
+                description = "Automatically update scene image settings, presets and allowlisted character visual profile fields for a local book. This tool is authorized to apply changes without an extra confirmation. First call read_scene_prompt_settings and use the exact current preset/profile ids; if a profile id is stale, use its exact profileName. Omitted fields are unchanged; null clears global text or restores book inheritance; empty text clears an instruction. Batch edits are validated before either store is written.",
                 inputSchema = objectSchema(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
@@ -1074,15 +1073,17 @@ class AiToolRepository(
                     )),
                     "deletePresetIds" to arraySchema("Unique existing preset ids to delete.", stringSchema("Preset id.")),
                     "presetId" to stringSchema("Existing preset id for the single-preset text compatibility fields."),
+                    "presetName" to stringSchema("Exact existing preset name; locates presetText when id is unavailable."),
                     "presetText" to nullableStringSchema("Preset text; null or empty clears it."),
-                    "visualProfilePatches" to arraySchema("Optional manual-only visual profile patches. Omit to leave profile storage untouched; max $SCENE_VISUAL_LIMIT patches. Generated evidence and provenance are read-only.", patchObjectSchema(
-                        setOf("id"),
+                    "visualProfilePatches" to arraySchema("Optional visual profile patches. Omit to leave profiles untouched; max $SCENE_VISUAL_LIMIT. Locate each person by exact id from the latest read snapshot or exact profileName. A custom property name is global across the book, but its value is applied only to the selected person. Generated evidence and provenance are read-only.", patchObjectSchema(
+                        emptySet(),
                         "id" to stringSchema("Existing visual profile id."),
+                        "profileName" to stringSchema("Exact profile name or alias from the latest read snapshot; use if id is stale."),
                         "manualAppearance" to nullableStringSchema("Manual appearance override; null or empty restores generated appearance; maximum 320 characters.", maxLength = 320),
                         "manualRace" to nullableStringSchema("Manual species/entity type such as human, alien, demon, dog, spaceship, equipment or planet; null or empty restores generated value; maximum 80 characters.", maxLength = 80),
                         "manualGender" to nullableStringSchema("Manual gender value male, female or unknown; null restores generated value.", maxLength = 20),
                         "manualAnimeReference" to nullableStringSchema("Manual anime/game visual reference; null or empty restores generated value; maximum 160 characters.", maxLength = 160),
-                        "customAttributePatches" to arraySchema("Add or update user-defined profile properties. Each name/value is saved to this named person’s archive; max 40 properties, names 48 chars, values 240 chars.", patchObjectSchema(setOf("name", "value"), "name" to stringSchema("Property name, e.g. hair color."), "value" to nullableStringSchema("Chapter-grounded or user-specified value; null clears the value but keeps the property."))),
+                        "customAttributePatches" to arraySchema("Add or update user-defined profile properties. Names are book-wide keys copied to every person; values belong to the selected person. Max 40, names 48 chars, values 240 chars.", patchObjectSchema(setOf("name", "value"), "name" to stringSchema("Book-wide property name, e.g. hair color."), "value" to nullableStringSchema("Evidence-based value for this person; null clears this person's value but keeps the global key."))),
                         "manualPrompt" to nullableStringSchema("Manual prompt override; null or empty restores generated prompt; maximum 320 characters.", maxLength = 320),
                         "manualState" to nullableStateSchema()
                     ))
