@@ -237,7 +237,7 @@ internal fun SceneVisualProfile.matches(name: String): Boolean =
 /** Never infer identity by fuzzy name, pronoun, or ungrounded alias; ambiguous matches are ignored. */
 internal fun mergeSceneVisualProfiles(
     previous: List<SceneVisualProfile>, candidates: List<SceneVisualCandidate>,
-    chapter: Int, content: String, newId: () -> String,
+    chapter: Int, content: String, newId: () -> String, deepRefine: Boolean = false,
 ): List<SceneVisualProfile> {
     val profiles = previous.toMutableList()
     val globalAttributeKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
@@ -353,7 +353,13 @@ internal fun mergeSceneVisualProfiles(
                 profile.personality != existing.value.personality || profile.relationships != existing.value.relationships ||
                 profile.animeReference != existing.value.animeReference ||
                 profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
-                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
+                val refinedAppearance = when {
+                    profile.manualAppearance?.isNotBlank() == true -> profile.stableAppearance
+                    profile.stableAppearance.isBlank() -> stableAppearance
+                    deepRefine && stableAppearance.length > profile.stableAppearance.length -> stableAppearance
+                    else -> profile.stableAppearance
+                }
+                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = refinedAppearance, race = profile.race)
             }
             continue
         }
