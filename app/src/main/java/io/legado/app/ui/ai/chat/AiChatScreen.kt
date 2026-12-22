@@ -145,13 +145,13 @@ fun AiChatScreen(
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val clipboard = LocalClipboard.current
-    var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
     val density = LocalDensity.current
     var topOverlayHeightPx by remember { mutableIntStateOf(0) }
     var bottomOverlayHeightPx by remember { mutableIntStateOf(0) }
     var initiallyPositionedConversationId by remember { mutableStateOf<String?>(null) }
-    var errorDialogMessage by rememberSaveable { mutableStateOf<String?>(null) }
+    // Error details and drafts can contain large provider payloads. Keep both out of Activity SavedState.
+    var errorDialogMessage by remember { mutableStateOf<String?>(null) }
     var modelMenuExpanded by rememberSaveable { mutableStateOf(false) }
     val snackbarActionLabel = stringResource(R.string.details)
     val errorDialogTitle = stringResource(R.string.error_details)
@@ -490,14 +490,12 @@ fun AiChatScreen(
                                 )
                             }
                             ChatInputBar(
-                                value = draft,
+                                value = state.draft,
                                 isSending = state.isSending,
                                 reasoningLevel = state.reasoningLevel,
-                                onValueChange = { draft = it },
+                                onValueChange = { onIntent(AiChatIntent.UpdateDraft(it)) },
                                 onSend = {
-                                    val text = draft
-                                    draft = ""
-                                    onIntent(AiChatIntent.SendMessage(text))
+                                    onIntent(AiChatIntent.SendMessage(state.draft))
                                 },
                                 onStop = { onIntent(AiChatIntent.StopGenerating) },
                                 onUpdateReasoningLevel = {

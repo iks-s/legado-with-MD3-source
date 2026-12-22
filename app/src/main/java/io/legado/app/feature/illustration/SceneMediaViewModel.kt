@@ -157,6 +157,7 @@ sealed interface SceneMediaIntent {
     data class DeepVisualEnabled(val value: Boolean) : SceneMediaIntent
     data class DeepVisualInterval(val value: Int) : SceneMediaIntent
     data class DeepVisualWindow(val value: Int) : SceneMediaIntent
+    data class DeepVisualPrompt(val value: String) : SceneMediaIntent
     data object ToggleDeepVisualReasoning : SceneMediaIntent
     data class Preset(val value: SceneMediaPreset) : SceneMediaIntent
     data class Placement(val value: SceneMediaPlacement) : SceneMediaIntent
@@ -299,6 +300,7 @@ class SceneMediaViewModel(
             is SceneMediaIntent.DeepVisualEnabled -> updateSettings { copy(deepVisualEnabled = intent.value) }
             is SceneMediaIntent.DeepVisualInterval -> updateSettings { copy(deepVisualIntervalChapters = intent.value.coerceIn(1, 100)) }
             is SceneMediaIntent.DeepVisualWindow -> updateSettings { copy(deepVisualWindowChapters = intent.value.coerceIn(1, 20)) }
+            is SceneMediaIntent.DeepVisualPrompt -> updateSettings { copy(deepVisualPrompt = intent.value.take(16_000)) }
             SceneMediaIntent.ToggleDeepVisualReasoning -> _uiState.update { it.copy(deepVisualReasoningExpanded = !it.deepVisualReasoningExpanded) }
             is SceneMediaIntent.Preset -> updateSettings { copy(preset = intent.value) }
             is SceneMediaIntent.Placement -> updateSettings { copy(placement = intent.value) }

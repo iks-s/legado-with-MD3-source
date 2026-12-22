@@ -16,6 +16,7 @@ enum class SceneMediaPromptFormat { NATURAL_LANGUAGE, TAGS }
 
 const val DEFAULT_SCENE_IMAGE_TIMEOUT_SECONDS = 600
 const val DEFAULT_WORLD_STYLE_GENERATION_PROMPT = "只根据书名、简介和当前章节原文，写一段可复用的英文视觉风格指南。不得编造建筑、服饰或道具；只描述原文确立的时代、地点、色彩、材质、光影和画面技法。"
+const val DEFAULT_DEEP_VISUAL_PROFILE_PROMPT = "深度优化已有人物档案：细化脸型、眼鼻唇比例、肤色/族裔外观、发际线、发型发色、体型轮廓、衣物款式材质、配色和标志配饰。固定人物身份和设计，不要因场景、镜头或灯光改变脸和衣服。只有原文明示换装或季节变化时才更新当章服装；冬季等季节有原文/章节时间依据时，为当章状态添加合适外套、围巾等层次，不改永久服装基线。每个涉及人物都更新关系/立场和结构化时间线（外貌、服装、表情、动作、关系、证据），不要写剧情流水账。自动选择非正史动漫/游戏形象参考或原创角色原型并保存，不要求用户手填。"
 
 @Serializable
 enum class SceneMediaPlacement { SCENE, START, END }
@@ -92,6 +93,7 @@ data class SceneMediaSettings(
     val deepVisualEnabled: Boolean = false,
     val deepVisualIntervalChapters: Int = 5,
     val deepVisualWindowChapters: Int = 5,
+    val deepVisualPrompt: String = DEFAULT_DEEP_VISUAL_PROFILE_PROMPT,
     val kind: SceneMediaKind = SceneMediaKind.IMAGE,
     val preset: SceneMediaPreset = SceneMediaPreset.DIRECTOR,
     val placement: SceneMediaPlacement = SceneMediaPlacement.SCENE,
@@ -153,6 +155,7 @@ data class SceneMediaSettings(
         deepVisualModelId = deepVisualModelId.trim(),
         deepVisualIntervalChapters = deepVisualIntervalChapters.coerceIn(1, 100),
         deepVisualWindowChapters = deepVisualWindowChapters.coerceIn(1, 20),
+        deepVisualPrompt = deepVisualPrompt.trim().take(16_000).ifBlank { DEFAULT_DEEP_VISUAL_PROFILE_PROMPT },
         positivePrompt = positivePrompt.trim().take(2000),
         style = style.trim().take(1000),
         worldStyleGenerationPrompt = worldStyleGenerationPrompt.trim().take(8000).ifBlank { DEFAULT_WORLD_STYLE_GENERATION_PROMPT },

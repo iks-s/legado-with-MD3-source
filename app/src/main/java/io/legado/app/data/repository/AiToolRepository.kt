@@ -1002,9 +1002,6 @@ class AiToolRepository(
 
         private val confirmationRequiredTools = setOf(
             TOOL_SAVE_AI_ARTIFACT,
-            TOOL_SAVE_BOOK_CHARACTER_PROFILE,
-            TOOL_SAVE_BOOK_CHARACTER_EVENT,
-            TOOL_SAVE_BOOK_CHARACTER_RELATION,
             TOOL_SAVE_BOOK_KNOWLEDGE_ENTRY,
             TOOL_SAVE_BOOK_OUTLINE_NODE,
             TOOL_SAVE_MEMORY,
@@ -1050,6 +1047,11 @@ class AiToolRepository(
                     "sceneSelectionPrompt" to nullableStringSchema("Global automatic scene-selection prompt; null or empty clears it."),
                     "compositionPrompt" to nullableStringSchema("Global character-position/action/composition prompt; null or empty restores the built-in default."),
                     "worldStyleGenerationPrompt" to nullableStringSchema("Global editable prompt for generating the book's world-style bible; null or empty restores built-in default."),
+                    "deepVisualEnabled" to nullableBooleanSchema("Enable periodic deep character profile pre-reading for this app installation."),
+                    "deepVisualModelId" to nullableStringSchema("Dedicated configured text model id for batched deep profile analysis; null or empty falls back to the scene analysis model."),
+                    "deepVisualIntervalChapters" to intSchema("Run one deep profile window every 1-100 processed chapter indices."),
+                    "deepVisualWindowChapters" to intSchema("Number of upcoming chapters to pre-read in one deep profile request (1-20)."),
+                    "deepVisualPrompt" to nullableStringSchema("View or edit the independent deep profile analysis prompt; null or empty restores the default."),
                     "useCharacterProfiles" to nullableBooleanSchema("Book override for using character profiles; null restores global inheritance."),
                     "useCharacterReferences" to nullableBooleanSchema("Book override for image references; null restores global inheritance."),
                     "autoVisualProfiles" to nullableBooleanSchema("Book override for automatic visual profile generation; null restores global inheritance."),
@@ -1078,7 +1080,9 @@ class AiToolRepository(
                     "visualProfilePatches" to arraySchema("Optional visual profile patches. Omit to leave profiles untouched; max $SCENE_VISUAL_LIMIT. Locate each person by exact id from the latest read snapshot or exact profileName. A custom property name is global across the book, but its value is applied only to the selected person. Generated evidence and provenance are read-only.", patchObjectSchema(
                         emptySet(),
                         "id" to stringSchema("Existing visual profile id."),
+                        "profileId" to stringSchema("Alias for id; use only the id returned by the latest read_scene_prompt_settings call."),
                         "profileName" to stringSchema("Exact profile name or alias from the latest read snapshot; use if id is stale."),
+                        "characterName" to stringSchema("Alias for profileName; exact character name from the latest settings snapshot."),
                         "manualAppearance" to nullableStringSchema("Manual appearance override; null or empty restores generated appearance; maximum 320 characters.", maxLength = 320),
                         "manualRace" to nullableStringSchema("Manual species/entity type such as human, alien, demon, dog, spaceship, equipment or planet; null or empty restores generated value; maximum 80 characters.", maxLength = 80),
                         "manualGender" to nullableStringSchema("Manual gender value male, female or unknown; null restores generated value.", maxLength = 20),
@@ -1253,7 +1257,7 @@ class AiToolRepository(
             ),
             AiToolDefinition(
                 name = TOOL_SAVE_BOOK_CHARACTER_PROFILE,
-                description = "Save or update a user-approved character profile for a local book. Requires user confirmation.",
+                description = "Automatically create or update an evidence-grounded character profile for the resolved local book without another confirmation. Resolve the character by exact id from the latest result or by exact name.",
                 inputSchema = objectSchema(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
@@ -1271,7 +1275,7 @@ class AiToolRepository(
             ),
             AiToolDefinition(
                 name = TOOL_SAVE_BOOK_CHARACTER_EVENT,
-                description = "Save a user-approved character event or timeline item for a local book. Requires user confirmation.",
+                description = "Automatically save an evidence-grounded character event/timeline entry for the resolved local book without another confirmation. Resolve the character by exact id or name.",
                 inputSchema = objectSchema(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
@@ -1290,7 +1294,7 @@ class AiToolRepository(
             ),
             AiToolDefinition(
                 name = TOOL_SAVE_BOOK_CHARACTER_RELATION,
-                description = "Save a user-approved directed relation between two character profiles. Requires user confirmation.",
+                description = "Automatically save a structured directed relationship between two existing profiles in the same resolved book without another confirmation. Do not copy relation text into aliases or summaries. Prefer exact names from the latest book profile result; ids must belong to this book.",
                 inputSchema = objectSchema(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),

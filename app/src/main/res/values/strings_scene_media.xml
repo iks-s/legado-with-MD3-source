@@ -16,6 +16,8 @@
     <string name="scene_media_deep_profile_interval_desc">When this many chapters have been processed, pre-read the configured number of following chapters.</string>
     <string name="scene_media_deep_profile_window">Chapters to pre-read</string>
     <string name="scene_media_deep_profile_window_desc">Number of upcoming chapters for one deep profile pass.</string>
+    <string name="scene_media_deep_profile_prompt">Deep profile analysis prompt</string>
+    <string name="scene_media_deep_profile_prompt_desc">View and edit the instructions used by the independent deep-analysis model. The JSON schema and evidence-safety rules remain enforced.</string>
     <string name="scene_media_deep_profile_progress">Deep profile progress</string>
     <string name="scene_media_deep_profile_show_reasoning">Show analysis reasoning</string>
     <string name="scene_media_deep_profile_hide_reasoning">Hide analysis reasoning</string>

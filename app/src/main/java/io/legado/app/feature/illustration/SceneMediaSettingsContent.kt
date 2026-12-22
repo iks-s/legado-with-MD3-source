@@ -199,6 +199,14 @@ private fun SceneMediaBasicSettingsContent(
             description = stringResource(R.string.scene_media_deep_profile_window_desc),
             onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.DeepVisualWindow(value)) } },
         )
+        SceneMediaPromptField(
+            state = state,
+            title = stringResource(R.string.scene_media_deep_profile_prompt),
+            source = settings.deepVisualPrompt,
+            onIntent = onIntent,
+            description = stringResource(R.string.scene_media_deep_profile_prompt_desc),
+            onSave = { onIntent(SceneMediaIntent.DeepVisualPrompt(it)) },
+        )
         if (state.deepVisualProgress.active || state.deepVisualProgress.error != null || state.deepVisualProgress.response.isNotBlank()) {
             SplicedColumnGroup(title = stringResource(R.string.scene_media_deep_profile_progress)) {
                 AppText(state.deepVisualProgress.chapterTitle, modifier = Modifier.padding(horizontal = 16.dp))

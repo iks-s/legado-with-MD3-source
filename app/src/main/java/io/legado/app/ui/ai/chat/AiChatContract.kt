@@ -14,6 +14,8 @@ data class AiChatUiState(
     val currentConversationId: String? = null,
     val reasoningLevel: AiReasoningLevel = AiReasoningLevel.AUTO,
     val isSending: Boolean = false,
+    /** Kept in the ViewModel rather than Activity SavedState; pasted prompts can be very large. */
+    val draft: String = "",
     val streamingMessage: AiChatMessageUi? = null,
     val pendingToolConfirmation: AiToolConfirmationUi? = null,
     val readingContext: AiReadingContext? = null
@@ -86,6 +88,7 @@ sealed interface AiChatIntent {
     data class SelectConversation(val id: String) : AiChatIntent
     data class SelectModel(val modelProfileId: String) : AiChatIntent
     data class SendMessage(val content: String) : AiChatIntent
+    data class UpdateDraft(val content: String) : AiChatIntent
     data object StopGenerating : AiChatIntent
     data object ConfirmPendingTool : AiChatIntent
     data object RejectPendingTool : AiChatIntent

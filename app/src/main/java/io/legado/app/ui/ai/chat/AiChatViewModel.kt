@@ -82,6 +82,7 @@ class AiChatViewModel(
             is AiChatIntent.SelectConversation -> selectConversation(intent.id)
             is AiChatIntent.SelectModel -> selectModel(intent.modelProfileId)
             is AiChatIntent.SendMessage -> sendMessage(intent.content)
+            is AiChatIntent.UpdateDraft -> _uiState.update { it.copy(draft = intent.content) }
             AiChatIntent.StopGenerating -> stopGenerating()
             AiChatIntent.ConfirmPendingTool -> confirmPendingTool()
             AiChatIntent.RejectPendingTool -> rejectPendingTool()
@@ -458,6 +459,7 @@ class AiChatViewModel(
     private fun sendMessage(rawContent: String) {
         val content = rawContent.trim()
         if (content.isBlank() || _uiState.value.isSending) return
+        _uiState.update { it.copy(draft = "") }
         streamingJob?.cancel()
         val historySnapshot = lastMessages
         streamingJob = backgroundTasks.launch {

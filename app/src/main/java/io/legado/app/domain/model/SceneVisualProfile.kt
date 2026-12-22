@@ -125,6 +125,7 @@ data class SceneVisualProfileAiProposal(
     val personality: String = "",
     val relationships: String = "",
     val animeReference: String = "",
+    val relationshipUpdates: List<SceneVisualRelationshipCandidate> = emptyList(),
     val clothing: String = "",
     val expression: String = "",
     val action: String = "",
@@ -144,6 +145,16 @@ internal data class SceneVisualTimelineEntry(
     val summary: String,
     val evidence: String = "",
     val stateChanges: String = "",
+)
+
+@Serializable
+data class SceneVisualRelationshipCandidate(
+    val targetName: String = "",
+    val relationType: String = "",
+    val summary: String = "",
+    val attitude: String = "",
+    val evidence: String = "",
+    val confidence: Float = 0.75f,
 )
 
 @Serializable
@@ -188,6 +199,7 @@ internal data class SceneVisualCandidate(
     val personality: String = "",
     val relationships: String = "",
     val animeReference: String = "",
+    val relationshipUpdates: List<SceneVisualRelationshipCandidate> = emptyList(),
     val gender: String = "unknown",
     val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
@@ -253,6 +265,10 @@ internal fun mergeSceneVisualProfiles(
         val observed = candidate.observed.trim().take(320)
         val assumptions = candidate.assumptions.trim().take(320)
         val stableAppearance = candidate.stableAppearance.trim().take(800).ifBlank { candidate.observed.trim().take(800) }
+        val relationshipText = listOf(
+            candidate.relationships,
+            candidate.relationshipUpdates.joinToString("; ") { "${it.targetName}: ${it.relationType}; ${it.summary}; attitude=${it.attitude}" },
+        ).filter(String::isNotBlank).joinToString("; ")
         val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
         val race = candidate.race.trim().take(80).ifBlank { "unknown" }
         val dynamicState = SceneVisualState(
@@ -323,14 +339,14 @@ internal fun mergeSceneVisualProfiles(
                     else -> savedWardrobe
                 },
                 personality = mergeProfileNotes(existing.value.personality, candidate.personality),
-                relationships = mergeProfileRelationships(existing.value.relationships, candidate.relationships),
+                relationships = mergeProfileRelationships(existing.value.relationships, relationshipText),
                 animeReference = existing.value.animeReference.ifBlank { candidate.animeReference.trim().take(240) },
                 customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
             // dynamic state can still be extended when the user asks AI to analyze a new chapter.
             if (!profile.visibleAt(chapter, end)) continue
-            val inferredChanges = inferSceneStateChanges(existing.value.dynamicStates, dynamicState, candidate.relationships)
+            val inferredChanges = inferSceneStateChanges(existing.value.dynamicStates, dynamicState, relationshipText)
             val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
                 ?.ifBlank { null } ?: inferredChanges
             val timeline = if (timelineSummary.isNotBlank() || stateChanges.isNotBlank()) {
@@ -374,7 +390,7 @@ internal fun mergeSceneVisualProfiles(
         if (profiles.size >= SCENE_VISUAL_LIMIT) continue
         val kind = if (candidate.kind.trim().lowercase(Locale.ROOT) == KIND_ITEM) KIND_ITEM else KIND_CHARACTER
         val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600).orEmpty()
-            .ifBlank { inferSceneStateChanges(emptyList(), dynamicState, candidate.relationships) }
+            .ifBlank { inferSceneStateChanges(emptyList(), dynamicState, relationshipText) }
         val timeline = listOf(SceneVisualTimelineEntry(
             chapter = chapter,
             summary = timelineSummary,
@@ -408,7 +424,7 @@ internal fun mergeSceneVisualProfiles(
             wardrobe = candidate.wardrobe.trim().take(160),
             wardrobeBaseline = candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320),
             personality = candidate.personality.trim().take(600),
-            relationships = candidate.relationships.trim().take(1000),
+            relationships = relationshipText.trim().take(1000),
             animeReference = candidate.animeReference.trim().take(240),
             customAttributeNames = globalKeys,
             customAttributes = generatedAttributes,

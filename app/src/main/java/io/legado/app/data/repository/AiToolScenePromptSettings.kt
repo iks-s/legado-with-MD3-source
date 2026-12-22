@@ -50,6 +50,11 @@ internal fun scenePromptSettingsSnapshot(
             "sceneSelectionPrompt" to settings.sceneSelectionPrompt,
             "worldStyleGenerationPrompt" to settings.worldStyleGenerationPrompt,
             "compositionPrompt" to settings.compositionPrompt,
+            "deepVisualEnabled" to settings.deepVisualEnabled,
+            "deepVisualModelId" to settings.deepVisualModelId,
+            "deepVisualIntervalChapters" to settings.deepVisualIntervalChapters,
+            "deepVisualWindowChapters" to settings.deepVisualWindowChapters,
+            "deepVisualPrompt" to settings.deepVisualPrompt,
         ),
         "bookOverrides" to mapOf(
             "style" to book?.style,
@@ -70,10 +75,14 @@ internal fun scenePromptSettingsSnapshot(
                 "kind" to profile.kind,
                 "gender" to (profile.manualGender ?: profile.gender),
                 "race" to (profile.manualRace ?: profile.race),
-                "animeReference" to profile.manualAnimeReference,
+                "animeReference" to (profile.manualAnimeReference ?: profile.animeReference),
                 "customAttributeNames" to (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct(),
                 "customAttributes" to (profile.customAttributes + profile.manualCustomAttributes),
                 "firstChapter" to profile.firstChapter,
+                "stableAppearance" to profile.stableAppearance,
+                "personality" to profile.personality,
+                "relationships" to profile.relationships,
+                "wardrobe" to profile.wardrobe,
                 "manualAppearance" to profile.manualAppearance,
                 "manualPrompt" to profile.manualPrompt,
                 "age" to profile.age,
@@ -110,7 +119,8 @@ internal fun applyScenePromptSettingsPatch(
     val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetAdds", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
-        "worldStyleGenerationPrompt", "compositionPrompt", "visualProfilePatches", "presetName")
+        "worldStyleGenerationPrompt", "compositionPrompt", "deepVisualEnabled", "deepVisualModelId", "deepVisualIntervalChapters",
+        "deepVisualWindowChapters", "deepVisualPrompt", "visualProfilePatches", "presetName")
     require(args.keySet().all { it in allowed }) { "unknown scene settings field" }
     fun text(key: String, old: String): String = when {
         !args.has(key) -> old
@@ -221,11 +231,15 @@ internal fun applyScenePromptSettingsPatch(
     if (args.has("presetText")) {
         val requestedId = args.scenePromptText("presetId")?.trim()?.takeIf(String::isNotBlank)
         val requestedName = args.scenePromptText("presetName")?.trim()?.takeIf(String::isNotBlank)
+        val exactIdMatches = requestedId?.let { id -> presets.filter { it.id == id } }.orEmpty()
+        val exactNameMatches = requestedName?.let { name -> presets.filter { it.name.equals(name, ignoreCase = true) } }.orEmpty()
         val matches = when {
-            requestedId != null -> presets.filter { it.id == requestedId }
-            requestedName != null -> presets.filter { it.name.equals(requestedName, ignoreCase = true) }
-            presets.size == 1 -> presets
-            else -> throw IllegalArgumentException("Choose a preset by presetId or exact presetName; available presets are included in the settings snapshot")
+            exactIdMatches.size == 1 -> exactIdMatches
+            exactIdMatches.size > 1 -> exactIdMatches
+            exactNameMatches.isNotEmpty() -> exactNameMatches
+            requestedId != null && presets.size == 1 -> presets
+            requestedId == null && requestedName == null && presets.size == 1 -> presets
+            else -> throw IllegalArgumentException("Preset is unknown or ambiguous; read current preset ids/names and update with presetUpdates")
         }
         require(matches.size == 1) { "preset selector is unknown or ambiguous; use an exact id from the latest settings snapshot" }
         val id = matches.single().id
@@ -272,6 +286,11 @@ internal fun applyScenePromptSettingsPatch(
         sceneSelectionPrompt = text("sceneSelectionPrompt", before.sceneSelectionPrompt),
         worldStyleGenerationPrompt = text("worldStyleGenerationPrompt", before.worldStyleGenerationPrompt),
         compositionPrompt = text("compositionPrompt", before.compositionPrompt),
+        deepVisualEnabled = if (args.has("deepVisualEnabled")) nullableBoolean("deepVisualEnabled", before.deepVisualEnabled) ?: false else before.deepVisualEnabled,
+        deepVisualModelId = text("deepVisualModelId", before.deepVisualModelId).trim(),
+        deepVisualIntervalChapters = intValue("deepVisualIntervalChapters", before.deepVisualIntervalChapters, 1..100),
+        deepVisualWindowChapters = intValue("deepVisualWindowChapters", before.deepVisualWindowChapters, 1..20),
+        deepVisualPrompt = text("deepVisualPrompt", before.deepVisualPrompt),
         presets = presets,
         bookSettings = books,
     ).let { intermediate ->
@@ -292,20 +311,24 @@ internal fun applyVisualProfilePatches(
     for (element in patches.asJsonArray) {
         require(element.isJsonObject) { "profile patch must be an object" }
         val patch = element.asJsonObject
-        require(patch.keySet().all { it in setOf("id", "profileName", "name", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState", "customAttributePatches") }) { "profile field is read-only or unknown" }
-        val requestedId = patch.scenePromptText("id")?.trim()?.takeIf(String::isNotBlank)
-        val requestedName = (patch.scenePromptText("profileName") ?: patch.scenePromptText("name"))
+        require(patch.keySet().all { it in setOf("id", "profileId", "profileName", "characterName", "name", "manualAppearance", "manualRace", "manualGender", "manualAnimeReference", "manualPrompt", "manualState", "customAttributePatches") }) { "profile field is read-only or unknown" }
+        val requestedId = (patch.scenePromptText("id") ?: patch.scenePromptText("profileId"))?.trim()?.takeIf(String::isNotBlank)
+        val requestedName = (patch.scenePromptText("profileName") ?: patch.scenePromptText("characterName") ?: patch.scenePromptText("name"))
             ?.trim()?.takeIf(String::isNotBlank)
         require(requestedId != null || requestedName != null) { "profile selector required: provide id or profileName from the latest settings snapshot" }
+        val exactIdMatches = requestedId?.let { id -> currentProfiles.withIndex().filter { it.value.id == id } }.orEmpty()
+        val exactNameMatches = requestedName?.let { name -> currentProfiles.withIndex().filter { (_, profile) ->
+            profile.name.equals(name, ignoreCase = true) || profile.aliases.any { it.equals(name, ignoreCase = true) }
+        } }.orEmpty()
         val matches = when {
-            requestedId != null -> profiles.withIndex().filter { it.value.id == requestedId }
-            else -> profiles.withIndex().filter { (_, profile) ->
-                profile.name.equals(requestedName, ignoreCase = true) || profile.aliases.any { it.equals(requestedName, ignoreCase = true) }
-            }
+            exactIdMatches.size == 1 -> exactIdMatches
+            exactIdMatches.size > 1 -> exactIdMatches
+            exactNameMatches.isNotEmpty() -> exactNameMatches
+            else -> emptyList()
         }
         require(matches.size == 1) { "profile selector is unknown or ambiguous; use an exact id from the latest settings snapshot" }
         val originalIndex = matches.single().index
-        val id = profiles[originalIndex].id
+        val id = currentProfiles[originalIndex].id
         require(ids.add(id)) { "duplicate profile patch" }
         val index = result.indexOfFirst { it.id == id }
         require(index >= 0) { "visual profile set changed during update" }
@@ -324,7 +347,7 @@ internal fun applyVisualProfilePatches(
             state = if (stateElement is JsonNull) null else {
                 require(stateElement.isJsonObject) { "manualState must be object or null" }
                 val statePatch = stateElement.asJsonObject
-                val keys = setOf("clothing", "expression", "itemState")
+                val keys = setOf("clothing", "expression", "weather", "lighting", "itemState", "action", "location")
                 require(statePatch.keySet().all { it in keys }) { "manualState contains read-only field" }
                 val previous = state ?: SceneVisualState(profile.firstChapter, profile.firstOffset, profile.evidence)
                 fun part(key: String, old: String): String {
@@ -334,8 +357,9 @@ internal fun applyVisualProfilePatches(
                     return value
                 }
                 previous.copy(clothing = part("clothing", previous.clothing), expression = part("expression", previous.expression),
-                    weather = part("weather", previous.weather), lighting = part("lighting", previous.lighting), itemState = part("itemState", previous.itemState))
-                    .takeIf { listOf(it.clothing, it.expression, it.weather, it.lighting, it.itemState).any(String::isNotEmpty) }
+                    weather = part("weather", previous.weather), lighting = part("lighting", previous.lighting), itemState = part("itemState", previous.itemState),
+                    action = part("action", previous.action), location = part("location", previous.location))
+                    .takeIf { listOf(it.clothing, it.expression, it.weather, it.lighting, it.itemState, it.action, it.location).any(String::isNotEmpty) }
             }
         }
         var customAttributes = profile.manualCustomAttributes
