@@ -6,6 +6,7 @@ fun floatingReadAloudText(
     textOffset: Int = 0,
     nextText: String = "",
     maxSentences: Int = 2,
+    maxCharsPerLine: Int = 72,
 ): String {
     if ((text.isBlank() && nextText.isBlank()) || maxSentences <= 0) return ""
     val current = when {
@@ -37,7 +38,10 @@ fun floatingReadAloudText(
     if (result.size < maxSentences && start < normalized.length) {
         normalized.substring(start).trim().takeIf(String::isNotEmpty)?.let(result::add)
     }
-    return result.take(maxSentences).joinToString("\n")
+    val lineLimit = maxCharsPerLine.coerceIn(16, 200)
+    return result.take(maxSentences).joinToString("\n") { line ->
+        if (line.length <= lineLimit) line else line.take(lineLimit).trimEnd() + "…"
+    }
 }
 
 private val SENTENCE_ENDINGS = setOf('。', '！', '？', '!', '?', '；', ';', '…')

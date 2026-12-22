@@ -390,9 +390,14 @@ class SceneMediaRepository(
             if (content.isBlank()) error("chapter ${chapter.index + 1} content unavailable")
             DeepVisualChapterInput(chapter.index, chapter.title, content)
         }
-        val existingProfiles = visualProfiles(bookUrl)
-        val globalKeys = (existingProfiles.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
+        val allProfiles = visualProfiles(bookUrl)
+        val globalKeys = (allProfiles.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
             listOf("年龄", "发型", "发色", "标准服装")).distinct().take(40)
+        val existingProfiles = allProfiles.filter { profile ->
+            chapterInputs.any { chapter ->
+                (listOf(profile.name) + profile.aliases).any { sceneVisualMention(it, chapter.text) }
+            }
+        }.take(40)
         val userProfiles = knowledge.getCharacterProfiles(bookUrl, 100).filter { profile ->
             profile.source == BookCharacterProfile.SOURCE_USER && profile.status == BookCharacterProfile.STATUS_ACTIVE &&
                 chapterInputs.any { chapter -> characterInText(profile, chapter.text) }

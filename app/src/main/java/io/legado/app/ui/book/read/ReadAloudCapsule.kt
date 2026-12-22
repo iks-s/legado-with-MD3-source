@@ -118,8 +118,6 @@ fun ReadAloudCapsule(
     floatingLyricsTextColorDay: Int = 0,
     floatingLyricsTextColorNight: Int = 0,
     floatingLyricsShowNext: Boolean = true,
-    onPreviousChapter: (() -> Unit)? = null,
-    onNextChapter: (() -> Unit)? = null,
     onPositionChanged: (xDp: Float, yDp: Float) -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
@@ -132,6 +130,7 @@ fun ReadAloudCapsule(
         currentTextOffset,
         if (floatingLyricsShowNext) nextText else "",
         maxSentences = if (floatingLyricsShowNext) 2 else 1,
+        maxCharsPerLine = 72,
     )
     val floatingLyricsColor = capsuleContentColor(floatingLyricsTextColorDay, floatingLyricsTextColorNight)
     val density = LocalDensity.current
@@ -354,9 +353,9 @@ fun ReadAloudCapsule(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(5.dp),
                             ) {
-                                if (chapterTitle.isNotBlank() || speakerName.isNotBlank()) {
+                                if (speakerName.isNotBlank()) {
                                     Text(
-                                        text = listOf(chapterTitle, speakerName).filter(String::isNotBlank).joinToString(" · "),
+                                        text = speakerName,
                                         color = floatingLyricsColor.copy(alpha = 0.62f),
                                         style = LegadoTheme.typography.labelSmall,
                                         maxLines = 1,
@@ -379,26 +378,6 @@ fun ReadAloudCapsule(
                                         textAlign = TextAlign.Center,
                                         maxLines = 1,
                                     )
-                                }
-                                if (onPreviousChapter != null || onNextChapter != null) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                                        onPreviousChapter?.let { previous ->
-                                            Text(
-                                                text = stringResource(R.string.previous_chapter),
-                                                modifier = Modifier.clickable(onClick = previous),
-                                                color = floatingLyricsColor.copy(alpha = 0.72f),
-                                                style = LegadoTheme.typography.labelSmall,
-                                            )
-                                        }
-                                        onNextChapter?.let { next ->
-                                            Text(
-                                                text = stringResource(R.string.next_chapter),
-                                                modifier = Modifier.clickable(onClick = next),
-                                                color = floatingLyricsColor.copy(alpha = 0.72f),
-                                                style = LegadoTheme.typography.labelSmall,
-                                            )
-                                        }
-                                    }
                                 }
                             }
                         }

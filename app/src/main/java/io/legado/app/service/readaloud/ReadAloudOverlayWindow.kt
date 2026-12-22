@@ -176,8 +176,6 @@ class ReadAloudOverlayWindow(
                          floatingLyricsTextColorDay = settings.floatingLyricsTextColorDay,
                          floatingLyricsTextColorNight = settings.floatingLyricsTextColorNight,
                          floatingLyricsShowNext = settings.floatingLyricsShowNext,
-                         onPreviousChapter = { if (ownerSource == PlaybackCapsuleSource.ReadAloud) io.legado.app.model.ReadAloud.previousChapter(service) },
-                         onNextChapter = { if (ownerSource == PlaybackCapsuleSource.ReadAloud) io.legado.app.model.ReadAloud.nextChapter(service) },
                          autoCollapse = settings.capsuleAutoCollapse,
                         onPositionChanged = ::savePosition,
                         onTogglePause = { playerState.source?.let(player::togglePause) },
@@ -334,5 +332,4 @@ internal fun shouldShowExternalCapsule(
     selectedSource: PlaybackCapsuleSource? = null,
 ): Boolean =
     enabled && !appVisible && permissionGranted && ownerSource == selectedSource
-
 

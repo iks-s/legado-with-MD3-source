@@ -62,7 +62,7 @@ fun ReadAloudShellHost(
                      nextText = if (displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud) displayState.nextText else "",
                      chapterTitle = displayState.chapterTitle,
                      speakerName = displayState.speakerName,
-                     showFloatingLyrics = displayState.source == io.legado.app.domain.model.PlaybackCapsuleSource.ReadAloud,
+                      showFloatingLyrics = false,
                      offsetXDp = settings.capsuleOffsetX,
                     offsetYDp = settings.capsuleOffsetY,
                     progress = displayState.progress,
