@@ -70,6 +70,11 @@ class AiCommentRepository(
     private val directory = File(appContext.filesDir, "ai-comment-v1")
     private val preferences = appContext.getSharedPreferences("ai_comment_preferences_v1", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private val humanizerSkillDefault: String by lazy {
+        runCatching {
+            appContext.assets.open("third_party/humanizer-zh/SKILL.md").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        }.getOrDefault(AiCommentWritingRules.HUMANIZER_SKILL)
+    }
     private val fileLock = Any()
     private val requestLocks = ConcurrentHashMap<String, Mutex>()
     private val revision = MutableStateFlow(0L)
@@ -272,7 +277,7 @@ class AiCommentRepository(
                 .putString(KEY_STYLES, enabledStyles.joinToString(",") { it.name })
                 .putInt(KEY_COMMENTS_PER_PARAGRAPH, perParagraph)
                 .putBoolean(KEY_HUMANIZER_ENABLED, humanizerEnabled)
-                .putString(KEY_HUMANIZER_SKILL, AiCommentLimits.bounded(humanizerSkill, 6000))
+                .putString(KEY_HUMANIZER_SKILL, AiCommentLimits.bounded(humanizerSkill, 30_000))
                 .apply()
         }
         snapshot(safe, readThread(safe), readPreferences(safe.bookUrl))
@@ -500,7 +505,9 @@ class AiCommentRepository(
                 AiCommentLimits.MIN_COMMENTS_PER_PARAGRAPH, AiCommentLimits.MAX_COMMENTS_PER_PARAGRAPH,
             ),
             humanizerEnabled = preferences.getBoolean(KEY_HUMANIZER_ENABLED, true),
-            humanizerSkill = preferences.getString(KEY_HUMANIZER_SKILL, AiCommentWritingRules.HUMANIZER_SKILL).orEmpty(),
+            humanizerSkill = preferences.getString(KEY_HUMANIZER_SKILL, null)
+                ?.takeUnless { it.isBlank() || it == AiCommentWritingRules.HUMANIZER_SKILL }
+                ?: humanizerSkillDefault,
         )
     }
 
@@ -732,7 +739,7 @@ class AiCommentRepository(
             append("人物评论模式：从下列全局人物档案选择最适合评论当前段落的人物，以角色即时口吻和立场发言；不作旁白总结，不使用人物不知道的剧情信息。没有合适人物时使用‘旁白’。speaker 只允许档案人物主名或‘旁白’，禁止把组织、地点、称号、技能、名词或物品当人物。追评也必须由人物档案中的角色或旁白发言，不能生成路人/网友昵称。\n")
             if (settings.humanizerEnabled) {
                 append("Humanizer-zh Skill：\n")
-                append(settings.humanizerSkill.ifBlank { AiCommentWritingRules.HUMANIZER_SKILL }).append('\n')
+                append(settings.humanizerSkill.ifBlank { humanizerSkillDefault }).append('\n')
             }
             append("人物档案：\n")
             profiles.forEach { profile ->

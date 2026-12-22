@@ -296,6 +296,10 @@ internal fun mergeSceneVisualProfiles(
         val existing = matches.singleOrNull()
         if (existing != null) {
             val attributeKeys = globalAttributeKeys.toList()
+            val candidateWardrobe = candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320)
+            val savedWardrobe = existing.value.wardrobeBaseline
+            val userWardrobe = existing.value.manualCustomAttributes.entries.firstOrNull { it.key.equals("标准服装", ignoreCase = true) }
+                ?.value?.isNotBlank() == true
             val fixedValues = mapOf(
                 "年龄" to candidate.age,
                 "发型" to candidate.hairstyle,
@@ -313,7 +317,11 @@ internal fun mergeSceneVisualProfiles(
                 age = existing.value.age.ifBlank { candidate.age.trim().take(80) },
                 hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
                 hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
-                wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320) },
+                wardrobeBaseline = when {
+                    savedWardrobe.isBlank() -> candidateWardrobe
+                    deepRefine && !userWardrobe && candidateWardrobe.length > savedWardrobe.length -> candidateWardrobe
+                    else -> savedWardrobe
+                },
                 personality = mergeProfileNotes(existing.value.personality, candidate.personality),
                 relationships = mergeProfileRelationships(existing.value.relationships, candidate.relationships),
                 animeReference = existing.value.animeReference.ifBlank { candidate.animeReference.trim().take(240) },

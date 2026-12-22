@@ -213,6 +213,7 @@ private fun SceneMediaBasicSettingsContent(
                     Text(stringResource(if (state.deepVisualReasoningExpanded) R.string.scene_media_deep_profile_hide_reasoning else R.string.scene_media_deep_profile_show_reasoning))
                 }
                 if (state.deepVisualReasoningExpanded) {
+                    AppText(stringResource(R.string.scene_media_deep_profile_reasoning_height), modifier = Modifier.padding(horizontal = 16.dp))
                     Slider(
                         value = state.deepVisualReasoningHeightDp.toFloat(),
                         onValueChange = { onIntent(SceneMediaIntent.DeepVisualReasoningHeight(it.toInt())) },
