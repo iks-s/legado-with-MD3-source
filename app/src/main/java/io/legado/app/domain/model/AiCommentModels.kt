@@ -81,6 +81,7 @@ data class AiCommentCharacterProfile(
     val role: String = "",
     val personality: String = "",
     val stableAppearance: String = "",
+    val animeReference: String = "",
     val currentState: String = "",
 )
 

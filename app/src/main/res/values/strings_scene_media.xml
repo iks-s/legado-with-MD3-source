@@ -9,6 +9,16 @@
     <string name="scene_media_model_desc">Add an Agnes image or video provider and API key first.</string>
     <string name="scene_media_choose_model">Choose a model</string>
     <string name="scene_media_text_model">Scene analysis model</string>
+    <string name="scene_media_deep_profile_enable">Deep character profile optimization</string>
+    <string name="scene_media_deep_profile_model">Deep profile model</string>
+    <string name="scene_media_deep_profile_model_desc">Uses a separate text model to pre-read upcoming chapters and refine appearance, attributes, relationships and timelines without slowing immediate scene selection.</string>
+    <string name="scene_media_deep_profile_interval">Run every N chapters</string>
+    <string name="scene_media_deep_profile_interval_desc">When this many chapters have been processed, pre-read the configured number of following chapters.</string>
+    <string name="scene_media_deep_profile_window">Chapters to pre-read</string>
+    <string name="scene_media_deep_profile_window_desc">Number of upcoming chapters for one deep profile pass.</string>
+    <string name="scene_media_deep_profile_progress">Deep profile progress</string>
+    <string name="scene_media_deep_profile_show_reasoning">Show analysis reasoning</string>
+    <string name="scene_media_deep_profile_hide_reasoning">Hide analysis reasoning</string>
     <string name="scene_media_default_model">Default chat model</string>
     <string name="scene_media_lookahead">Chapters ahead</string>
     <string name="scene_media_lookahead_desc">1–20 chapters, 5 by default. Only missing chapters are prepared as you advance. Long chapters use their first 20,000 characters.</string>
@@ -229,7 +239,7 @@
     <string name="scene_media_visual_profile_search">Search visual profiles</string>
     <string name="scene_media_visual_profile_count">%1$d profiles · tap to expand/collapse</string>
     <string name="scene_media_visual_profile_add_attribute">Add custom attribute</string>
-    <string name="scene_media_visual_profile_add_attribute_desc">Enter a property name such as hair color or eye color. The next chapter analysis will fill it from the text.</string>
+    <string name="scene_media_visual_profile_add_attribute_desc">Adds this book-wide property key to every character profile. Scene analysis fills each value from chapter evidence and preserves existing values when there is no new evidence.</string>
     <string name="scene_media_character_clothing">Clothing: %1$s</string>
     <string name="scene_media_character_scene_item">Scene item: %1$s</string>
     <string name="scene_media_visual_profile_timeline">Chapter timeline</string>

@@ -12,6 +12,8 @@ import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -133,6 +135,11 @@ private fun SceneMediaBasicSettingsContent(
             add(SceneMediaModelOption(settings.textModelId, settings.textModelId, text = true, image = false, video = false))
         }
     }
+    val deepModelOptions = textModelOptions.toMutableList().apply {
+        if (settings.deepVisualModelId.isNotBlank() && none { it.id == settings.deepVisualModelId }) {
+            add(SceneMediaModelOption(settings.deepVisualModelId, settings.deepVisualModelId, text = true, image = false, video = false))
+        }
+    }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_models_group)) {
         DropdownListSettingItem(
             title = stringResource(R.string.scene_media_kind),
@@ -161,6 +168,62 @@ private fun SceneMediaBasicSettingsContent(
             entryValues = (listOf("") + textModelOptions.map { it.id }).toTypedArray(),
             onValueChange = { onIntent(SceneMediaIntent.TextModel(it)) },
         )
+        SwitchSettingItem(
+            title = stringResource(R.string.scene_media_deep_profile_enable),
+            checked = settings.deepVisualEnabled,
+            onCheckedChange = { onIntent(SceneMediaIntent.DeepVisualEnabled(it)) },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_deep_profile_model),
+            selectedValue = settings.deepVisualModelId,
+            displayEntries = (listOf(stringResource(R.string.scene_media_text_model)) + deepModelOptions.map { it.name }).toTypedArray(),
+            entryValues = (listOf("") + deepModelOptions.map { it.id }).toTypedArray(),
+            description = stringResource(R.string.scene_media_deep_profile_model_desc),
+            onValueChange = { onIntent(SceneMediaIntent.DeepVisualModel(it)) },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_deep_profile_interval),
+            selectedValue = settings.deepVisualIntervalChapters.toString(),
+            displayEntries = (1..20).map(Int::toString).toTypedArray(),
+            entryValues = (1..20).map(Int::toString).toTypedArray(),
+            description = stringResource(R.string.scene_media_deep_profile_interval_desc),
+            onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.DeepVisualInterval(value)) } },
+        )
+        DropdownListSettingItem(
+            title = stringResource(R.string.scene_media_deep_profile_window),
+            selectedValue = settings.deepVisualWindowChapters.toString(),
+            displayEntries = (1..20).map(Int::toString).toTypedArray(),
+            entryValues = (1..20).map(Int::toString).toTypedArray(),
+            description = stringResource(R.string.scene_media_deep_profile_window_desc),
+            onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.DeepVisualWindow(value)) } },
+        )
+        if (state.deepVisualProgress.active || state.deepVisualProgress.error != null || state.deepVisualProgress.response.isNotBlank()) {
+            SplicedColumnGroup(title = stringResource(R.string.scene_media_deep_profile_progress)) {
+                AppText(state.deepVisualProgress.chapterTitle, modifier = Modifier.padding(horizontal = 16.dp))
+                LinearProgressIndicator(
+                    progress = { if (state.deepVisualProgress.totalChapters <= 0) 0f else state.deepVisualProgress.completedChapters.toFloat() / state.deepVisualProgress.totalChapters },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                )
+                AppText("${state.deepVisualProgress.completedChapters}/${state.deepVisualProgress.totalChapters}", modifier = Modifier.padding(horizontal = 16.dp))
+                state.deepVisualProgress.error?.let { AppText(it, color = LegadoTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+                TextButton(onClick = { onIntent(SceneMediaIntent.ToggleDeepVisualReasoning) }) {
+                    Text(stringResource(if (state.deepVisualReasoningExpanded) R.string.scene_media_deep_profile_hide_reasoning else R.string.scene_media_deep_profile_show_reasoning))
+                }
+                if (state.deepVisualReasoningExpanded) {
+                    Slider(
+                        value = state.deepVisualReasoningHeightDp.toFloat(),
+                        onValueChange = { onIntent(SceneMediaIntent.DeepVisualReasoningHeight(it.toInt())) },
+                        valueRange = 120f..600f,
+                    )
+                    SelectionContainer {
+                        AppText(
+                            state.deepVisualProgress.reasoning.ifBlank { state.deepVisualProgress.response },
+                            modifier = Modifier.fillMaxWidth().heightIn(max = state.deepVisualReasoningHeightDp.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                        )
+                    }
+                }
+            }
+        }
         DropdownListSettingItem(
             title = stringResource(R.string.scene_media_prompt_format),
             selectedValue = settings.promptFormat.name,

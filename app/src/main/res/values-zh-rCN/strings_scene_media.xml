@@ -9,6 +9,16 @@
     <string name="scene_media_model_desc">先在 AI 供应商中添加 Agnes 图片或视频配置并填写密钥。</string>
     <string name="scene_media_choose_model">请选择模型</string>
     <string name="scene_media_text_model">场景分析模型</string>
+    <string name="scene_media_deep_profile_enable">启用深度人物档案优化</string>
+    <string name="scene_media_deep_profile_model">深度档案模型</string>
+    <string name="scene_media_deep_profile_model_desc">使用独立文本模型预读后续章节，细化外貌、属性、关系和时间线，不拖慢即时场景选择。</string>
+    <string name="scene_media_deep_profile_interval">每隔 N 章运行</string>
+    <string name="scene_media_deep_profile_interval_desc">处理到指定章节数后，预读后面设置的章节窗口。</string>
+    <string name="scene_media_deep_profile_window">每次预读章节数</string>
+    <string name="scene_media_deep_profile_window_desc">一次深度人物档案分析要预读的后续章节数量。</string>
+    <string name="scene_media_deep_profile_progress">深度档案进度</string>
+    <string name="scene_media_deep_profile_show_reasoning">显示分析思考过程</string>
+    <string name="scene_media_deep_profile_hide_reasoning">隐藏分析思考过程</string>
     <string name="scene_media_default_model">使用默认聊天模型</string>
     <string name="scene_media_lookahead">预处理后续章节数</string>
     <string name="scene_media_lookahead_desc">1–20 章，默认 5。进入下一章时只补齐缺少的章节；长章分析前约 2 万字。</string>
@@ -229,7 +239,7 @@
     <string name="scene_media_visual_profile_search">搜索人物视觉档案</string>
     <string name="scene_media_visual_profile_count">%1$d 个档案 · 点击展开/折叠</string>
     <string name="scene_media_visual_profile_add_attribute">添加自定义属性</string>
-    <string name="scene_media_visual_profile_add_attribute_desc">填写属性名，例如发色、眼睛颜色；后续章节分析会根据原文填充。</string>
+    <string name="scene_media_visual_profile_add_attribute_desc">此属性名会全书所有人物档案共用；场景理解 AI 会按章节依据为相关人物填值，没有新证据时保留已有值。</string>
     <string name="scene_media_character_clothing">服饰：%1$s</string>
     <string name="scene_media_character_scene_item">场景物品：%1$s</string>
     <string name="scene_media_visual_profile_timeline">章节时间线</string>

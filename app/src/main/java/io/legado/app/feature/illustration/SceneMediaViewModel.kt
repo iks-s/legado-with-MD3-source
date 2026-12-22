@@ -112,6 +112,9 @@ data class SceneMediaUiState(
     val visualProfiles: ImmutableList<SceneVisualProfileUi> = persistentListOf(),
     val characterReferences: ImmutableList<SceneCharacterReferenceUi> = persistentListOf(),
     val generatingVisualProfiles: Boolean = false,
+    val deepVisualProgress: io.legado.app.domain.model.SceneMediaDeepProfileProgress = io.legado.app.domain.model.SceneMediaDeepProfileProgress(),
+    val deepVisualReasoningExpanded: Boolean = false,
+    val deepVisualReasoningHeightDp: Int = 220,
     val visualGenerationResult: Boolean? = null,
     val worldStyle: SceneMediaWorldStyleUi? = null,
     val worldStyleGenerating: Boolean = false,
@@ -151,6 +154,12 @@ sealed interface SceneMediaIntent {
     data class Kind(val value: SceneMediaKind) : SceneMediaIntent
     data class Model(val id: String) : SceneMediaIntent
     data class TextModel(val id: String) : SceneMediaIntent
+    data class DeepVisualModel(val id: String) : SceneMediaIntent
+    data class DeepVisualEnabled(val value: Boolean) : SceneMediaIntent
+    data class DeepVisualInterval(val value: Int) : SceneMediaIntent
+    data class DeepVisualWindow(val value: Int) : SceneMediaIntent
+    data object ToggleDeepVisualReasoning : SceneMediaIntent
+    data class DeepVisualReasoningHeight(val value: Int) : SceneMediaIntent
     data class Preset(val value: SceneMediaPreset) : SceneMediaIntent
     data class Placement(val value: SceneMediaPlacement) : SceneMediaIntent
     data class Style(val value: String) : SceneMediaIntent
@@ -243,6 +252,11 @@ class SceneMediaViewModel(
             }
         }
         viewModelScope.launch {
+            repository.deepProfileProgress.collect { progress ->
+                _uiState.update { it.copy(deepVisualProgress = progress) }
+            }
+        }
+        viewModelScope.launch {
             combine(aiProfileGateway.observeModels(), aiProfileGateway.observeProviders()) { models, providers ->
                 val providerMap = providers.filter { it.enabled }.associateBy { it.id }
                 models.filter { it.enabled }.mapNotNull { model ->
@@ -283,6 +297,12 @@ class SceneMediaViewModel(
             is SceneMediaIntent.Kind -> updateSettings { copy(kind = intent.value, modelId = "") }
             is SceneMediaIntent.Model -> updateSettings { copy(modelId = intent.id) }
             is SceneMediaIntent.TextModel -> updateSettings { copy(textModelId = intent.id) }
+            is SceneMediaIntent.DeepVisualModel -> updateSettings { copy(deepVisualModelId = intent.id) }
+            is SceneMediaIntent.DeepVisualEnabled -> updateSettings { copy(deepVisualEnabled = intent.value) }
+            is SceneMediaIntent.DeepVisualInterval -> updateSettings { copy(deepVisualIntervalChapters = intent.value.coerceIn(1, 100)) }
+            is SceneMediaIntent.DeepVisualWindow -> updateSettings { copy(deepVisualWindowChapters = intent.value.coerceIn(1, 20)) }
+            SceneMediaIntent.ToggleDeepVisualReasoning -> _uiState.update { it.copy(deepVisualReasoningExpanded = !it.deepVisualReasoningExpanded) }
+            is SceneMediaIntent.DeepVisualReasoningHeight -> _uiState.update { it.copy(deepVisualReasoningHeightDp = intent.value.coerceIn(120, 600)) }
             is SceneMediaIntent.Preset -> updateSettings { copy(preset = intent.value) }
             is SceneMediaIntent.Placement -> updateSettings { copy(placement = intent.value) }
             is SceneMediaIntent.Style -> updateSettings { copy(style = intent.value) }

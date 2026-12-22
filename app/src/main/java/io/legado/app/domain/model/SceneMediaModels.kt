@@ -31,6 +31,19 @@ enum class SceneMediaPresetRequest {
     FINAL_IMAGE_PROMPT, FINAL_VIDEO_PROMPT, WORLD_STYLE, SCENE_SELECTION, SCENE_COMPOSITION, CHARACTER_POSITION, CHARACTER_PROFILE,
 }
 
+@Stable
+@Serializable
+data class SceneMediaDeepProfileProgress(
+    val bookUrl: String? = null,
+    val completedChapters: Int = 0,
+    val totalChapters: Int = 0,
+    val chapterTitle: String = "",
+    val reasoning: String = "",
+    val response: String = "",
+    val active: Boolean = false,
+    val error: String? = null,
+)
+
 @Serializable
 enum class SceneMediaPromptTarget { ALL, MALE, FEMALE }
 
@@ -75,6 +88,10 @@ data class SceneMediaSettings(
     val lookahead: Int = 5,
     val modelId: String = "",
     val textModelId: String = "",
+    val deepVisualModelId: String = "",
+    val deepVisualEnabled: Boolean = false,
+    val deepVisualIntervalChapters: Int = 5,
+    val deepVisualWindowChapters: Int = 5,
     val kind: SceneMediaKind = SceneMediaKind.IMAGE,
     val preset: SceneMediaPreset = SceneMediaPreset.DIRECTOR,
     val placement: SceneMediaPlacement = SceneMediaPlacement.SCENE,
@@ -133,6 +150,9 @@ data class SceneMediaSettings(
         compositionPrompt = compositionPrompt.trim().take(8000),
         modelId = modelId.trim(),
         textModelId = textModelId.trim(),
+        deepVisualModelId = deepVisualModelId.trim(),
+        deepVisualIntervalChapters = deepVisualIntervalChapters.coerceIn(1, 100),
+        deepVisualWindowChapters = deepVisualWindowChapters.coerceIn(1, 20),
         positivePrompt = positivePrompt.trim().take(2000),
         style = style.trim().take(1000),
         worldStyleGenerationPrompt = worldStyleGenerationPrompt.trim().take(8000).ifBlank { DEFAULT_WORLD_STYLE_GENERATION_PROMPT },

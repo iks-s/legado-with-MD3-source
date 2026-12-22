@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="read_aloud_tile_label">Legado 听书</string>
+    <string name="read_aloud_tile_no_recent_book">没有最近阅读的书籍，请先打开一本书。</string>
     <string name="oxygen_ui_engine" translatable="false">OxygenX</string>
     <!--App-->
     <string name="app_name">Legado</string>

@@ -23,6 +23,7 @@ internal data class SceneVisualProfile(
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
+    val animeReference: String = "",
     /** Explicit gender attribute, kept separate so image prompts cannot lose it inside free text. */
     val gender: String = "unknown",
     /** Subject species/type: human, alien, demon, half-demon, dog, spaceship, equipment, planet, etc. */
@@ -84,7 +85,7 @@ internal data class SceneVisualProfile(
             fixedAge.takeIf(String::isNotBlank)?.let { "apparent age: $it" },
             fixedHair.takeIf(String::isNotBlank)?.let { "hairstyle: $it" },
             fixedHairColor.takeIf(String::isNotBlank)?.let { "hair color: $it" },
-            manualAnimeReference?.takeIf(String::isNotBlank)?.let { "anime/game visual reference: $it" },
+            (manualAnimeReference?.takeIf(String::isNotBlank) ?: animeReference.takeIf(String::isNotBlank))?.let { "anime/game visual reference: $it" },
             attributes.entries.filterNot { it.key in setOf("年龄", "发型", "发色", "标准服装") }.mapNotNull { (name, value) ->
                 value.takeIf(String::isNotBlank)?.let { "$name: $it" }
             }.takeIf { it.isNotEmpty() }?.joinToString("; "),
@@ -123,8 +124,11 @@ data class SceneVisualProfileAiProposal(
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
+    val animeReference: String = "",
     val clothing: String = "",
     val expression: String = "",
+    val action: String = "",
+    val location: String = "",
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
@@ -155,6 +159,8 @@ internal data class SceneVisualState(
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
+    val action: String = "",
+    val location: String = "",
 ) {
     fun promptText(): String = listOfNotNull(
         clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
@@ -162,6 +168,8 @@ internal data class SceneVisualState(
         weather.takeIf(String::isNotBlank)?.let { "weather: $it" },
         lighting.takeIf(String::isNotBlank)?.let { "lighting: $it" },
         itemState.takeIf(String::isNotBlank)?.let { "state: $it" },
+        action.takeIf(String::isNotBlank)?.let { "action: $it" },
+        location.takeIf(String::isNotBlank)?.let { "location: $it" },
     ).joinToString("; ")
 }
 
@@ -179,6 +187,7 @@ internal data class SceneVisualCandidate(
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
+    val animeReference: String = "",
     val gender: String = "unknown",
     val race: String = "unknown",
     val kind: String = KIND_CHARACTER,
@@ -188,6 +197,8 @@ internal data class SceneVisualCandidate(
     val weather: String = "",
     val lighting: String = "",
     val itemState: String = "",
+    val action: String = "",
+    val location: String = "",
     val customAttributes: Map<String, String> = emptyMap(),
     val timelineSummary: String = "",
     val stateChanges: String = "",
@@ -229,6 +240,8 @@ internal fun mergeSceneVisualProfiles(
     chapter: Int, content: String, newId: () -> String,
 ): List<SceneVisualProfile> {
     val profiles = previous.toMutableList()
+    val globalAttributeKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
+        listOf("年龄", "发型", "发色", "标准服装")).distinct().toMutableList()
     for (candidate in candidates.take(SCENE_VISUAL_BATCH)) {
         val name = candidate.name.trim()
         if (!sceneNamePattern.matches(name)) continue
@@ -251,19 +264,38 @@ internal fun mergeSceneVisualProfiles(
             weather = candidate.weather.trim().take(160),
             lighting = candidate.lighting.trim().take(160),
             itemState = candidate.itemState.trim().take(160),
+            action = candidate.action.trim().take(160),
+            location = candidate.location.trim().take(160),
         )
         val hasDynamicState = dynamicState.promptText().isNotBlank()
+        val timelineSummary = candidate.timelineSummary.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
+            ?.ifBlank { null } ?: buildString {
+                listOfNotNull(
+                    stableAppearance.takeIf(String::isNotBlank)?.let { "appearance=$it" },
+                    dynamicState.clothing.takeIf(String::isNotBlank)?.let { "clothing=$it" },
+                    dynamicState.expression.takeIf(String::isNotBlank)?.let { "expression=$it" },
+                    dynamicState.action.takeIf(String::isNotBlank)?.let { "action=$it" },
+                    candidate.personality.takeIf(String::isNotBlank)?.let { "personality=$it" },
+                    candidate.relationships.takeIf(String::isNotBlank)?.let { "relationships=$it" },
+                    evidence.takeIf(String::isNotBlank)?.let { "evidence=$it" },
+                ).joinToString("; ")
+            }
         if (observed.isBlank() && assumptions.isBlank() && !hasDynamicState && gender == "unknown" && race == "unknown") continue
         val aliases = candidate.aliases.take(8).map(String::trim).filter {
             sceneNamePattern.matches(it) && sceneVisualName(it) != sceneVisualName(name) && sceneVisualMention(it, evidence)
         }.distinctBy(::sceneVisualName).take(4)
+        candidate.customAttributes.keys.forEach { key ->
+            if (key.isNotBlank() && globalAttributeKeys.none { it.equals(key, ignoreCase = true) } && globalAttributeKeys.size < 40) {
+                globalAttributeKeys += key.trim()
+            }
+        }
         val matches = profiles.withIndex().filter { (_, profile) ->
             profile.matches(name) || aliases.any(profile::matches)
         }
         if (matches.size > 1) continue
         val existing = matches.singleOrNull()
         if (existing != null) {
-            val attributeKeys = existing.value.customAttributeNames + existing.value.manualCustomAttributes.keys + existing.value.customAttributes.keys
+            val attributeKeys = globalAttributeKeys.toList()
             val fixedValues = mapOf(
                 "年龄" to candidate.age,
                 "发型" to candidate.hairstyle,
@@ -272,7 +304,8 @@ internal fun mergeSceneVisualProfiles(
             )
             val generatedAttributes = existing.value.customAttributes + (candidate.customAttributes + fixedValues).entries.mapNotNull { (name, value) ->
                 val key = attributeKeys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
-                value.trim().takeIf(String::isNotBlank)?.let { key to it.take(240) }
+                value.trim().takeIf { it.isNotBlank() && !it.equals("not established", ignoreCase = true) && it != "未能从文本确定" }
+                    ?.let { key to it.take(240) }
             }.toMap()
             val profile = existing.value.copy(
                 gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender,
@@ -281,19 +314,23 @@ internal fun mergeSceneVisualProfiles(
                 hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
                 hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
                 wardrobeBaseline = existing.value.wardrobeBaseline.ifBlank { candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320) },
-                personality = existing.value.personality.ifBlank { candidate.personality.trim().take(600) },
+                personality = mergeProfileNotes(existing.value.personality, candidate.personality),
                 relationships = mergeProfileRelationships(existing.value.relationships, candidate.relationships),
+                animeReference = existing.value.animeReference.ifBlank { candidate.animeReference.trim().take(240) },
                 customAttributes = generatedAttributes,
             )
             // Manual prompt/appearance fields are preserved below; timeline and evidence-backed
             // dynamic state can still be extended when the user asks AI to analyze a new chapter.
             if (!profile.visibleAt(chapter, end)) continue
-            val timeline = if (candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank()) {
+            val inferredChanges = inferSceneStateChanges(existing.value.dynamicStates, dynamicState, candidate.relationships)
+            val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
+                ?.ifBlank { null } ?: inferredChanges
+            val timeline = if (timelineSummary.isNotBlank() || stateChanges.isNotBlank()) {
                 (profile.timeline.filterNot { it.chapter == chapter } + SceneVisualTimelineEntry(
                     chapter = chapter,
-                    summary = candidate.timelineSummary.trim().take(600),
+                    summary = timelineSummary,
                     evidence = evidence,
-                    stateChanges = candidate.stateChanges.trim().take(600),
+                    stateChanges = stateChanges,
                 )).takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.timeline
             val enrichment = if (profile.observed.isBlank() && observed.isNotBlank() && profile.enrichment == null) {
@@ -314,6 +351,7 @@ internal fun mergeSceneVisualProfiles(
                 profile.age != existing.value.age || profile.hairstyle != existing.value.hairstyle ||
                 profile.hairColor != existing.value.hairColor || profile.wardrobeBaseline != existing.value.wardrobeBaseline ||
                 profile.personality != existing.value.personality || profile.relationships != existing.value.relationships ||
+                profile.animeReference != existing.value.animeReference ||
                 profile.customAttributes != existing.value.customAttributes || enrichment != profile.enrichment || states != profile.dynamicStates || stableUpdates != profile.stableUpdates || timeline != profile.timeline) {
                 profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = if (profile.stableAppearance.isBlank()) stableAppearance else profile.stableAppearance, race = profile.race)
             }
@@ -321,14 +359,15 @@ internal fun mergeSceneVisualProfiles(
         }
         if (profiles.size >= SCENE_VISUAL_LIMIT) continue
         val kind = if (candidate.kind.trim().lowercase(Locale.ROOT) == KIND_ITEM) KIND_ITEM else KIND_CHARACTER
+        val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600).orEmpty()
+            .ifBlank { inferSceneStateChanges(emptyList(), dynamicState, candidate.relationships) }
         val timeline = listOf(SceneVisualTimelineEntry(
             chapter = chapter,
-            summary = candidate.timelineSummary.trim().take(600),
+            summary = timelineSummary,
             evidence = evidence,
-            stateChanges = candidate.stateChanges.trim().take(600),
-        )).takeIf { candidate.timelineSummary.isNotBlank() || candidate.stateChanges.isNotBlank() }.orEmpty()
-        val globalKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
-            listOf("年龄", "发型", "发色", "标准服装")).distinct().take(40)
+            stateChanges = stateChanges,
+        )).takeIf { timelineSummary.isNotBlank() || stateChanges.isNotBlank() }.orEmpty()
+        val globalKeys = globalAttributeKeys.toList().take(40)
         val generatedAttributes = (candidate.customAttributes + mapOf(
             "年龄" to candidate.age,
             "发型" to candidate.hairstyle,
@@ -356,9 +395,39 @@ internal fun mergeSceneVisualProfiles(
             wardrobeBaseline = candidate.wardrobeBaseline.ifBlank { candidate.wardrobe }.trim().take(320),
             personality = candidate.personality.trim().take(600),
             relationships = candidate.relationships.trim().take(1000),
+            animeReference = candidate.animeReference.trim().take(240),
             customAttributeNames = globalKeys,
             customAttributes = generatedAttributes,
         )
     }
-    return profiles
+    val normalizedKeys = globalAttributeKeys.toList().take(40)
+    return profiles.map { profile ->
+        if (profile.customAttributeNames == normalizedKeys) profile
+        else profile.copy(customAttributeNames = normalizedKeys)
+    }
 }
+
+private fun mergeProfileNotes(old: String, fresh: String): String = listOf(old, fresh)
+    .flatMap { it.split('\n', ';', '；').map(String::trim) }
+    .filter(String::isNotBlank)
+    .distinct()
+    .joinToString("; ")
+
+private fun isEmptyTimelineMarker(value: String): Boolean = value.trim().lowercase(Locale.ROOT) in
+    setOf("", "none", "n/a", "no change", "no changes", "no significant appearance changes", "未提及", "无变化")
+
+private fun inferSceneStateChanges(
+    previous: List<SceneVisualState>,
+    current: SceneVisualState,
+    relationships: String,
+): String = buildList {
+    val latest = previous.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
+    fun transition(label: String, before: String, after: String) {
+        if (after.isNotBlank() && after != before) add("$label: ${before.ifBlank { "not previously established" }} -> $after")
+    }
+    transition("clothing", latest?.clothing.orEmpty(), current.clothing)
+    transition("expression", latest?.expression.orEmpty(), current.expression)
+    transition("action", latest?.action.orEmpty(), current.action)
+    if (relationships.isNotBlank()) add("relationships/stance observed: $relationships")
+    if (isEmpty()) add("Current appearance state established from chapter evidence")
+}.joinToString("; ").take(600)

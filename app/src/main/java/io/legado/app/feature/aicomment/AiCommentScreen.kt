@@ -42,15 +42,6 @@ fun AiCommentScreen(
                 stringResource(R.string.ai_comment_title), Modifier.weight(1f),
                 style = LegadoTheme.typography.titleMedium,
             )
-            if (compact && onOpenSettings != null) {
-                TextButton(onClick = onOpenSettings) {
-                    Text(stringResource(R.string.feature_ai_comment_settings_entry))
-                }
-            }
-            TextButton(onClick = {
-                if (closeStopsAuto) onIntent(AiCommentIntent.AutoGenerate(false))
-                onBack()
-            }) { Text(stringResource(R.string.feature_ai_comment_close)) }
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
@@ -79,7 +70,7 @@ fun AiCommentScreen(
             }
             state.comments.forEachIndexed { index, comment ->
                 if (index > 0) HorizontalDivider()
-                AiCommentCard(comment, state.busy, showAiBadge = !compact) {
+                AiCommentCard(comment, state.busy, showAiBadge = !compact, characterMode = comment.style == AiCommentStyle.CHARACTER) {
                     onIntent(AiCommentIntent.ToggleLike(comment.id))
                 }
             }
@@ -192,12 +183,14 @@ private fun ModelPicker(state: AiCommentUiState, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun AiCommentCard(item: AiCommentItemUi, busy: Boolean, showAiBadge: Boolean, onLike: () -> Unit) {
+private fun AiCommentCard(item: AiCommentItemUi, busy: Boolean, showAiBadge: Boolean, characterMode: Boolean, onLike: () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        CommentAuthor(item.id, isUser = false, showAiBadge = showAiBadge) {
-            item.speakerName?.takeIf(String::isNotBlank)?.let { speaker ->
-                Text(speaker, style = LegadoTheme.typography.labelSmall, color = LegadoTheme.colorScheme.primary)
-            }
+        CommentAuthor(
+            item.id,
+            isUser = false,
+            showAiBadge = showAiBadge && !characterMode,
+            displayName = if (characterMode) item.speakerName ?: "旁白" else null,
+        ) {
             Text(item.text, style = LegadoTheme.typography.bodyLarge)
         }
         Column(Modifier.padding(start = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -213,9 +206,9 @@ private fun AiCommentCard(item: AiCommentItemUi, busy: Boolean, showAiBadge: Boo
             item.replies.forEach { reply ->
                 CommentAuthor(
                     reply.id, isUser = reply.role == AiCommentReplyRole.USER, compact = true,
-                    showAiBadge = showAiBadge,
+                    showAiBadge = showAiBadge && !characterMode,
+                    displayName = if (characterMode && reply.role == AiCommentReplyRole.AI) reply.speakerName ?: "旁白" else null,
                 ) {
-                    reply.speakerName?.takeIf(String::isNotBlank)?.let { Text(it, style = LegadoTheme.typography.labelSmall, color = LegadoTheme.colorScheme.primary) }
                     Text(reply.text, style = LegadoTheme.typography.bodyMedium)
                 }
             }
@@ -229,6 +222,7 @@ private fun CommentAuthor(
     isUser: Boolean,
     compact: Boolean = false,
     showAiBadge: Boolean = true,
+    displayName: String? = null,
     content: @Composable () -> Unit,
 ) {
     val avatars = listOf("🐈", "🐧", "🐰", "🐻", "🦊", "🐼", "🦉", "🐳", "🍊", "🌙", "🍵", "🌿")
@@ -243,7 +237,7 @@ private fun CommentAuthor(
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (isUser) stringResource(R.string.feature_ai_comment_reader_self)
+                    displayName ?: if (isUser) stringResource(R.string.feature_ai_comment_reader_self)
                     else names[hash % names.size],
                     style = LegadoTheme.typography.labelLarge,
                 )
