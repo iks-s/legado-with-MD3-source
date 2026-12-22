@@ -114,7 +114,6 @@ data class SceneMediaUiState(
     val generatingVisualProfiles: Boolean = false,
     val deepVisualProgress: io.legado.app.domain.model.SceneMediaDeepProfileProgress = io.legado.app.domain.model.SceneMediaDeepProfileProgress(),
     val deepVisualReasoningExpanded: Boolean = false,
-    val deepVisualReasoningHeightDp: Int = 220,
     val visualGenerationResult: Boolean? = null,
     val worldStyle: SceneMediaWorldStyleUi? = null,
     val worldStyleGenerating: Boolean = false,
@@ -159,7 +158,6 @@ sealed interface SceneMediaIntent {
     data class DeepVisualInterval(val value: Int) : SceneMediaIntent
     data class DeepVisualWindow(val value: Int) : SceneMediaIntent
     data object ToggleDeepVisualReasoning : SceneMediaIntent
-    data class DeepVisualReasoningHeight(val value: Int) : SceneMediaIntent
     data class Preset(val value: SceneMediaPreset) : SceneMediaIntent
     data class Placement(val value: SceneMediaPlacement) : SceneMediaIntent
     data class Style(val value: String) : SceneMediaIntent
@@ -302,7 +300,6 @@ class SceneMediaViewModel(
             is SceneMediaIntent.DeepVisualInterval -> updateSettings { copy(deepVisualIntervalChapters = intent.value.coerceIn(1, 100)) }
             is SceneMediaIntent.DeepVisualWindow -> updateSettings { copy(deepVisualWindowChapters = intent.value.coerceIn(1, 20)) }
             SceneMediaIntent.ToggleDeepVisualReasoning -> _uiState.update { it.copy(deepVisualReasoningExpanded = !it.deepVisualReasoningExpanded) }
-            is SceneMediaIntent.DeepVisualReasoningHeight -> _uiState.update { it.copy(deepVisualReasoningHeightDp = intent.value.coerceIn(120, 600)) }
             is SceneMediaIntent.Preset -> updateSettings { copy(preset = intent.value) }
             is SceneMediaIntent.Placement -> updateSettings { copy(placement = intent.value) }
             is SceneMediaIntent.Style -> updateSettings { copy(style = intent.value) }

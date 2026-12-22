@@ -1184,16 +1184,22 @@ fun MainActivity.mainEntryProvider(
                 },
             )
 
+            val readAloudStartRequested = remember(controller, route.readAloud) { mutableStateOf(false) }
+            val startInitialReadAloudIfReady = {
+                if (route.readAloud && !readAloudStartRequested.value && ReadBook.readerChapterInputWindow.current != null) {
+                    readAloudStartRequested.value = true
+                    ReadBook.readAloud(play = true)
+                }
+            }
             DisposableEffect(controller, lifecycleOwner, route.readAloud) {
                 activeReadBookInputHandler = controller
                 activeReadBookRoute = route
                 MainActivity.hasActiveReadBookRoute = true
                 controller.onClose = { onNavigateBack() }
-                controller.onStartContentLoadFinish = {
-                    if (route.readAloud) {
-                        io.legado.app.model.ReadBook.readAloud()
-                    }
-                }
+                controller.onStartContentLoadFinish = startInitialReadAloudIfReady
+                // The content may finish between route composition and this effect being installed.
+                // Check the already-loaded input window as well as future load-finish callbacks.
+                startInitialReadAloudIfReady()
 
                 val lifecycleObserver = LifecycleEventObserver { _, event ->
                     when (event) {

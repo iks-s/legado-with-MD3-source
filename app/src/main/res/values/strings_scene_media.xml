@@ -19,7 +19,6 @@
     <string name="scene_media_deep_profile_progress">Deep profile progress</string>
     <string name="scene_media_deep_profile_show_reasoning">Show analysis reasoning</string>
     <string name="scene_media_deep_profile_hide_reasoning">Hide analysis reasoning</string>
-    <string name="scene_media_deep_profile_reasoning_height">Reasoning panel height</string>
     <string name="scene_media_default_model">Default chat model</string>
     <string name="scene_media_lookahead">Chapters ahead</string>
     <string name="scene_media_lookahead_desc">1–20 chapters, 5 by default. Only missing chapters are prepared as you advance. Long chapters use their first 20,000 characters.</string>

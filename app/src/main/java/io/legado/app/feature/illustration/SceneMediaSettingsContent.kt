@@ -14,7 +14,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -213,16 +212,10 @@ private fun SceneMediaBasicSettingsContent(
                     Text(stringResource(if (state.deepVisualReasoningExpanded) R.string.scene_media_deep_profile_hide_reasoning else R.string.scene_media_deep_profile_show_reasoning))
                 }
                 if (state.deepVisualReasoningExpanded) {
-                    AppText(stringResource(R.string.scene_media_deep_profile_reasoning_height), modifier = Modifier.padding(horizontal = 16.dp))
-                    Slider(
-                        value = state.deepVisualReasoningHeightDp.toFloat(),
-                        onValueChange = { onIntent(SceneMediaIntent.DeepVisualReasoningHeight(it.toInt())) },
-                        valueRange = 120f..600f,
-                    )
                     SelectionContainer {
                         AppText(
                             state.deepVisualProgress.reasoning.ifBlank { state.deepVisualProgress.response },
-                            modifier = Modifier.fillMaxWidth().heightIn(max = state.deepVisualReasoningHeightDp.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                         )
                     }
                 }

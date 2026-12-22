@@ -19,7 +19,6 @@
     <string name="scene_media_deep_profile_progress">深度档案进度</string>
     <string name="scene_media_deep_profile_show_reasoning">显示分析思考过程</string>
     <string name="scene_media_deep_profile_hide_reasoning">隐藏分析思考过程</string>
-    <string name="scene_media_deep_profile_reasoning_height">思考过程区域高度</string>
     <string name="scene_media_default_model">使用默认聊天模型</string>
     <string name="scene_media_lookahead">预处理后续章节数</string>
     <string name="scene_media_lookahead_desc">1–20 章，默认 5。进入下一章时只补齐缺少的章节；长章分析前约 2 万字。</string>
