@@ -1775,8 +1775,8 @@ class SceneMediaRepository(
                      hairstyle = current.hairstyle.ifBlank { proposal.hairstyle.trim().take(120) },
                      hairColor = current.hairColor.ifBlank { proposal.hairColor.trim().take(80) },
                       wardrobeBaseline = current.wardrobeBaseline.ifBlank { proposal.wardrobeBaseline.trim().take(320) },
-                      personality = mergeProfileNotes(current.personality, proposal.personality),
-                      relationships = mergeProfileRelationships(current.relationships, proposal.relationships),
+                      personality = mergeVisualProfileNotes(current.personality, proposal.personality),
+                      relationships = mergeVisualProfileNotes(current.relationships, proposal.relationships),
                       animeReference = current.animeReference.ifBlank { proposal.animeReference.trim().take(240) },
                      customAttributes = current.customAttributes + proposal.customAttributes.entries.mapNotNull { (name, value) ->
                          val key = (current.customAttributeNames + current.manualCustomAttributes.keys + current.customAttributes.keys).firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
@@ -2222,3 +2222,9 @@ private fun StringBuilder.appendBoundedPrefix(delta: String, limit: Int) {
     if (length >= limit || delta.isEmpty()) return
     append(delta.take(limit - length))
 }
+
+private fun mergeVisualProfileNotes(previous: String, incoming: String): String = listOf(previous, incoming)
+    .flatMap { it.split('\n', ';', '；').map(String::trim) }
+    .filter(String::isNotBlank)
+    .distinct()
+    .joinToString("; ")
