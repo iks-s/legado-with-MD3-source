@@ -124,8 +124,6 @@ private fun SceneMediaBasicSettingsContent(
     onIntent: (SceneMediaIntent) -> Unit,
     onRetry: () -> Unit,
 ) {
-    var showTimeline by rememberSaveable(profile.id) { mutableStateOf(false) }
-    var showRelationships by rememberSaveable(profile.id) { mutableStateOf(false) }
     val settings = state.settings
     val availableMediaModels = state.models.filter { if (settings.kind == SceneMediaKind.IMAGE) it.image else it.video }
     val mediaModelOptions = availableMediaModels.toMutableList().apply {
@@ -572,6 +570,8 @@ private fun SceneVisualProfileDialog(
     onState: (List<String>) -> Unit,
     onResetState: () -> Unit,
 ) {
+    var showTimeline by rememberSaveable(profile.id) { mutableStateOf(false) }
+    var showRelationships by rememberSaveable(profile.id) { mutableStateOf(false) }
     AppAlertDialog(
         show = true,
         title = stringResource(R.string.scene_media_visual_profiles),
