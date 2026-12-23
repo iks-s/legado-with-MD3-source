@@ -99,12 +99,9 @@ internal data class SceneVisualProfile(
             // Legacy wardrobe remains a default until a chapter state supplies clothing.
             fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),
-            timeline.filter { it.chapter <= chapter }.takeLast(3).flatMap { entry ->
-                listOfNotNull(
-                    entry.summary.takeIf(String::isNotBlank)?.let { "chapter ${entry.chapter} plot: $it" },
-                    entry.stateChanges.takeIf(String::isNotBlank)?.let { "chapter ${entry.chapter} state changes: $it" },
-                )
-            }.takeIf { it.isNotEmpty() }?.joinToString("; "),
+            // Chapter story timelines are displayed separately. They are deliberately excluded
+            // from the per-character image prompt so an old standing/sitting/action state cannot
+            // override the current scene composition.
         ).joinToString("; ")
         }
         val subjectType = (manualRace ?: race).takeIf { it.isNotBlank() && it != "unknown" }
