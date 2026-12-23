@@ -474,6 +474,7 @@ private fun SceneMediaCharacterSettingsContent(
     }.trim()
     var selectedProfile by rememberSaveable { mutableStateOf<String?>(null) }
     var visualProfilesExpanded by rememberSaveable { mutableStateOf(true) }
+    var storyLineExpanded by rememberSaveable { mutableStateOf(false) }
     val visualProfileSearch = rememberTextFieldState()
     val profile = state.visualProfiles.firstOrNull { it.id == selectedProfile }
     if (profile != null && bookUrl != null) {
@@ -518,6 +519,23 @@ private fun SceneMediaCharacterSettingsContent(
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     if (bookUrl != null) {
+        val chapterStoryline = state.visualProfiles.flatMap { profile ->
+            profile.timeline.map { entry -> entry.chapter to (entry.summary to entry.stateChanges) }
+        }.groupBy({ it.first }, { it.second })
+            .toSortedMap()
+            .mapValues { (_, rows) -> rows.map { it.first }.filter(String::isNotBlank).distinct().joinToString("; ") }
+        SplicedColumnGroup(title = stringResource(R.string.scene_media_chapter_storyline)) {
+            ClickableSettingItem(
+                title = stringResource(if (storyLineExpanded) R.string.scene_media_chapter_storyline_hide else R.string.scene_media_chapter_storyline_show),
+                description = stringResource(R.string.scene_media_chapter_storyline_desc),
+                onClick = { storyLineExpanded = !storyLineExpanded },
+            )
+            if (storyLineExpanded) {
+                chapterStoryline.forEach { (chapter, summary) ->
+                    AppText("第${chapter + 1}章：$summary", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+            }
+        }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
             ClickableSettingItem(
                 title = stringResource(R.string.scene_media_visual_profiles),
@@ -636,7 +654,8 @@ private fun SceneVisualProfileDialog(
                 )
                 ClickableSettingItem(
                     title = stringResource(if (showRelationships) R.string.scene_media_visual_profile_hide_relationships else R.string.scene_media_visual_profile_show_relationships),
-                    description = profile.relationships.ifBlank { stringResource(R.string.scene_media_visual_profile_relationships_empty) },
+                    description = if (profile.relationships.isBlank()) stringResource(R.string.scene_media_visual_profile_relationships_empty)
+                    else stringResource(R.string.scene_media_visual_profile_relationships_count, profile.relationships.split(';').count { it.isNotBlank() }),
                     onClick = { showRelationships = !showRelationships },
                 )
                 if (showRelationships && profile.relationships.isNotBlank()) AppText(profile.relationships)

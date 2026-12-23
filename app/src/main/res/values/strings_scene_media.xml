@@ -23,8 +23,13 @@
     <string name="scene_media_visual_profile_show_relationships">Show relationships</string>
     <string name="scene_media_visual_profile_hide_relationships">Hide relationships</string>
     <string name="scene_media_visual_profile_relationships_empty">No structured relationship data</string>
+    <string name="scene_media_visual_profile_relationships_count">%1$d structured relationship entries</string>
     <string name="scene_media_visual_profile_show_timeline">Show chapter story timeline</string>
     <string name="scene_media_visual_profile_hide_timeline">Hide chapter story timeline</string>
+    <string name="scene_media_chapter_storyline">Chapter story timeline</string>
+    <string name="scene_media_chapter_storyline_show">Show chapter story timeline</string>
+    <string name="scene_media_chapter_storyline_hide">Hide chapter story timeline</string>
+    <string name="scene_media_chapter_storyline_desc">One scene-level summary per chapter; personal history stays in the profile details.</string>
     <string name="scene_media_deep_profile_progress">Deep profile progress</string>
     <string name="scene_media_deep_profile_show_reasoning">Show analysis reasoning</string>
     <string name="scene_media_deep_profile_hide_reasoning">Hide analysis reasoning</string>

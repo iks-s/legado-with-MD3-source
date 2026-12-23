@@ -23,8 +23,13 @@
     <string name="scene_media_visual_profile_show_relationships">展开人物关系</string>
     <string name="scene_media_visual_profile_hide_relationships">收起人物关系</string>
     <string name="scene_media_visual_profile_relationships_empty">暂无结构化人物关系</string>
+    <string name="scene_media_visual_profile_relationships_count">%1$d 条结构化关系</string>
     <string name="scene_media_visual_profile_show_timeline">展开章节故事线</string>
     <string name="scene_media_visual_profile_hide_timeline">收起章节故事线</string>
+    <string name="scene_media_chapter_storyline">章节故事线</string>
+    <string name="scene_media_chapter_storyline_show">展开章节故事线</string>
+    <string name="scene_media_chapter_storyline_hide">收起章节故事线</string>
+    <string name="scene_media_chapter_storyline_desc">每章只显示一条场景级摘要；个人历史状态保留在档案详情中。</string>
     <string name="scene_media_deep_profile_progress">深度档案进度</string>
     <string name="scene_media_deep_profile_show_reasoning">显示分析思考过程</string>
     <string name="scene_media_deep_profile_hide_reasoning">隐藏分析思考过程</string>

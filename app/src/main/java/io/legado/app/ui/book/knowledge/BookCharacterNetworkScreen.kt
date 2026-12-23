@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +57,8 @@ import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
 import io.legado.app.utils.toastOnUi
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 
@@ -318,6 +322,8 @@ private fun RelationEditorCard(
     onIntent: (CharacterNetworkIntent) -> Unit,
 ) {
     val showDeleteDialog = remember { mutableStateOf(false) }
+    var expanded by rememberSaveable(relation.id) { mutableStateOf(false) }
+    val clipboard = LocalClipboardManager.current
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
         containerColor = LegadoTheme.colorScheme.surfaceContainerLow,
@@ -338,6 +344,18 @@ private fun RelationEditorCard(
                     maxLines = 1,
                 )
                 SmallTonalButton(
+                    onClick = { expanded = !expanded },
+                    icon = Icons.Default.Person,
+                    contentDescription = if (expanded) "收起关系" else "展开关系",
+                )
+                SmallTonalButton(
+                    onClick = {
+                        clipboard.setText(AnnotatedString("{\"from\":\"${relation.fromName}\",\"to\":\"${relation.toName}\",\"relation\":\"${relation.relationType}\",\"attitude\":\"${relation.attitude}\",\"summary\":\"${relation.summary}\"}"))
+                    },
+                    icon = Icons.Default.Save,
+                    contentDescription = "复制关系 JSON",
+                )
+                SmallTonalButton(
                     onClick = { onIntent(CharacterNetworkIntent.SaveRelation(relation.id)) },
                     enabled = !isSaving,
                     icon = Icons.Default.Save,
@@ -350,7 +368,7 @@ private fun RelationEditorCard(
                     contentDescription = stringResource(R.string.delete),
                 )
             }
-            AppTextField(
+            if (expanded) AppTextField(
                 value = relation.relationType,
                 onValueChange = {
                     onIntent(CharacterNetworkIntent.SetRelationType(relation.id, it))
@@ -359,7 +377,7 @@ private fun RelationEditorCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            AppTextField(
+            if (expanded) AppTextField(
                 value = relation.attitude,
                 onValueChange = {
                     onIntent(CharacterNetworkIntent.SetRelationAttitude(relation.id, it))
@@ -368,7 +386,7 @@ private fun RelationEditorCard(
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
             )
-            AppTextField(
+            if (expanded) AppTextField(
                 value = relation.summary,
                 onValueChange = {
                     onIntent(CharacterNetworkIntent.SetRelationSummary(relation.id, it))
