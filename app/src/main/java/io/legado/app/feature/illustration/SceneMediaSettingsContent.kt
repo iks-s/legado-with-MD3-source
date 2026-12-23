@@ -524,7 +524,7 @@ private fun SceneMediaCharacterSettingsContent(
         }.groupBy({ it.first }, { it.second })
             .toSortedMap(reverseOrder())
             .mapValues { (_, rows) ->
-                val latest = rows.maxByOrNull { it.sceneOrder } ?: rows.lastOrNull()
+                val latest = rows.lastOrNull()
                 latest?.let { entry ->
                     val title = entry.chapterTitle.ifBlank { "第${entry.chapter + 1}章" }
                     val body = entry.summary
