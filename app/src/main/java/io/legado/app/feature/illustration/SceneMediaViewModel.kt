@@ -64,9 +64,14 @@ data class SceneMediaTaskUi(
 @Stable
 data class SceneVisualTimelineEntryUi(
     val chapter: Int,
+    val chapterTitle: String = "",
     val summary: String,
     val evidence: String,
     val stateChanges: String,
+    val location: String = "",
+    val peoplePositions: String = "",
+    val season: String = "",
+    val eventStatus: String = "",
 )
 
 @Stable
@@ -456,7 +461,7 @@ class SceneMediaViewModel(
                         currentStateChapter = currentState?.chapter,
                         currentStateOffset = currentState?.offset,
                         timeline = profile.timeline.map { entry ->
-                            SceneVisualTimelineEntryUi(entry.chapter, entry.summary, entry.evidence, entry.stateChanges)
+                            SceneVisualTimelineEntryUi(entry.chapter, entry.chapterTitle, entry.summary, entry.evidence, entry.stateChanges, entry.location, entry.peoplePositions, entry.season, entry.eventStatus)
                         }.toImmutableList(),
                     )
                 }.toImmutableList())

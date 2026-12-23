@@ -1893,7 +1893,16 @@ class SceneMediaRepository(
                     ).joinToString("; ")
                 }
             val timeline = if (validEvidence && (timelineSummary.isNotBlank() || proposal.stateChanges.isNotBlank())) {
-                (profile.timeline.filterNot { it.chapter == chapterIndex } + SceneVisualTimelineEntry(chapterIndex, timelineSummary, evidence, proposal.stateChanges.take(600))).takeLast(32)
+                (profile.timeline.filterNot { it.chapter == chapterIndex } + SceneVisualTimelineEntry(
+                    chapter = chapterIndex,
+                    chapterTitle = "第 ${chapterIndex + 1} 章",
+                    summary = timelineSummary,
+                    evidence = evidence,
+                    stateChanges = proposal.stateChanges.take(600),
+                    location = proposal.location,
+                    peoplePositions = proposal.action,
+                    eventStatus = "scene state updated",
+                )).takeLast(32)
             } else profile.timeline
             val state = SceneVisualState(chapterIndex, chapterText.indexOf(evidence).coerceAtLeast(0), evidence, proposal.clothing.take(160), proposal.expression.take(160), proposal.weather.take(160), proposal.lighting.take(160), proposal.itemState.take(160), proposal.action.take(160), proposal.location.take(160)).takeIf { it.promptText().isNotBlank() }
             writeVisualProfiles(bookUrl, entries.map { current ->

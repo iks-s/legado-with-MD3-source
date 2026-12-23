@@ -142,9 +142,15 @@ data class SceneVisualProfileAiProposal(
 @Serializable
 internal data class SceneVisualTimelineEntry(
     val chapter: Int,
+    val chapterTitle: String = "",
     val summary: String,
     val evidence: String = "",
     val stateChanges: String = "",
+    val sceneOrder: Int = 0,
+    val season: String = "",
+    val location: String = "",
+    val peoplePositions: String = "",
+    val eventStatus: String = "",
 )
 
 @Serializable
@@ -352,9 +358,14 @@ internal fun mergeSceneVisualProfiles(
             val timeline = if (timelineSummary.isNotBlank() || stateChanges.isNotBlank()) {
                 (profile.timeline.filterNot { it.chapter == chapter } + SceneVisualTimelineEntry(
                     chapter = chapter,
+                    chapterTitle = "第 ${chapter + 1} 章",
                     summary = timelineSummary,
                     evidence = evidence,
                     stateChanges = stateChanges,
+                    season = dynamicState.weather,
+                    location = dynamicState.location,
+                    peoplePositions = dynamicState.action,
+                    eventStatus = "scene state updated",
                 )).takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.timeline
             val enrichment = if (profile.observed.isBlank() && observed.isNotBlank() && profile.enrichment == null) {
@@ -393,9 +404,14 @@ internal fun mergeSceneVisualProfiles(
             .ifBlank { inferSceneStateChanges(emptyList(), dynamicState, relationshipText) }
         val timeline = listOf(SceneVisualTimelineEntry(
             chapter = chapter,
+            chapterTitle = "第 ${chapter + 1} 章",
             summary = timelineSummary,
             evidence = evidence,
             stateChanges = stateChanges,
+            season = dynamicState.weather,
+            location = dynamicState.location,
+            peoplePositions = dynamicState.action,
+            eventStatus = "scene state established",
         )).takeIf { timelineSummary.isNotBlank() || stateChanges.isNotBlank() }.orEmpty()
         val globalKeys = globalAttributeKeys.toList().take(40)
         val generatedAttributes = (candidate.customAttributes + mapOf(

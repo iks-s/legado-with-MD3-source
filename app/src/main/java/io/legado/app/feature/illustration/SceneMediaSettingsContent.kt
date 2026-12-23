@@ -520,10 +520,21 @@ private fun SceneMediaCharacterSettingsContent(
     }
     if (bookUrl != null) {
         val chapterStoryline = state.visualProfiles.flatMap { profile ->
-            profile.timeline.map { entry -> entry.chapter to (entry.summary to entry.stateChanges) }
+            profile.timeline.map { entry -> entry.chapter to entry }
         }.groupBy({ it.first }, { it.second })
-            .toSortedMap()
-            .mapValues { (_, rows) -> rows.map { it.first }.filter(String::isNotBlank).distinct().joinToString("; ") }
+            .toSortedMap(reverseOrder())
+            .mapValues { (_, rows) ->
+                rows.mapNotNull { entry ->
+                    val pieces = listOfNotNull(
+                        entry.chapterTitle.takeIf(String::isNotBlank),
+                        entry.location.takeIf(String::isNotBlank)?.let { "地点：$it" },
+                        entry.peoplePositions.takeIf(String::isNotBlank)?.let { "动作：$it" },
+                        entry.summary.takeIf(String::isNotBlank),
+                        entry.stateChanges.takeIf(String::isNotBlank)?.let { "变化：$it" },
+                    )
+                    pieces.joinToString("；").takeIf(String::isNotBlank)
+                }.distinct().joinToString("\n")
+            }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_chapter_storyline)) {
             ClickableSettingItem(
                 title = stringResource(if (storyLineExpanded) R.string.scene_media_chapter_storyline_hide else R.string.scene_media_chapter_storyline_show),
@@ -532,7 +543,9 @@ private fun SceneMediaCharacterSettingsContent(
             )
             if (storyLineExpanded) {
                 chapterStoryline.forEach { (chapter, summary) ->
-                    AppText("第${chapter + 1}章：$summary", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    SelectionContainer {
+                        AppText(summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    }
                 }
             }
         }
