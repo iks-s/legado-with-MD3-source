@@ -207,7 +207,7 @@ private fun SceneMediaBasicSettingsContent(
             description = stringResource(R.string.scene_media_deep_profile_prompt_desc),
             onSave = { onIntent(SceneMediaIntent.DeepVisualPrompt(it)) },
         )
-        if (state.deepVisualProgress.active || state.deepVisualProgress.error != null || state.deepVisualProgress.response.isNotBlank()) {
+        if (state.deepVisualProgress.active || state.deepVisualProgress.error != null || state.deepVisualProgress.rawResponse.isNotBlank()) {
             SplicedColumnGroup(title = stringResource(R.string.scene_media_deep_profile_progress)) {
                 AppText(state.deepVisualProgress.chapterTitle, modifier = Modifier.padding(horizontal = 16.dp))
                 LinearProgressIndicator(
@@ -221,10 +221,12 @@ private fun SceneMediaBasicSettingsContent(
                 }
                 if (state.deepVisualReasoningExpanded) {
                     SelectionContainer {
-                        AppText(
-                            state.deepVisualProgress.reasoning.ifBlank { state.deepVisualProgress.response },
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppText(stringResource(R.string.scene_media_deep_profile_reasoning), style = LegadoTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
+                            AppText(state.deepVisualProgress.reasoning, modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp))
+                            AppText(stringResource(R.string.scene_media_deep_profile_raw_response), style = LegadoTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 16.dp))
+                            AppText(state.deepVisualProgress.rawResponse, modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp))
+                        }
                     }
                 }
             }

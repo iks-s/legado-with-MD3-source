@@ -41,6 +41,7 @@ data class SceneMediaDeepProfileProgress(
     val chapterTitle: String = "",
     val reasoning: String = "",
     val response: String = "",
+    val rawResponse: String = "",
     val active: Boolean = false,
     val error: String? = null,
 )

@@ -530,9 +530,12 @@ class SceneMediaRepository(
                 is AiStreamEvent.Content -> response.appendBoundedPrefix(event.text, MAX_ANALYSIS_TRANSCRIPT_CHARS)
                 is AiStreamEvent.ToolCallDelta -> Unit
             }
-            deepProfileProgressState.update { it.copy(reasoning = reasoning.toString(), response = response.toString()) }
-        }
-        val output = json.decodeFromString<DeepVisualWindowOutput>(extractJsonObject(response.toString()))
+                deepProfileProgressState.update { it.copy(reasoning = reasoning.toString(), response = "", rawResponse = response.toString()) }
+            }
+        val rawResponse = response.toString()
+        deepProfileProgressState.update { it.copy(rawResponse = rawResponse) }
+        val output = runCatching { json.decodeFromString<DeepVisualWindowOutput>(extractJsonObject(rawResponse)) }
+            .getOrElse { error("深度档案响应 JSON 不完整或被截断：${it.message.orEmpty().take(500)}") }
         val outputByChapter = output.chapters.associateBy { it.chapterIndex }
         chapterInputs.forEachIndexed { index, chapter ->
             val chapterOutput = outputByChapter[chapter.chapterIndex]

@@ -18,6 +18,8 @@
     <string name="scene_media_deep_profile_window_desc">一次深度人物档案分析要预读的后续章节数量。</string>
     <string name="scene_media_deep_profile_prompt">深度档案分析提示词</string>
     <string name="scene_media_deep_profile_prompt_desc">查看和编辑独立深度分析模型使用的指令；JSON 结构与证据约束仍由系统保留。</string>
+    <string name="scene_media_deep_profile_reasoning">分析思考过程</string>
+    <string name="scene_media_deep_profile_raw_response">模型原始响应</string>
     <string name="scene_media_deep_profile_progress">深度档案进度</string>
     <string name="scene_media_deep_profile_show_reasoning">显示分析思考过程</string>
     <string name="scene_media_deep_profile_hide_reasoning">隐藏分析思考过程</string>
