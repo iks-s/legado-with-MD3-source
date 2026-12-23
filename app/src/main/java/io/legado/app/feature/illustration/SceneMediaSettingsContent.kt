@@ -124,6 +124,8 @@ private fun SceneMediaBasicSettingsContent(
     onIntent: (SceneMediaIntent) -> Unit,
     onRetry: () -> Unit,
 ) {
+    var showTimeline by rememberSaveable(profile.id) { mutableStateOf(false) }
+    var showRelationships by rememberSaveable(profile.id) { mutableStateOf(false) }
     val settings = state.settings
     val availableMediaModels = state.models.filter { if (settings.kind == SceneMediaKind.IMAGE) it.image else it.video }
     val mediaModelOptions = availableMediaModels.toMutableList().apply {
@@ -632,11 +634,21 @@ private fun SceneVisualProfileDialog(
                         }
                     },
                 )
-                AppText(stringResource(R.string.scene_media_visual_profile_timeline), style = LegadoTheme.typography.titleSmall)
-                if (profile.timeline.isEmpty()) {
-                    AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
-                } else {
-                    profile.timeline.forEach { entry ->
+                ClickableSettingItem(
+                    title = stringResource(if (showRelationships) R.string.scene_media_visual_profile_hide_relationships else R.string.scene_media_visual_profile_show_relationships),
+                    description = profile.relationships.ifBlank { stringResource(R.string.scene_media_visual_profile_relationships_empty) },
+                    onClick = { showRelationships = !showRelationships },
+                )
+                if (showRelationships && profile.relationships.isNotBlank()) AppText(profile.relationships)
+                ClickableSettingItem(
+                    title = stringResource(if (showTimeline) R.string.scene_media_visual_profile_hide_timeline else R.string.scene_media_visual_profile_show_timeline),
+                    description = stringResource(R.string.scene_media_visual_profile_timeline),
+                    onClick = { showTimeline = !showTimeline },
+                )
+                if (showTimeline) {
+                    if (profile.timeline.isEmpty()) {
+                        AppText(stringResource(R.string.scene_media_visual_profile_timeline_empty), style = LegadoTheme.typography.bodySmall)
+                    } else profile.timeline.forEach { entry ->
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             AppText(stringResource(R.string.scene_media_visual_profile_timeline_chapter, entry.chapter + 1), style = LegadoTheme.typography.labelLarge)
                             if (entry.summary.isNotBlank()) AppText(entry.summary)

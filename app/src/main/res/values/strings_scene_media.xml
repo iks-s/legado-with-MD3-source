@@ -20,6 +20,11 @@
     <string name="scene_media_deep_profile_prompt_desc">View and edit the instructions used by the independent deep-analysis model. The JSON schema and evidence-safety rules remain enforced.</string>
     <string name="scene_media_deep_profile_reasoning">Analysis reasoning</string>
     <string name="scene_media_deep_profile_raw_response">Raw model response</string>
+    <string name="scene_media_visual_profile_show_relationships">Show relationships</string>
+    <string name="scene_media_visual_profile_hide_relationships">Hide relationships</string>
+    <string name="scene_media_visual_profile_relationships_empty">No structured relationship data</string>
+    <string name="scene_media_visual_profile_show_timeline">Show chapter story timeline</string>
+    <string name="scene_media_visual_profile_hide_timeline">Hide chapter story timeline</string>
     <string name="scene_media_deep_profile_progress">Deep profile progress</string>
     <string name="scene_media_deep_profile_show_reasoning">Show analysis reasoning</string>
     <string name="scene_media_deep_profile_hide_reasoning">Hide analysis reasoning</string>
