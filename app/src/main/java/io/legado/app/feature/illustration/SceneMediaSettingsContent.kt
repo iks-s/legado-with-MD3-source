@@ -524,16 +524,25 @@ private fun SceneMediaCharacterSettingsContent(
         }.groupBy({ it.first }, { it.second })
             .toSortedMap(reverseOrder())
             .mapValues { (_, rows) ->
-                rows.mapNotNull { entry ->
-                    val pieces = listOfNotNull(
-                        entry.chapterTitle.takeIf(String::isNotBlank),
+                val latest = rows.maxByOrNull { it.sceneOrder } ?: rows.lastOrNull()
+                latest?.let { entry ->
+                    val title = entry.chapterTitle.ifBlank { "第${entry.chapter + 1}章" }
+                    val body = entry.summary
+                        .replace(Regex("(?i)appearance=|clothing=|expression=|action=|relationships=|evidence="), "")
+                        .replace(Regex("(?i)before:|after:|evidence:"), "")
+                        .replace(Regex(";\\s*"), "；")
+                        .trim(' ', ';', '；')
+                    val extra = listOfNotNull(
                         entry.location.takeIf(String::isNotBlank)?.let { "地点：$it" },
-                        entry.peoplePositions.takeIf(String::isNotBlank)?.let { "动作：$it" },
-                        entry.summary.takeIf(String::isNotBlank),
-                        entry.stateChanges.takeIf(String::isNotBlank)?.let { "变化：$it" },
-                    )
-                    pieces.joinToString("；").takeIf(String::isNotBlank)
-                }.distinct().joinToString("\n")
+                        entry.peoplePositions.takeIf(String::isNotBlank)?.let { "人物动作：$it" },
+                        entry.stateChanges.takeIf(String::isNotBlank)?.let { "事件变化：$it" },
+                    ).joinToString("；")
+                    listOfNotNull(
+                        title,
+                        listOfNotNull(body.takeIf(String::isNotBlank)?.let { "事件摘要：$it" }, extra.takeIf(String::isNotBlank))
+                            .joinToString("；").takeIf(String::isNotBlank),
+                    ).joinToString("：")
+                }.orEmpty()
             }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_chapter_storyline)) {
             ClickableSettingItem(
