@@ -195,7 +195,101 @@ class SceneMediaRepository(
     val visualRevision = visualRevisionState.asStateFlow()
 
     internal suspend fun visualProfiles(bookUrl: String): List<SceneVisualProfile> = withContext(Dispatchers.IO) {
+        hydrateVisualProfilesFromKnowledge(bookUrl)
         synchronized(visualLock) { readVisualProfiles(bookUrl) }
+    }
+
+    /** Idempotently carries existing book knowledge into the visual model without replacing manual visual fields. */
+    private suspend fun hydrateVisualProfilesFromKnowledge(bookUrl: String) {
+        val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
+            it.status != BookCharacterProfile.STATUS_DELETED && it.name.isNotBlank()
+        }
+        if (cards.isEmpty()) return
+        val hydrated = synchronized(visualLock) {
+            val before = readVisualProfiles(bookUrl)
+            val globalKeys = (before.flatMap { it.customAttributeNames + it.customAttributes.keys + it.manualCustomAttributes.keys } +
+                cards.flatMap { card -> parseLegacyCardTags(card.tagsJson).keys } +
+                listOf("年龄", "发型", "发色", "标准服装")).distinct().take(40)
+            val updated = before.toMutableList()
+            for (card in cards) {
+                val rawAliases = runCatching { json.decodeFromString<List<String>>(card.aliasesJson) }.getOrDefault(emptyList())
+                val relationHints = rawAliases.filter { it.startsWith("身份：") || it.startsWith("身份:") }
+                    .map { it.substringAfter(if (it.contains("：")) "：" else ":").trim() } +
+                    extractLegacyRelationshipSummary(card.summary)
+                val cleanAliases = rawAliases.filterNot { it.startsWith("身份：") || it.startsWith("身份:") }
+                    .filter(String::isNotBlank).distinct()
+                val existingIndex = updated.indexOfFirst { existing -> existing.matches(card.name) || card.name in existing.aliases }
+                if (existingIndex < 0) {
+                    updated += SceneVisualProfile(
+                        id = "knowledge-${card.id}",
+                        name = card.name,
+                        aliases = cleanAliases,
+                        firstChapter = 0,
+                        firstOffset = 0,
+                        evidence = "从本书已有角色档案导入：${card.name}",
+                        observed = card.appearance.trim().take(320),
+                        stableAppearance = card.appearance.trim().take(800),
+                        age = card.age.trim().take(80),
+                        gender = card.visualGender.trim().lowercase().takeIf { it in setOf("male", "female", "unknown") } ?: "unknown",
+                        race = "unknown",
+                        wardrobe = card.clothing.trim().take(160),
+                        wardrobeBaseline = card.clothing.trim().take(320),
+                        animeReference = card.animePrototype.trim().take(240),
+                        manualAppearance = card.appearance.trim().takeIf { card.source == BookCharacterProfile.SOURCE_USER && it.isNotBlank() },
+                        manualAnimeReference = card.animePrototype.trim().takeIf { card.source == BookCharacterProfile.SOURCE_USER && it.isNotBlank() },
+                        personality = card.personality.trim().take(600),
+                        relationships = relationHints.filter(String::isNotBlank).distinct().joinToString("; ").take(1000),
+                        customAttributeNames = globalKeys,
+                        customAttributes = parseLegacyCardTags(card.tagsJson),
+                    )
+                } else {
+                    val old = updated[existingIndex]
+                    updated[existingIndex] = old.copy(
+                        aliases = (old.aliases + cleanAliases).distinct(),
+                        stableAppearance = old.stableAppearance.ifBlank { card.appearance.trim().take(800) },
+                        observed = old.observed.ifBlank { card.appearance.trim().take(320) },
+                        age = old.age.ifBlank { card.age.trim().take(80) },
+                        gender = if (old.gender == "unknown") card.visualGender.trim().lowercase().takeIf { it in setOf("male", "female") } ?: old.gender else old.gender,
+                        wardrobe = old.wardrobe.ifBlank { card.clothing.trim().take(160) },
+                        wardrobeBaseline = old.wardrobeBaseline.ifBlank { card.clothing.trim().take(320) },
+                        animeReference = old.animeReference.ifBlank { card.animePrototype.trim().take(240) },
+                        manualAppearance = old.manualAppearance ?: card.appearance.trim().takeIf { card.source == BookCharacterProfile.SOURCE_USER && it.isNotBlank() },
+                        manualAnimeReference = old.manualAnimeReference ?: card.animePrototype.trim().takeIf { card.source == BookCharacterProfile.SOURCE_USER && it.isNotBlank() },
+                        personality = mergeVisualProfileNotes(old.personality, card.personality),
+                        relationships = mergeVisualProfileNotes(old.relationships, relationHints.filter(String::isNotBlank).joinToString("; ")),
+                        customAttributeNames = (old.customAttributeNames + globalKeys).distinct().take(40),
+                        customAttributes = old.customAttributes + parseLegacyCardTags(card.tagsJson),
+                    )
+                }
+            }
+            if (updated != before) writeVisualProfiles(bookUrl, updated)
+            updated.toList()
+        }
+        // The knowledge detail screen also displays these fields. Migrate old saved appearance data
+        // into its dedicated columns, but never replace a value the reader already edited.
+        for (card in cards) {
+            val visual = hydrated.singleOrNull { it.matches(card.name) } ?: continue
+            val migrated = card.copy(
+                visualGender = card.visualGender.ifBlank { visual.manualGender ?: visual.gender.takeIf { it != "unknown" }.orEmpty() },
+                age = card.age.ifBlank { visual.age },
+                appearance = card.appearance.ifBlank { visual.manualAppearance ?: visual.stableAppearance },
+                clothing = card.clothing.ifBlank { visual.wardrobeBaseline.ifBlank { visual.wardrobe } },
+                animePrototype = card.animePrototype.ifBlank { visual.manualAnimeReference ?: visual.animeReference },
+                personality = card.personality.ifBlank { visual.personality },
+            )
+            if (migrated != card) knowledge.upsertCharacterProfile(migrated)
+        }
+    }
+
+    private fun extractLegacyRelationshipSummary(summary: String): List<String> =
+        Regex("(?im)^(?:关系|身份)[:：]([^\\n]+)").findAll(summary).map { it.groupValues[1].trim() }.filter(String::isNotBlank).toList()
+
+    private fun parseLegacyCardTags(raw: String): Map<String, String> {
+        val values = runCatching { json.decodeFromString<List<String>>(raw) }.getOrDefault(emptyList())
+        return values.mapNotNull { item ->
+            val split = item.split(':', '：', limit = 2)
+            if (split.size == 2 && split[0].isNotBlank() && split[1].isNotBlank()) split[0].trim() to split[1].trim() else null
+        }.toMap().filterKeys { it.length <= 48 }.mapValues { it.value.take(240) }
     }
 
     override suspend fun profilesForComment(
