@@ -45,6 +45,8 @@ data class CharacterListItemUi(
     val tags: String,
     val animePrototype: String = "",
     val appearance: String = "",
+    val chapterCount: Int = 0,
+    val lineCount: Int = 0,
 )
 
 sealed interface CharacterListIntent {

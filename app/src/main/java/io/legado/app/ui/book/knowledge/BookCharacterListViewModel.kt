@@ -8,6 +8,7 @@ import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.help.readaloud.cast.CastProfileMirror
+import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.domain.usecase.IdentifyBookCharactersUseCase
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
@@ -47,6 +48,7 @@ class BookCharacterListViewModel(
     val effects = _effects.asSharedFlow()
 
     private var allProfiles: List<BookCharacterProfile> = emptyList()
+    private var castRowsById: Map<String, BookCastStore.BookCharacterRow> = emptyMap()
     private var identifiedCandidates: List<IdentifyBookCharactersUseCase.Candidate> = emptyList()
 
     init {
@@ -118,7 +120,11 @@ class BookCharacterListViewModel(
                     sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
                     // 配音角色与官方人物是同一批人：只有 cast_characters 行的老角色先补档案再列
                     CastProfileMirror.backfillAll(state.bookUrl)
-                    bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 200)
+                    val loaded = bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500)
+                    val rows = BookCastStore.rowsForBook(state.bookUrl).associateBy { it.id }
+                    castRowsById = rows
+                    ensureAutomaticRoles(loaded, rows)
+                    bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500)
                 }
                 applyFilter()
             } catch (e: CancellationException) {
@@ -155,7 +161,12 @@ class BookCharacterListViewModel(
                     profile.sceneItemPrompt,
                 ).any { it.contains(query, ignoreCase = true) }
             }
-            .sortedBy { ROLE_ORDER[it.role] ?: 99 }
+            .sortedWith(
+                compareByDescending<CharacterListItemUi> { it.lineCount }
+                    .thenByDescending { it.chapterCount }
+                    .thenBy { ROLE_ORDER[it.role] ?: 99 }
+                    .thenBy { it.name },
+            )
             .map { p ->
                 val tags = GSON.fromJsonArray<String>(p.tagsJson).getOrNull().orEmpty()
                 CharacterListItemUi(
@@ -167,9 +178,36 @@ class BookCharacterListViewModel(
                     tags = tags.joinToString(", "),
                     animePrototype = p.animePrototype,
                     appearance = p.appearance,
+                    chapterCount = castRowsById[p.id]?.chapterCount ?: 0,
+                    lineCount = castRowsById[p.id]?.lineCount ?: 0,
                 )
             }.toImmutableList()
         _uiState.update { it.copy(isLoading = false, characters = characters) }
+    }
+
+    private suspend fun ensureAutomaticRoles(
+        profiles: List<BookCharacterProfile>,
+        rows: Map<String, BookCastStore.BookCharacterRow>,
+    ) {
+        val ranked = profiles.sortedWith(
+            compareByDescending<BookCharacterProfile> { rows[it.id]?.lineCount ?: 0 }
+                .thenByDescending { rows[it.id]?.chapterCount ?: 0 }
+                .thenBy { it.name },
+        )
+        val male = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("male", true) }
+        val female = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("female", true) }
+        val updates = ranked.mapNotNull { profile ->
+            if (profile.role.isNotBlank()) return@mapNotNull null
+            val role = when {
+                profile in male && male.firstOrNull() == profile -> BookCharacterProfile.ROLE_MALE_LEAD
+                profile in male -> BookCharacterProfile.ROLE_MALE_SUPPORTING
+                profile in female && female.firstOrNull() == profile -> BookCharacterProfile.ROLE_FEMALE_LEAD
+                profile in female -> BookCharacterProfile.ROLE_FEMALE_SUPPORTING
+                else -> return@mapNotNull null
+            }
+            profile.copy(role = role, updatedAt = System.currentTimeMillis())
+        }
+        updates.forEach { bookKnowledgeGateway.upsertCharacterProfile(it) }
     }
 
     private fun loadPersistedCandidates() {

@@ -419,6 +419,13 @@ private fun CharacterListItem(
                         maxLines = if (expanded) Int.MAX_VALUE else 2,
                     )
                 }
+                if (character.lineCount > 0 || character.chapterCount > 0) {
+                    AnimatedTextLine(
+                        text = "配音：${character.lineCount}句 · ${character.chapterCount}章",
+                        style = LegadoTheme.typography.labelMedium,
+                        color = LegadoTheme.colorScheme.primary,
+                    )
+                }
                 if (expanded) {
                     if (character.appearance.isNotBlank()) AnimatedTextLine(character.appearance, color = LegadoTheme.colorScheme.onSurfaceVariant)
                     if (character.animePrototype.isNotBlank()) AnimatedTextLine("Anime/game: ${character.animePrototype}", color = LegadoTheme.colorScheme.onSurfaceVariant)

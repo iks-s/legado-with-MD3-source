@@ -87,7 +87,10 @@ class BookVoiceCastingViewModel(
                 }
                 profiles = liveProfiles
                 castRows = castRowsById
-                orphanRows = castingSources(liveProfiles, castRowsById).second
+                profiles = withContext(Dispatchers.IO) {
+                    ensureAutomaticRoles(profiles, castRows)
+                }
+                orphanRows = castingSources(profiles, castRowsById).second
                 combine(
                     voiceGateway.observeVoices(),
                     voiceGateway.observeBindings(bookUrl),
@@ -126,8 +129,9 @@ class BookVoiceCastingViewModel(
             // 拖过排序的（sortOrder > 0）就按用户排的那份走；没排过的排在后面，
             // 其中男女主 / 男女配默认置顶（角色档次 ordinal 小的在前），再按台词数、名字。
             compareBy<VoiceCastingItemUi> { if (it.sortOrder > 0) it.sortOrder else Int.MAX_VALUE }
-                .thenBy { castRoleTierOf(it.role).ordinal }
                 .thenByDescending { it.lineCount }
+                .thenByDescending { it.chapterCount }
+                .thenBy { castRoleTierOf(it.role).ordinal }
                 .thenBy { it.name }
         )
         val items = (specialItems + characterItems).map { item ->
@@ -167,6 +171,36 @@ class BookVoiceCastingViewModel(
                     .toImmutableList(),
             )
         }
+    }
+
+    private suspend fun ensureAutomaticRoles(
+        current: List<BookCharacterProfile>,
+        rows: Map<String, BookCastStore.BookCharacterRow>,
+    ): List<BookCharacterProfile> {
+        val ranked = current.sortedWith(
+            compareByDescending<BookCharacterProfile> { rows[it.id]?.lineCount ?: 0 }
+                .thenByDescending { rows[it.id]?.chapterCount ?: 0 }
+                .thenBy { it.name },
+        )
+        val male = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("male", true) }
+        val female = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("female", true) }
+        val updated = ranked.map { profile ->
+            if (profile.role.isNotBlank()) profile else {
+                val role = when {
+                    male.firstOrNull()?.id == profile.id -> BookCharacterProfile.ROLE_MALE_LEAD
+                    profile.id in male.drop(1).map { it.id } -> BookCharacterProfile.ROLE_MALE_SUPPORTING
+                    female.firstOrNull()?.id == profile.id -> BookCharacterProfile.ROLE_FEMALE_LEAD
+                    profile.id in female.drop(1).map { it.id } -> BookCharacterProfile.ROLE_FEMALE_SUPPORTING
+                    else -> ""
+                }
+                if (role.isBlank()) profile else profile.copy(role = role, updatedAt = System.currentTimeMillis())
+            }
+        }
+        updated.filter { it.role.isNotBlank() }.forEach { profile ->
+            val old = current.firstOrNull { it.id == profile.id }
+            if (old?.role != profile.role) bookKnowledgeGateway.upsertCharacterProfile(profile)
+        }
+        return updated
     }
 
     private fun specialItem(subject: String, kind: CastingSubjectKind): VoiceCastingItemUi {

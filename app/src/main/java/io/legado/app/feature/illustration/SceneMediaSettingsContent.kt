@@ -452,45 +452,6 @@ private fun SceneMediaCharacterSettingsContent(
     val book = bookUrl?.let(settings.bookSettings::get)
     val useProfiles = book?.useCharacterProfiles ?: settings.useCharacterProfiles
     val savedCharacterPrompt = book?.characterPrompt ?: settings.characterPrompt
-    val mergedCharacterPrompt = buildString {
-        append(savedCharacterPrompt)
-        state.characterReferences.forEach { reference ->
-            val details = listOfNotNull(
-                reference.animePrototype.takeIf(String::isNotBlank)?.let { "anime/game reference: $it" },
-                reference.appearance.takeIf(String::isNotBlank),
-                reference.clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
-                reference.sceneItemPrompt.takeIf(String::isNotBlank),
-            )
-            if (details.isNotEmpty() && !toString().contains("${reference.name}:")) {
-                append("\n${reference.name}: ${details.joinToString("; ")}")
-            }
-        }
-        state.visualProfiles.forEach { profile ->
-            val prompt = profile.manualPrompt ?: profile.displayPrompt
-            if (prompt.isNotBlank() && !toString().contains("${profile.name}:")) {
-                append("\n${profile.name}: $prompt")
-            }
-        }
-    }.trim()
-    var selectedProfile by rememberSaveable { mutableStateOf<String?>(null) }
-    var visualProfilesExpanded by rememberSaveable { mutableStateOf(true) }
-    var storyLineExpanded by rememberSaveable { mutableStateOf(false) }
-    val visualProfileSearch = rememberTextFieldState()
-    val profile = state.visualProfiles.firstOrNull { it.id == selectedProfile }
-    if (profile != null && bookUrl != null) {
-        SceneVisualProfileDialog(
-            state = state,
-            profile = profile,
-            onIntent = onIntent,
-            onDismiss = { selectedProfile = null },
-
-            onAppearance = { onIntent(SceneMediaIntent.EditVisualProfileAppearance(bookUrl, profile.id, it)) },
-            onState = { values -> onIntent(SceneMediaIntent.EditVisualProfileState(bookUrl, profile.id, values[0], values[1], "", "", values[2])) },
-            onResetState = { onIntent(SceneMediaIntent.ResetVisualProfileState(bookUrl, profile.id)) },
-
-
-        )
-    }
     SplicedColumnGroup(title = stringResource(R.string.scene_media_character_options)) {
         SwitchSettingItem(
             title = stringResource(R.string.scene_media_character_profiles),
@@ -510,69 +471,9 @@ private fun SceneMediaCharacterSettingsContent(
             enabled = useProfiles,
             onCheckedChange = { onIntent(SceneMediaIntent.AutoVisualProfiles(it)) },
         )
-        SceneMediaPromptField(
-            state, stringResource(R.string.scene_media_character_prompt), mergedCharacterPrompt, onIntent,
-            onSave = { onIntent(SceneMediaIntent.CharacterPrompt(it)) },
-        )
         AppText(stringResource(R.string.scene_media_prompt_layers_title), modifier = Modifier.padding(16.dp))
         AppText(stringResource(R.string.scene_media_prompt_layers_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-    }
-    if (bookUrl != null) {
-        val chapterStoryline = state.chapterStorylines.sortedByDescending { it.chapterIndex }
-        SplicedColumnGroup(title = stringResource(R.string.scene_media_chapter_storyline)) {
-            ClickableSettingItem(
-                title = stringResource(if (storyLineExpanded) R.string.scene_media_chapter_storyline_hide else R.string.scene_media_chapter_storyline_show),
-                description = stringResource(R.string.scene_media_chapter_storyline_desc),
-                onClick = { storyLineExpanded = !storyLineExpanded },
-            )
-            if (storyLineExpanded) {
-                chapterStoryline.forEach { story ->
-                    SelectionContainer {
-                        AppText("${story.chapterTitle}：${story.summary}", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-                    }
-                }
-            }
-        }
-        SplicedColumnGroup(title = stringResource(R.string.scene_media_visual_profiles)) {
-            ClickableSettingItem(
-                title = stringResource(R.string.scene_media_visual_profiles),
-                description = stringResource(R.string.scene_media_visual_profile_count, state.visualProfiles.size),
-                onClick = { visualProfilesExpanded = !visualProfilesExpanded },
-            )
-            if (visualProfilesExpanded) {
-                AppTextField(
-                    state = visualProfileSearch,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    label = stringResource(R.string.scene_media_visual_profile_search),
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                )
-                val query = visualProfileSearch.text.toString().trim()
-                val visibleProfiles = state.visualProfiles.filter { item ->
-                    query.isBlank() || listOfNotNull(
-                        item.name, item.race, item.manualGender ?: item.gender, item.animeReference,
-                        item.observed, item.assumptions, item.stableAppearance, item.displayPrompt,
-                        item.currentClothing, item.currentExpression, item.currentItemState,
-                        item.timeline.joinToString(" ") { it.summary + " " + it.stateChanges },
-                    ).any { it.contains(query, ignoreCase = true) }
-                }
-                if (visibleProfiles.isEmpty()) AppText(stringResource(R.string.scene_media_visual_profiles_empty), modifier = Modifier.padding(16.dp))
-                visibleProfiles.forEach { item ->
-                    key(item.id) {
-                        ClickableSettingItem(
-                            title = item.name,
-                            description = listOfNotNull(
-                                item.animeReference?.takeIf(String::isNotBlank)?.let { stringResource(R.string.scene_media_visual_profile_anime_reference, it) },
-                                item.observed.takeIf(String::isNotBlank)?.take(100),
-                                if (item.edited) stringResource(R.string.scene_media_visual_profile_edited)
-                                else stringResource(R.string.scene_media_visual_profile_source, item.chapterIndex + 1),
-                            ).joinToString("\n"),
-                            onClick = { selectedProfile = item.id },
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
