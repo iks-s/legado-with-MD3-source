@@ -202,6 +202,16 @@ private fun CharacterDetailContent(
             onValueChange = { onIntent(CharacterDetailIntent.SetSummary(it)) },
             multiline = true,
         )
+        val avatarTag = state.tags.firstOrNull { it.startsWith("头像提示词：") }
+        KnowledgeEditFieldCard(
+            label = stringResource(R.string.character_avatar_prompt),
+            value = avatarTag?.substringAfter("头像提示词：").orEmpty(),
+            onValueChange = { value ->
+                avatarTag?.let { onIntent(CharacterDetailIntent.RemoveTag(it)) }
+                if (value.isNotBlank()) onIntent(CharacterDetailIntent.AddTag("头像提示词：${value.trim()}"))
+            },
+            multiline = true,
+        )
         KnowledgeEditFieldCard(
             label = stringResource(R.string.character_visual_gender),
             value = state.visualGender,

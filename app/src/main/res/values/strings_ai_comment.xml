@@ -20,7 +20,7 @@
     <string name="feature_ai_comment_random">随机选择启用风格</string>
     <string name="feature_ai_comment_random_selected">当前：随机风格</string>
     <string name="feature_ai_comment_generate">生成 3 条 AI 段评及模拟互动</string>
-    <string name="feature_ai_comment_empty">当前段落还没有段评。开启自动生成后，随阅读为当前半章生成。</string>
+    <string name="feature_ai_comment_empty">当前段落还没有段评。可以生成当前段落或整章段评。</string>
     <string name="feature_ai_comment_ai_badge">AI 生成</string>
     <string name="feature_ai_comment_simulated_likes">模拟赞 · %1$d</string>
     <string name="feature_ai_comment_simulated_reply">AI 模拟回复：%1$s</string>
@@ -70,5 +70,6 @@
     <string name="feature_ai_comment_auto_hint">随阅读为整章生成（挑最精彩的段落），并预取下一章；已缓存的范围不重复请求；失败不会自动重试。互动由 AI 模拟并保存在本机。</string>
     <string name="feature_ai_comment_settings">段评设置</string>
     <string name="feature_ai_comment_settings_entry">设置</string>
+    <string name="feature_ai_comment_generate_current">生成当前段评</string>
     <string name="feature_ai_comment_close">关闭段评</string>
 </resources>

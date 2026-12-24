@@ -1409,6 +1409,7 @@ sealed interface ReadBookSheet {
     ) : ReadBookSheet
     data class AiComment(
         val target: io.legado.app.domain.model.AiCommentTarget,
+        val chapterTargets: List<io.legado.app.domain.model.AiCommentTarget> = emptyList(),
         val discussionOnly: Boolean = false,
         val settings: Boolean = false,
     ) : ReadBookSheet

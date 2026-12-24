@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.domain.model.AiCommentReplyRole
+import io.legado.app.domain.model.AiCommentContextScope
 import io.legado.app.domain.model.AiCommentStyle
 import io.legado.app.ui.theme.LegadoTheme
 
@@ -42,6 +43,16 @@ fun AiCommentScreen(
                 stringResource(R.string.ai_comment_title), Modifier.weight(1f),
                 style = LegadoTheme.typography.titleMedium,
             )
+            if (compact) {
+                TextButton(onClick = { onIntent(AiCommentIntent.Generate()) }, enabled = !state.busy) {
+                    Text(stringResource(R.string.feature_ai_comment_generate_current))
+                }
+                onOpenSettings?.let { open ->
+                    TextButton(onClick = open, enabled = !state.busy) {
+                        Text(stringResource(R.string.feature_ai_comment_settings_entry))
+                    }
+                }
+            }
         }
         Column(
             Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState())
@@ -60,18 +71,31 @@ fun AiCommentScreen(
                 }
                 Text(stringResource(R.string.feature_ai_comment_auto_hint), style = LegadoTheme.typography.bodySmall)
                 CommentsPerParagraphPicker(state, onIntent)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(
+                        onClick = { onIntent(AiCommentIntent.Generate()) },
+                        enabled = !state.busy,
+                    ) { Text(stringResource(R.string.feature_ai_comment_generate_current)) }
+                    TextButton(
+                        onClick = { onIntent(AiCommentIntent.GenerateBatch(AiCommentContextScope.FULL_CHAPTER, null)) },
+                        enabled = !state.busy && state.chapterAvailable,
+                    ) { Text(stringResource(R.string.feature_ai_comment_generate_chapter)) }
+                }
+                Text(stringResource(R.string.feature_ai_comment_scope_hint), style = LegadoTheme.typography.bodySmall)
             }
-            if (state.loading) CircularProgressIndicator()
-            state.error?.let { failure ->
-                Text(stringResource(failure.resourceId()), color = LegadoTheme.colorScheme.error)
-            }
-            if (!state.loading && state.comments.isEmpty()) {
-                Text(stringResource(R.string.feature_ai_comment_empty), style = LegadoTheme.typography.bodyMedium)
-            }
-            state.comments.forEachIndexed { index, comment ->
-                if (index > 0) HorizontalDivider()
-                AiCommentCard(comment, state.busy, showAiBadge = !compact, characterMode = comment.style == AiCommentStyle.CHARACTER) {
-                    onIntent(AiCommentIntent.ToggleLike(comment.id))
+            if (compact) {
+                if (state.loading) CircularProgressIndicator()
+                state.error?.let { failure ->
+                    Text(stringResource(failure.resourceId()), color = LegadoTheme.colorScheme.error)
+                }
+                if (!state.loading && state.comments.isEmpty()) {
+                    Text(stringResource(R.string.feature_ai_comment_empty), style = LegadoTheme.typography.bodyMedium)
+                }
+                state.comments.forEachIndexed { index, comment ->
+                    if (index > 0) HorizontalDivider()
+                    AiCommentCard(comment, state.busy, showAiBadge = false, characterMode = comment.style == AiCommentStyle.CHARACTER) {
+                        onIntent(AiCommentIntent.ToggleLike(comment.id))
+                    }
                 }
             }
             if (!compact) {

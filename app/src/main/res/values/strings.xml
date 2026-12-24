@@ -3072,6 +3072,7 @@
     <string name="character_clothing">Clothing</string>
     <string name="character_anime_prototype">Anime / game design reference</string>
     <string name="character_scene_item_prompt">Scene visual prompt</string>
+    <string name="character_avatar_prompt">Character avatar prompt</string>
     <string name="character_events">Events</string>
     <string name="character_events_empty">No events yet</string>
     <string name="character_relations">Relations</string>

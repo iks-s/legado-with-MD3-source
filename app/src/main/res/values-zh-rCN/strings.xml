@@ -3059,6 +3059,7 @@
     <string name="character_clothing">服装</string>
     <string name="character_anime_prototype">动漫 / 游戏形象参考</string>
     <string name="character_scene_item_prompt">场景视觉提示</string>
+    <string name="character_avatar_prompt">人物头像提示词</string>
     <string name="character_events">事记</string>
     <string name="character_events_empty">还没有事记</string>
     <string name="character_relations">人物关系</string>

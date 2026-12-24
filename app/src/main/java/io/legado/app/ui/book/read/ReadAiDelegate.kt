@@ -189,14 +189,18 @@ class ReadAiDelegate(
             return
         }
         host.closeReadMenu()
-        host.setActiveSheet(ReadBookSheet.AiComment(target = io.legado.app.domain.model.AiCommentTarget(
+        val target = io.legado.app.domain.model.AiCommentTarget(
             bookUrl = book.bookUrl,
             bookName = book.name,
             chapterIndex = chapterIndex,
             paragraphIndex = paragraph?.ordinal,
             characterOffset = paragraph?.start ?: position.coerceAtLeast(0),
             paragraphText = text,
-        ), discussionOnly = intent.discussionOnly, settings = intent.settings))
+        )
+        val chapterTargets = input?.source?.let { source ->
+            io.legado.app.feature.reader.core.source.aiCommentTargets(book.bookUrl, book.name)
+        }.orEmpty()
+        host.setActiveSheet(ReadBookSheet.AiComment(target, chapterTargets, intent.discussionOnly, intent.settings))
     }
 
     fun generateParagraphImage(intent: ReadBookIntent.GenerateParagraphImage) {

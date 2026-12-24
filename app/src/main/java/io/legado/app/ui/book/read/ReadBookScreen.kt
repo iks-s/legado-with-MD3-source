@@ -472,6 +472,7 @@ private fun ReadBookSheetContent(
     if (aiComment != null) {
         // The route owns back dispatch for all reader overlays.
         io.legado.app.feature.aicomment.AiCommentPanel(
+            fullScreen = aiComment.settings,
             onDismissOutside = dismissSheet(aiComment),
             onSwipeDown = dismissSheet(aiComment),
         ) {
@@ -482,7 +483,8 @@ private fun ReadBookSheetContent(
                 chapterIndex = target.chapterIndex,
                 paragraphIndex = target.paragraphIndex,
                 characterOffset = target.characterOffset,
-                paragraphText = target.paragraphText,
+                 paragraphText = target.paragraphText,
+                 chapterTargets = aiComment.chapterTargets,
                 discussionOnly = aiComment.discussionOnly,
                 // 设置模式：整页配置（含自动生成开关），关掉后仍能从菜单再进。
                 embedded = !aiComment.settings,

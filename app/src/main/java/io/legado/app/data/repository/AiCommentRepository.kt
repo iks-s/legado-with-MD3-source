@@ -48,6 +48,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonPrimitive
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -715,13 +717,28 @@ class AiCommentRepository(
         )
         val cards = knowledge.getCharacterProfiles(target.bookUrl, 30)
             .filter { it.status == io.legado.app.data.entities.BookCharacterProfile.STATUS_ACTIVE }
+        val relations = knowledge.getBookCharacterRelations(target.bookUrl, 200)
+        val names = cards.associateBy { it.id }
         return visual.map { profile ->
             val card = cards.firstOrNull { it.name == profile.name || it.name in profile.aliases }
+            val avatarPrompt = card?.let { current ->
+                runCatching { Json.parseToJsonElement(current.tagsJson).jsonArray.map { it.jsonPrimitive.content } }
+                    .getOrDefault(emptyList()).firstOrNull { it.startsWith("头像提示词：") || it.startsWith("avatarPrompt:") }
+                    ?.let { tag -> tag.substringAfter(if (tag.startsWith("头像提示词：")) "头像提示词：" else "avatarPrompt:").trim() }
+            }.orEmpty()
+            val relationText = card?.let { current ->
+                relations.filter { it.fromCharacterId == current.id || it.toCharacterId == current.id }.mapNotNull { relation ->
+                    val otherId = if (relation.fromCharacterId == current.id) relation.toCharacterId else relation.fromCharacterId
+                    val other = names[otherId]?.name ?: return@mapNotNull null
+                    val direction = if (relation.fromCharacterId == current.id) "对 $other" else "$other 对"
+                    "$direction：${relation.relationType} ${relation.attitude} ${relation.summary}".trim()
+                }.distinct().joinToString("；")
+            }.orEmpty()
             profile.copy(
                 role = listOf(profile.role, card?.role.orEmpty()).filter(String::isNotBlank).distinct().joinToString("; "),
-                personality = listOf(profile.personality, card?.personality.orEmpty(), card?.summary.orEmpty())
+                personality = listOf(profile.personality, card?.personality.orEmpty(), card?.summary.orEmpty(), relationText)
                     .filter(String::isNotBlank).distinct().joinToString("; "),
-                stableAppearance = listOf(profile.stableAppearance, card?.appearance.orEmpty(), card?.clothing.orEmpty())
+                stableAppearance = listOf(profile.stableAppearance, card?.appearance.orEmpty(), card?.clothing.orEmpty(), avatarPrompt)
                     .filter(String::isNotBlank).distinct().joinToString("; "),
                 animeReference = listOf(profile.animeReference, card?.animePrototype.orEmpty()).filter(String::isNotBlank).distinct().joinToString("; "),
             )

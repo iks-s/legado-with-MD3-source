@@ -33,13 +33,14 @@ import io.legado.app.ui.theme.LegadoTheme
  */
 @Composable
 internal fun AiCommentPanel(
+    fullScreen: Boolean = false,
     onDismissOutside: () -> Unit = {},
     onSwipeDown: () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
     Box(Modifier.fillMaxSize()) {
         Surface(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.BottomCenter)
+            modifier = Modifier.fillMaxWidth().fillMaxHeight(if (fullScreen) 1f else 0.5f).align(Alignment.BottomCenter)
                 .pointerInput(Unit) {
                     // Join hit testing even in blank areas so the lower reader sibling cannot
                     // receive those gestures. Do not consume events belonging to child controls.
@@ -78,7 +79,7 @@ internal fun AiCommentPanel(
                 Box(Modifier.fillMaxWidth().weight(1f)) { content() }
             }
         }
-        Box(
+        if (!fullScreen) Box(
             Modifier.fillMaxWidth().fillMaxHeight(0.5f).align(Alignment.TopCenter)
                 .pointerInput(onDismissOutside) {
                     awaitPointerEventScope {
