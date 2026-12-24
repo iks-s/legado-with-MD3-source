@@ -1,5 +1,6 @@
 package io.legado.app.ui.book.read
 
+import io.legado.app.feature.reader.core.source.aiCommentTargets
 import android.content.Context
 import io.legado.app.R
 import io.legado.app.data.entities.AiArtifact
@@ -198,7 +199,7 @@ class ReadAiDelegate(
             paragraphText = text,
         )
         val chapterTargets = input?.source?.let { source ->
-            io.legado.app.feature.reader.core.source.aiCommentTargets(book.bookUrl, book.name)
+            source.aiCommentTargets(book.bookUrl, book.name)
         }.orEmpty()
         host.setActiveSheet(ReadBookSheet.AiComment(target, chapterTargets, intent.discussionOnly, intent.settings))
     }

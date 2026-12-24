@@ -207,7 +207,7 @@ private fun CharacterDetailContent(
             label = stringResource(R.string.character_avatar_prompt),
             value = avatarTag?.substringAfter("头像提示词：").orEmpty(),
             onValueChange = { value ->
-                avatarTag?.let { onIntent(CharacterDetailIntent.RemoveTag(it)) }
+                avatarTag?.let { tag -> onIntent(CharacterDetailIntent.RemoveTag(state.tags.indexOf(tag))) }
                 if (value.isNotBlank()) onIntent(CharacterDetailIntent.AddTag("头像提示词：${value.trim()}"))
             },
             multiline = true,
