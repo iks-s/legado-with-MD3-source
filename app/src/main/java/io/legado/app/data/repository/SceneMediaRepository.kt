@@ -2005,7 +2005,7 @@ class SceneMediaRepository(
                     eventStatus = "scene state updated",
                 )).takeLast(32)
             } else profile.timeline
-            val state = SceneVisualState(chapterIndex, chapterText.indexOf(evidence).coerceAtLeast(0), evidence, proposal.clothing.take(160), proposal.expression.take(160), proposal.weather.take(160), proposal.lighting.take(160), proposal.itemState.take(160), proposal.action.take(160), proposal.location.take(160)).takeIf { it.promptText().isNotBlank() }
+            val state = SceneVisualState(chapterIndex, chapterText.indexOf(evidence).coerceAtLeast(0), evidence, proposal.clothing.take(160), proposal.expression.take(160), proposal.explicitClothingChange, proposal.weather.take(160), proposal.lighting.take(160), proposal.itemState.take(160), proposal.action.take(160), proposal.location.take(160)).takeIf { it.promptText().isNotBlank() }
             writeVisualProfiles(bookUrl, entries.map { current ->
                 if (current.id != profileId) current else current.copy(
                      gender = if (current.gender == "unknown") proposal.gender.trim().lowercase().takeIf { it == "male" || it == "female" } ?: current.gender else current.gender,
