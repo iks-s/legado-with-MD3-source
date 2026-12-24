@@ -15,6 +15,7 @@ import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.BookCharacterEvent
 import io.legado.app.data.entities.BookCharacterRelation
+import io.legado.app.data.entities.BookKnowledgeEntry
 import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
@@ -184,15 +185,64 @@ class SceneMediaRepository(
     private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
 
     private val visualLock = Any()
+    private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
-        runCatching { AtomicFile(storylineFile(bookUrl)).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
+        val entries = knowledge.searchKnowledgeEntries(
+            bookUrl = bookUrl,
+            query = "",
+            type = BookKnowledgeEntry.TYPE_TIMELINE,
+            chapterIndex = null,
+            limit = 200,
+        )
+        val fromKnowledge = entries.mapNotNull { entry ->
+            runCatching { json.decodeFromString<SceneChapterStoryline>(entry.content) }.getOrNull()
+        }.sortedByDescending { it.chapterIndex }
+        if (fromKnowledge.isNotEmpty()) return@withContext fromKnowledge
+        // One-time compatibility migration for the old private storyline file.
+        runCatching {
+            AtomicFile(storylineFile(bookUrl)).openRead().use {
+                json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters
+            }
+        }.getOrDefault(emptyList()).also { legacy ->
+            legacy.forEach { storyline ->
+                knowledge.upsertKnowledgeEntry(
+                    BookKnowledgeEntry(
+                        id = "scene-storyline-${digest(bookUrl + "|" + storyline.chapterIndex)}",
+                        bookUrl = bookUrl,
+                        type = BookKnowledgeEntry.TYPE_TIMELINE,
+                        title = storyline.chapterTitle,
+                        content = json.encodeToString(storyline),
+                        scopeStartChapter = storyline.chapterIndex,
+                        scopeEndChapter = storyline.chapterIndex,
+                        source = BookCharacterProfile.SOURCE_IMPORT,
+                        confidence = 0.8f,
+                        evidenceJson = GSON.toJson(listOfNotNull(storyline.evidence.takeIf(String::isNotBlank))),
+                    )
+                )
+            }
+        }
     }
     private suspend fun saveChapterStoryline(bookUrl: String, chapter: Int, title: String, draft: SceneChapterStorylineDraft) {
         val file = storylineFile(bookUrl)
-        val existing = runCatching { AtomicFile(file).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
+        val existing = chapterStorylines(bookUrl)
         val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation, draft.characterNames.distinct())).sortedByDescending { it.chapterIndex }.take(200)
         atomicWrite(file) { it.write(json.encodeToString(StorylineBook(bookUrl, next)).encodeToByteArray()) }
+        val storyline = next.first { it.chapterIndex == chapter }
+        knowledge.upsertKnowledgeEntry(
+            BookKnowledgeEntry(
+                id = "scene-storyline-${digest(bookUrl + "|" + chapter)}",
+                bookUrl = bookUrl,
+                type = BookKnowledgeEntry.TYPE_TIMELINE,
+                title = storyline.chapterTitle,
+                content = json.encodeToString(storyline),
+                scopeStartChapter = chapter,
+                scopeEndChapter = chapter,
+                source = BookCharacterProfile.SOURCE_AI,
+                confidence = 0.85f,
+                evidenceJson = GSON.toJson(listOfNotNull(storyline.evidence.takeIf(String::isNotBlank))),
+            )
+        )
         syncStorylineEvents(bookUrl, next.filter { it.chapterIndex == chapter })
     }
 
@@ -258,10 +308,8 @@ class SceneMediaRepository(
     val visualRevision = visualRevisionState.asStateFlow()
 
     internal suspend fun visualProfiles(bookUrl: String): List<SceneVisualProfile> = withContext(Dispatchers.IO) {
-        hydrateVisualProfilesFromKnowledge(bookUrl)
-        val profiles = synchronized(visualLock) { readVisualProfiles(bookUrl) }
-        syncVisualProfilesToKnowledge(bookUrl, profiles)
-        profiles
+        migrateLegacyVisualProfilesToKnowledge(bookUrl)
+        knowledgeVisualProfiles(bookUrl)
     }
 
     internal suspend fun syncKnowledgeModels(bookUrl: String) {
@@ -271,6 +319,72 @@ class SceneMediaRepository(
             syncStorylineEvents(bookUrl, chapterStorylines(bookUrl))
             syncLegacyTimelineEvents(bookUrl, profiles)
             atomicWrite(migrationMarker) { it.write("done".encodeToByteArray()) }
+        }
+    }
+
+    private suspend fun migrateLegacyVisualProfilesToKnowledge(bookUrl: String) {
+        if (visualKnowledgeMigrationFile(bookUrl).isFile) return
+        val legacy = synchronized(visualLock) { readVisualProfiles(bookUrl) }
+        if (legacy.isNotEmpty()) {
+            hydrateVisualProfilesFromKnowledge(bookUrl)
+            syncVisualProfilesToKnowledge(bookUrl, legacy)
+        }
+        atomicWrite(visualKnowledgeMigrationFile(bookUrl)) { it.write("knowledge is canonical".encodeToByteArray()) }
+    }
+
+    private suspend fun knowledgeVisualProfiles(bookUrl: String): List<SceneVisualProfile> {
+        val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
+            it.status != BookCharacterProfile.STATUS_DELETED && it.name.isNotBlank()
+        }
+        if (cards.isEmpty()) return emptyList()
+        val relations = knowledge.getBookCharacterRelations(bookUrl, 500)
+        val names = cards.associateBy { it.id }
+        return cards.map { card ->
+            val aliases = runCatching { json.decodeFromString<List<String>>(card.aliasesJson) }.getOrDefault(emptyList())
+            val tags = runCatching { json.decodeFromString<List<String>>(card.tagsJson) }.getOrDefault(emptyList())
+            val attributes = tags.mapNotNull { tag ->
+                val parts = tag.split(':', '：', limit = 2)
+                if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) parts[0].trim() to parts[1].trim() else null
+            }.toMap()
+            val linkedRelations = relations.filter {
+                it.fromCharacterId == card.id || it.toCharacterId == card.id
+            }.mapNotNull { relation ->
+                val otherId = if (relation.fromCharacterId == card.id) relation.toCharacterId else relation.fromCharacterId
+                val other = names[otherId]?.name ?: return@mapNotNull null
+                val direction = if (relation.fromCharacterId == card.id) "对 $other" else "$other 对"
+                "$direction：${relation.relationType}${relation.attitude.takeIf(String::isNotBlank)?.let { "（$it）" }.orEmpty()} ${relation.summary}".trim()
+            }.distinct()
+            val events = knowledge.getCharacterEvents(bookUrl, card.id, null, 80)
+            val firstChapter = events.mapNotNull { it.chapterIndex }.minOrNull() ?: 0
+            SceneVisualProfile(
+                id = card.id,
+                name = card.name,
+                aliases = aliases,
+                firstChapter = firstChapter,
+                firstOffset = 0,
+                evidence = events.firstOrNull()?.content.orEmpty(),
+                observed = card.appearance,
+                stableAppearance = card.appearance,
+                age = card.age,
+                wardrobeBaseline = card.clothing,
+                wardrobe = card.clothing,
+                personality = card.personality,
+                relationships = (linkedRelations + card.summary.takeIf(String::isNotBlank).orEmpty()).filter(String::isNotBlank).joinToString("；"),
+                animeReference = card.animePrototype,
+                gender = card.visualGender.ifBlank { "unknown" },
+                customAttributeNames = attributes.keys.toList(),
+                customAttributes = attributes,
+                manualPrompt = card.sceneItemPrompt.takeIf(String::isNotBlank),
+                timeline = events.map { event ->
+                    SceneVisualTimelineEntry(
+                        chapter = event.chapterIndex ?: firstChapter,
+                        chapterTitle = event.chapterTitle,
+                        summary = event.content,
+                        evidence = runCatching { json.decodeFromString<List<String>>(event.evidenceJson).firstOrNull().orEmpty() }.getOrDefault(""),
+                        stateChanges = event.content,
+                    )
+                },
+            )
         }
     }
 
@@ -598,14 +712,16 @@ class SceneMediaRepository(
             val candidates = json.decodeFromString<VisualResponse>(extractJsonObject(response)).visualProfiles
             val storyline = json.decodeFromString<VisualResponse>(extractJsonObject(response)).chapterStoryline
             storyline?.takeIf { it.summary.isNotBlank() }?.let { saveChapterStoryline(bookUrl, chapter, it.chapterTitle, it) }
-            val changed = synchronized(visualLock) {
-                val existing = readVisualProfiles(bookUrl)
-                val merged = mergeSceneVisualProfiles(existing, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine)
-                (merged != existing).also { changed -> if (changed) writeVisualProfiles(bookUrl, merged) }
+            val existingProfiles = synchronized(visualLock) { readVisualProfiles(bookUrl) }
+            val mergedProfiles = synchronized(visualLock) {
+                val merged = mergeSceneVisualProfiles(existingProfiles, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine)
+                if (merged != existingProfiles) writeVisualProfiles(bookUrl, merged)
+                merged
             }
+            syncVisualProfilesToKnowledge(bookUrl, mergedProfiles)
             syncVisualProfileRelationships(bookUrl, chapter, content, candidates)
             if (scheduleDeep) scheduleDeepProfileWindow(bookUrl, chapter)
-            changed
+            mergedProfiles != existingProfiles
         }
 
     /** Persist evidence-backed visual profile relation proposals in the book-scoped relation table. */
@@ -1659,6 +1775,7 @@ class SceneMediaRepository(
                         options = options,
                         positiveRules = positiveRules,
                         negativeRules = negativeRules,
+                        storyline = chapterStorylines(book.bookUrl).firstOrNull { it.chapterIndex == chapter.index },
                     )
                     val formatInstruction = if (options.promptFormat == io.legado.app.domain.model.SceneMediaPromptFormat.TAGS)
                         "Write both fields as concise comma-separated English tags, without prose sentences."
@@ -1983,6 +2100,7 @@ class SceneMediaRepository(
         }
         val visualRules = if (paragraph == null && options.useCharacterProfiles && options.autoVisualProfiles) VISUAL_RULES
             else "Return visualProfiles:[]; automatic visual profile discovery is disabled."
+        val knowledgeStoryline = chapterStorylines(book.bookUrl).firstOrNull { it.chapterIndex == chapter.index }
         val selectionRules = if (paragraph == null) options.sceneSelectionPrompt
             else "The chapter field contains exactly the user-selected paragraph. Illustrate only this paragraph; do not choose another scene or invent events outside it."
         val input = buildJsonObject {
@@ -1998,6 +2116,11 @@ class SceneMediaRepository(
                     .distinct().take(40),
             ))
             put("bookVisualStyle", world?.visualStyle.orEmpty())
+            put("knowledgeChapterStoryline", knowledgeStoryline?.let { json.encodeToJsonElement(it) } ?: "")
+            put("knowledgeEvents", json.encodeToJsonElement(
+                visuals.flatMap { it.timeline }.filter { it.chapter == chapter.index }
+                    .map { mapOf("title" to it.chapterTitle, "summary" to it.summary, "changes" to it.stateChanges, "evidence" to it.evidence) },
+            ))
             put("visualTimeline", visuals.flatMap { it.timeline }.takeLast(32).joinToString("\n") { entry ->
                 "chapter ${entry.chapter}: ${entry.summary}; changes: ${entry.stateChanges}"
             })
@@ -2256,6 +2379,7 @@ class SceneMediaRepository(
                 relationshipUpdates = proposal.relationshipUpdates,
             )
         }
+        syncVisualProfilesToKnowledge(bookUrl, synchronized(visualLock) { readVisualProfiles(bookUrl) })
         relationCandidate?.let { syncVisualProfileRelationships(bookUrl, chapterIndex, chapterText, listOf(it)) }
     }
 
@@ -2523,6 +2647,7 @@ class SceneMediaRepository(
         options: SceneMediaSettings,
         positiveRules: List<String>,
         negativeRules: List<String>,
+        storyline: SceneChapterStoryline?,
     ): String = buildJsonObject {
         put("chapterTitle", chapterTitle)
         put("selectedExcerpt", plan.anchor)
@@ -2544,6 +2669,7 @@ class SceneMediaRepository(
         put("positiveRules", json.encodeToJsonElement(positiveRules))
         put("negativeRules", json.encodeToJsonElement(negativeRules))
         put("promptFormat", options.promptFormat.name)
+        put("knowledgeChapterStoryline", storyline?.let { json.encodeToJsonElement(it) } ?: "")
     }.toString()
 
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
