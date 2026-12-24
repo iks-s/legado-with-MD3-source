@@ -115,6 +115,7 @@ data class SceneMediaUiState(
     val models: ImmutableList<SceneMediaModelOption> = persistentListOf(),
     val tasks: ImmutableList<SceneMediaTaskUi> = persistentListOf(),
     val visualProfiles: ImmutableList<SceneVisualProfileUi> = persistentListOf(),
+    val chapterStorylines: ImmutableList<SceneChapterStoryline> = persistentListOf(),
     val characterReferences: ImmutableList<SceneCharacterReferenceUi> = persistentListOf(),
     val generatingVisualProfiles: Boolean = false,
     val deepVisualProgress: io.legado.app.domain.model.SceneMediaDeepProfileProgress = io.legado.app.domain.model.SceneMediaDeepProfileProgress(),
@@ -413,6 +414,7 @@ class SceneMediaViewModel(
     private fun refreshVisualProfiles(bookUrl: String) {
         viewModelScope.launch {
             val profiles = repository.visualProfiles(bookUrl)
+            val storylines = repository.chapterStorylines(bookUrl)
             if (targetBook.value.url != bookUrl) return@launch
             val chapter = targetBook.value.chapterIndex ?: Int.MAX_VALUE
             val characterReferences = repository.characterReferences(bookUrl).map { profile ->
@@ -431,7 +433,7 @@ class SceneMediaViewModel(
                 SceneMediaWorldStyleUi(style.genre, style.summary, style.visualStyle, style.edited)
             }
             _uiState.update { state ->
-                state.copy(characterReferences = characterReferences, worldStyle = worldStyle, visualProfiles = profiles.map { profile ->
+                state.copy(characterReferences = characterReferences, worldStyle = worldStyle, chapterStorylines = storylines.toImmutableList(), visualProfiles = profiles.map { profile ->
                     val currentState = profile.dynamicStates.filter { it.chapter < chapter || it.chapter == chapter && it.offset <= Int.MAX_VALUE }
                         .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
                     SceneVisualProfileUi(

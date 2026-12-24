@@ -519,31 +519,7 @@ private fun SceneMediaCharacterSettingsContent(
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
     }
     if (bookUrl != null) {
-        val chapterStoryline = state.visualProfiles.flatMap { profile ->
-            profile.timeline.map { entry -> entry.chapter to entry }
-        }.groupBy({ it.first }, { it.second })
-            .toSortedMap(reverseOrder())
-            .mapValues { (_, rows) ->
-                val latest = rows.lastOrNull()
-                latest?.let { entry ->
-                    val title = entry.chapterTitle.ifBlank { "第${entry.chapter + 1}章" }
-                    val body = entry.summary
-                        .replace(Regex("(?i)appearance=|clothing=|expression=|action=|relationships=|evidence="), "")
-                        .replace(Regex("(?i)before:|after:|evidence:"), "")
-                        .replace(Regex(";\\s*"), "；")
-                        .trim(' ', ';', '；')
-                    val extra = listOfNotNull(
-                        entry.location.takeIf(String::isNotBlank)?.let { "地点：$it" },
-                        entry.peoplePositions.takeIf(String::isNotBlank)?.let { "人物动作：$it" },
-                        entry.stateChanges.takeIf(String::isNotBlank)?.let { "事件变化：$it" },
-                    ).joinToString("；")
-                    listOfNotNull(
-                        title,
-                        listOfNotNull(body.takeIf(String::isNotBlank)?.let { "事件摘要：$it" }, extra.takeIf(String::isNotBlank))
-                            .joinToString("；").takeIf(String::isNotBlank),
-                    ).joinToString("：")
-                }.orEmpty()
-            }
+        val chapterStoryline = state.chapterStorylines.sortedByDescending { it.chapterIndex }
         SplicedColumnGroup(title = stringResource(R.string.scene_media_chapter_storyline)) {
             ClickableSettingItem(
                 title = stringResource(if (storyLineExpanded) R.string.scene_media_chapter_storyline_hide else R.string.scene_media_chapter_storyline_show),
@@ -551,9 +527,9 @@ private fun SceneMediaCharacterSettingsContent(
                 onClick = { storyLineExpanded = !storyLineExpanded },
             )
             if (storyLineExpanded) {
-                chapterStoryline.forEach { (chapter, summary) ->
+                chapterStoryline.forEach { story ->
                     SelectionContainer {
-                        AppText(summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                        AppText("${story.chapterTitle}：${story.summary}", modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                     }
                 }
             }

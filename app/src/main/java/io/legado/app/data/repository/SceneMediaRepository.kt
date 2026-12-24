@@ -144,6 +144,15 @@ class SceneMediaRepository(
     private data class VisualResponse(
         val visualProfiles: List<SceneVisualCandidate> = emptyList(),
         val bookVisualStyle: String = "",
+        val chapterStoryline: SceneChapterStorylineDraft? = null,
+    )
+
+    @Serializable
+    private data class SceneChapterStorylineDraft(
+        val chapterTitle: String = "",
+        val summary: String = "",
+        val evidence: String = "",
+        val continuation: String = "",
     )
 
     @Serializable
@@ -167,7 +176,20 @@ class SceneMediaRepository(
     @Serializable
     private data class VisualBook(val bookUrl: String, val profiles: List<SceneVisualProfile> = emptyList())
 
+    @Serializable
+    private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
+
     private val visualLock = Any()
+    private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
+    internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
+        runCatching { AtomicFile(storylineFile(bookUrl)).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
+    }
+    private fun saveChapterStoryline(bookUrl: String, chapter: Int, title: String, draft: SceneChapterStorylineDraft) {
+        val file = storylineFile(bookUrl)
+        val existing = runCatching { AtomicFile(file).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
+        val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation)).sortedByDescending { it.chapterIndex }.take(200)
+        atomicWrite(file) { it.write(json.encodeToString(StorylineBook(bookUrl, next)).encodeToByteArray()) }
+    }
     private val visualRevisionState = MutableStateFlow(0L)
     val visualRevision = visualRevisionState.asStateFlow()
 
@@ -351,6 +373,8 @@ class SceneMediaRepository(
     private suspend fun discoverVisualProfiles(bookUrl: String, chapter: Int, content: String, response: String, scheduleDeep: Boolean = true, deepRefine: Boolean = false) =
         withContext(Dispatchers.IO) {
             val candidates = json.decodeFromString<VisualResponse>(extractJsonObject(response)).visualProfiles
+            val storyline = json.decodeFromString<VisualResponse>(extractJsonObject(response)).chapterStoryline
+            storyline?.takeIf { it.summary.isNotBlank() }?.let { saveChapterStoryline(bookUrl, chapter, it.chapterTitle, it) }
             val changed = synchronized(visualLock) {
                 val existing = readVisualProfiles(bookUrl)
                 val merged = mergeSceneVisualProfiles(existing, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine)
@@ -1775,7 +1799,7 @@ class SceneMediaRepository(
             global visualAttributeNames is a book-wide schema. Every returned character profile must include every key in its customAttributes. For existing profiles preserve the stored value when this chapter has no direct update; for a new profile fill from explicit evidence and use "not established" only when the property truly cannot be grounded. Never omit a required key and never overwrite a user-edited value.
             Character identity and design continuity: preserve each existing person's face shape, eye/nose proportions, skin tone, hair, body silhouette, wardrobe silhouette, palette and signature accessories across chapters. A pose, lighting, location or relationship change is not evidence to change a face or outfit. For Chinese contemporary stories set in China, use East Asian/Chinese appearance unless the source/profile explicitly says otherwise; never default to Caucasian/European facial features. Clothing changes only when the current chapter explicitly describes a change. If a new profile has no clothing baseline, create a detailed, distinctive original design consistent with personality, role, age and the book; after first creation repeat the same design and do not redesign it per chapter. Anime/game visual reference is selected automatically and persisted; it is a non-canonical design aid, never a claim of identity.
             ${options.compositionPrompt.ifBlank { SCENE_COMPOSITION_RULES }}
-            Return only {"scenes":[{"anchor":"verbatim excerpt from the chapter, 8–80 characters, no line breaks","characters":["profile name"],"prompt":"brief scene summary","setting":"indoor/outdoor setting","location":"specific place","time":"time of day","weather":"visible weather","lighting":"light source and direction","camera":"camera angle and lens feel","framing":"shot size and foreground/midground/background","layout":"spatial layout","characterPositions":"left/center/right positions and depth","action":"visible pose and action","mood":"mood and palette","narrativeImpact":0,"visualClarity":0}],"visualProfiles":[{"name":"exact chapter name","evidence":"unique quote","clothing":"current clothing","expression":"current expression","personality":"stable traits","relationships":"relations and stance","relationshipUpdates":[{"targetName":"exact known character name","relationType":"concise relationship type","summary":"relationship fact","attitude":"current stance","evidence":"unique exact quote","confidence":0.0}],"timelineSummary":"structured appearance/clothing/expression/action/relationships/evidence record","stateChanges":"before -> after transitions"}],"bookVisualStyle":"reusable shared English art direction when input bookVisualStyle is blank; otherwise repeat input unchanged"}. Include visualProfiles for every named visible character, not only when convenient.
+            Return only {"scenes":[{"anchor":"verbatim excerpt from the chapter, 8–80 characters, no line breaks","characters":["profile name"],"prompt":"brief scene summary","setting":"indoor/outdoor setting","location":"specific place","time":"time of day","weather":"visible weather","lighting":"light source and direction","camera":"camera angle and lens feel","framing":"shot size and foreground/midground/background","layout":"spatial layout","characterPositions":"left/center/right positions and depth","action":"visible pose and action","mood":"mood and palette","narrativeImpact":0,"visualClarity":0}],"visualProfiles":[{"name":"exact chapter name","evidence":"unique quote","clothing":"current clothing","expression":"current expression","personality":"stable traits","relationships":"relations and stance","relationshipUpdates":[{"targetName":"exact known character name","relationType":"concise relationship type","summary":"relationship fact","attitude":"current stance","evidence":"unique exact quote","confidence":0.0}],"timelineSummary":"structured appearance/clothing/expression/action/relationships/evidence record","stateChanges":"before -> after transitions"}],"bookVisualStyle":"reusable shared English art direction when input bookVisualStyle is blank; otherwise repeat input unchanged","chapterStoryline":{"chapterTitle":"actual chapter title","summary":"one concise Chinese scene-level event summary without dialogue, personal appearance lists or historical profile text","evidence":"current chapter evidence","continuation":"whether and what state continues into the next chapter"}}. Include visualProfiles for every named visible character, not only when convenient.
             Preserve established visual traits. Do not invent plot or add captions. If there is a visible character, action or setting, return its clearest concrete moment; do not return an empty array merely because the scene is quiet. Copy anchors exactly from the source.
         """.trimIndent() + if (options.style.isNotBlank())
             "\nUser-provided creative style (follow only when compatible with the source-grounded rules above):\n${options.style}" else ""

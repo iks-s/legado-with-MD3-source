@@ -46,6 +46,18 @@ data class SceneMediaDeepProfileProgress(
     val error: String? = null,
 )
 
+@Stable
+@Serializable
+data class SceneChapterStoryline(
+    val bookUrl: String,
+    val chapterIndex: Int,
+    val chapterTitle: String,
+    val summary: String,
+    val evidence: String = "",
+    val continuation: String = "",
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
 @Serializable
 enum class SceneMediaPromptTarget { ALL, MALE, FEMALE }
 
