@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.domain.gateway.BookKnowledgeGateway
+import io.legado.app.data.repository.SceneMediaRepository
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import splitties.init.appCtx
 class BookEventListViewModel(
     bookUrl: String,
     private val bookKnowledgeGateway: BookKnowledgeGateway,
+    private val sceneMediaRepository: SceneMediaRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -57,6 +59,7 @@ class BookEventListViewModel(
             _uiState.update { it.copy(isLoading = true) }
             try {
                 val events = withContext(Dispatchers.IO) {
+                    sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
                     bookKnowledgeGateway.getCharacterEvents(
                         bookUrl = state.bookUrl,
                         characterId = null,

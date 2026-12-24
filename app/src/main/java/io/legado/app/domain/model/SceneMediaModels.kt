@@ -55,6 +55,7 @@ data class SceneChapterStoryline(
     val summary: String,
     val evidence: String = "",
     val continuation: String = "",
+    val characterNames: List<String> = emptyList(),
     val updatedAt: Long = System.currentTimeMillis(),
 )
 

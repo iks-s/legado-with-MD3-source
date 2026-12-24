@@ -6,6 +6,7 @@ import io.legado.app.R
 import io.legado.app.data.entities.AiArtifact
 import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.domain.gateway.BookKnowledgeGateway
+import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.help.readaloud.cast.CastProfileMirror
 import io.legado.app.domain.usecase.IdentifyBookCharactersUseCase
 import io.legado.app.utils.GSON
@@ -34,6 +35,7 @@ class BookCharacterListViewModel(
     bookUrl: String,
     private val bookKnowledgeGateway: BookKnowledgeGateway,
     private val identifyBookCharacters: IdentifyBookCharactersUseCase,
+    private val sceneMediaRepository: SceneMediaRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -113,6 +115,7 @@ class BookCharacterListViewModel(
             _uiState.update { it.copy(isLoading = true) }
             try {
                 allProfiles = withContext(Dispatchers.IO) {
+                    sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
                     // 配音角色与官方人物是同一批人：只有 cast_characters 行的老角色先补档案再列
                     CastProfileMirror.backfillAll(state.bookUrl)
                     bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 200)

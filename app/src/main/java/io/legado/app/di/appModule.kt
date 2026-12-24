@@ -799,6 +799,7 @@ val appModule = module {
             bookUrl = bookUrl,
             bookKnowledgeGateway = get(),
             identifyBookCharacters = get(),
+            sceneMediaRepository = get(),
         )
     }
     viewModel { (bookUrl: String) ->
@@ -831,6 +832,7 @@ val appModule = module {
         BookEventListViewModel(
             bookUrl = bookUrl,
             bookKnowledgeGateway = get(),
+            sceneMediaRepository = get(),
         )
     }
     viewModel { (bookUrl: String, eventId: String?) ->

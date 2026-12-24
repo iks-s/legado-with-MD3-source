@@ -13,6 +13,7 @@ import com.google.gson.JsonObject
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookCharacterProfile
+import io.legado.app.data.entities.BookCharacterEvent
 import io.legado.app.data.entities.BookCharacterRelation
 import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.GSON
@@ -154,6 +155,7 @@ class SceneMediaRepository(
         val summary: String = "",
         val evidence: String = "",
         val continuation: String = "",
+        val characterNames: List<String> = emptyList(),
     )
 
     @Serializable
@@ -185,18 +187,141 @@ class SceneMediaRepository(
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
         runCatching { AtomicFile(storylineFile(bookUrl)).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
     }
-    private fun saveChapterStoryline(bookUrl: String, chapter: Int, title: String, draft: SceneChapterStorylineDraft) {
+    private suspend fun saveChapterStoryline(bookUrl: String, chapter: Int, title: String, draft: SceneChapterStorylineDraft) {
         val file = storylineFile(bookUrl)
         val existing = runCatching { AtomicFile(file).openRead().use { json.decodeFromString<StorylineBook>(it.readBytes().decodeToString()).chapters } }.getOrDefault(emptyList())
-        val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation)).sortedByDescending { it.chapterIndex }.take(200)
+        val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation, draft.characterNames.distinct())).sortedByDescending { it.chapterIndex }.take(200)
         atomicWrite(file) { it.write(json.encodeToString(StorylineBook(bookUrl, next)).encodeToByteArray()) }
+        syncStorylineEvents(bookUrl, next.filter { it.chapterIndex == chapter })
+    }
+
+    private suspend fun syncStorylineEvents(bookUrl: String, storylines: List<SceneChapterStoryline>) {
+        if (storylines.isEmpty()) return
+        val profiles = knowledge.getCharacterProfiles(bookUrl, 500)
+        for (storyline in storylines) {
+            val involved = profiles.filter { profile ->
+                val aliases = runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }.getOrDefault(emptyList())
+                storyline.characterNames.any { name -> name.equals(profile.name, true) || aliases.any { it.equals(name, true) } } ||
+                    (storyline.characterNames.isEmpty() && profile.name.isNotBlank() && (profile.name in storyline.summary || profile.name in storyline.evidence))
+            }
+            for (profile in involved) {
+                knowledge.upsertCharacterEvent(
+                    BookCharacterEvent(
+                        id = "scene-${digest(bookUrl + "|" + storyline.chapterIndex + "|" + profile.id)}",
+                        bookUrl = bookUrl,
+                        characterId = profile.id,
+                        chapterIndex = storyline.chapterIndex,
+                        chapterTitle = storyline.chapterTitle,
+                        eventTimeText = storyline.continuation,
+                        content = storyline.summary.trim(),
+                        importance = 2,
+                        evidenceJson = GSON.toJson(listOfNotNull(storyline.evidence.takeIf(String::isNotBlank))),
+                        source = BookCharacterProfile.SOURCE_AI,
+                        confidence = 0.8f,
+                    )
+                )
+            }
+        }
+    }
+
+    private suspend fun syncLegacyTimelineEvents(bookUrl: String, visuals: List<SceneVisualProfile>) {
+        val cards = knowledge.getCharacterProfiles(bookUrl, 500)
+        for (visual in visuals) {
+            val card = cards.firstOrNull { it.name.equals(visual.name, true) || it.name in visual.aliases } ?: continue
+            for (entry in visual.timeline) {
+                val change = entry.stateChanges.trim()
+                val evidence = entry.evidence.trim()
+                if (change.isBlank() && evidence.isBlank()) continue
+                val content = listOfNotNull(
+                    change.takeIf(String::isNotBlank)?.let { "事件变化：$it" },
+                    evidence.takeIf(String::isNotBlank)?.let { "原文依据：$it" },
+                ).joinToString("\n")
+                knowledge.upsertCharacterEvent(
+                    BookCharacterEvent(
+                        id = "scene-${digest(bookUrl + "|" + entry.chapter + "|" + card.id)}",
+                        bookUrl = bookUrl,
+                        characterId = card.id,
+                        chapterIndex = entry.chapter,
+                        chapterTitle = entry.chapterTitle.ifBlank { "第${entry.chapter + 1}章" },
+                        content = content,
+                        importance = 1,
+                        evidenceJson = GSON.toJson(listOfNotNull(evidence.takeIf(String::isNotBlank))),
+                        source = BookCharacterProfile.SOURCE_AI,
+                        confidence = 0.65f,
+                    )
+                )
+            }
+        }
     }
     private val visualRevisionState = MutableStateFlow(0L)
     val visualRevision = visualRevisionState.asStateFlow()
 
     internal suspend fun visualProfiles(bookUrl: String): List<SceneVisualProfile> = withContext(Dispatchers.IO) {
         hydrateVisualProfilesFromKnowledge(bookUrl)
-        synchronized(visualLock) { readVisualProfiles(bookUrl) }
+        val profiles = synchronized(visualLock) { readVisualProfiles(bookUrl) }
+        syncVisualProfilesToKnowledge(bookUrl, profiles)
+        profiles
+    }
+
+    internal suspend fun syncKnowledgeModels(bookUrl: String) {
+        val profiles = visualProfiles(bookUrl)
+        val migrationMarker = File(directory, "knowledge-events-${digest(bookUrl)}.v1")
+        if (!migrationMarker.isFile) {
+            syncStorylineEvents(bookUrl, chapterStorylines(bookUrl))
+            syncLegacyTimelineEvents(bookUrl, profiles)
+            atomicWrite(migrationMarker) { it.write("done".encodeToByteArray()) }
+        }
+    }
+
+    private suspend fun syncVisualProfilesToKnowledge(bookUrl: String, visuals: List<SceneVisualProfile>) {
+        val existing = knowledge.getCharacterProfiles(bookUrl, 500).toMutableList()
+        for (visual in visuals) {
+            if (visual.kind != KIND_CHARACTER || visual.name.isBlank()) continue
+            val index = existing.indexOfFirst { it.name.equals(visual.name, true) || it.name in visual.aliases || visual.name in runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }
+            val old = existing.getOrNull(index)
+            val gender = visual.manualGender ?: visual.gender.takeIf { it == "male" || it == "female" }.orEmpty()
+            val tags = visual.customAttributes.map { (key, value) -> "$key：$value" }
+            val latestState = visual.dynamicStates.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
+            val outfit = visual.manualCustomAttributes["标准服装"]
+                ?: visual.wardrobeBaseline.ifBlank { visual.wardrobe.ifBlank { latestState?.clothing.orEmpty() } }
+            val summary = listOfNotNull(
+                visual.personality.takeIf(String::isNotBlank)?.let { "性格：$it" },
+                visual.relationships.takeIf(String::isNotBlank)?.let { "关系：$it" },
+            ).joinToString("\n")
+            val merged = if (old == null) {
+                BookCharacterProfile(
+                    id = "scene-${digest(bookUrl + "|" + visual.id)}",
+                    bookUrl = bookUrl,
+                    name = visual.name.trim(),
+                    aliasesJson = GSON.toJson(visual.aliases.distinct()),
+                    tagsJson = GSON.toJson(tags),
+                    voiceGender = when (gender) { "male" -> BookCharacterProfile.VOICE_GENDER_MALE; "female" -> BookCharacterProfile.VOICE_GENDER_FEMALE; else -> BookCharacterProfile.VOICE_GENDER_UNKNOWN },
+                    visualGender = gender,
+                    age = visual.age,
+                    appearance = visual.manualAppearance ?: visual.stableAppearance.ifBlank { visual.observed },
+                    clothing = outfit,
+                    animePrototype = visual.manualAnimeReference ?: visual.animeReference,
+                    personality = visual.personality,
+                    summary = summary,
+                    sceneItemPrompt = visual.manualPrompt ?: visual.promptAt(latestState?.chapter ?: visual.firstChapter),
+                    status = BookCharacterProfile.STATUS_ACTIVE,
+                    source = BookCharacterProfile.SOURCE_AI,
+                )
+            } else old.copy(
+                aliasesJson = if (old.aliasesJson == "[]") GSON.toJson(visual.aliases.distinct()) else old.aliasesJson,
+                tagsJson = if (old.tagsJson == "[]") GSON.toJson(tags) else old.tagsJson,
+                visualGender = old.visualGender.ifBlank { gender },
+                age = old.age.ifBlank { visual.age },
+                appearance = old.appearance.ifBlank { visual.manualAppearance ?: visual.stableAppearance.ifBlank { visual.observed } },
+                clothing = old.clothing.ifBlank { outfit },
+                animePrototype = old.animePrototype.ifBlank { visual.manualAnimeReference ?: visual.animeReference },
+                personality = old.personality.ifBlank { visual.personality },
+                summary = old.summary.ifBlank { summary },
+                sceneItemPrompt = old.sceneItemPrompt.ifBlank { visual.manualPrompt ?: visual.promptAt(latestState?.chapter ?: visual.firstChapter) },
+            )
+            if (merged != old) knowledge.upsertCharacterProfile(merged)
+            if (old == null) existing += merged else existing[index] = merged
+        }
     }
 
     /** Idempotently carries existing book knowledge into the visual model without replacing manual visual fields. */
@@ -1894,7 +2019,7 @@ class SceneMediaRepository(
             global visualAttributeNames is a book-wide schema. Every returned character profile must include every key in its customAttributes. For existing profiles preserve the stored value when this chapter has no direct update; for a new profile fill from explicit evidence and use "not established" only when the property truly cannot be grounded. Never omit a required key and never overwrite a user-edited value.
             Character identity and design continuity: preserve each existing person's face shape, eye/nose proportions, skin tone, hair, body silhouette, wardrobe silhouette, palette and signature accessories across chapters. A pose, lighting, location or relationship change is not evidence to change a face or outfit. For Chinese contemporary stories set in China, use East Asian/Chinese appearance unless the source/profile explicitly says otherwise; never default to Caucasian/European facial features. Clothing changes only when the current chapter explicitly describes a change. If a new profile has no clothing baseline, create a detailed, distinctive original design consistent with personality, role, age and the book; after first creation repeat the same design and do not redesign it per chapter. Anime/game visual reference is selected automatically and persisted; it is a non-canonical design aid, never a claim of identity.
             ${options.compositionPrompt.ifBlank { SCENE_COMPOSITION_RULES }}
-            Return only {"scenes":[{"anchor":"verbatim excerpt from the chapter, 8–80 characters, no line breaks","characters":["profile name"],"prompt":"brief scene summary","setting":"indoor/outdoor setting","location":"specific place","time":"time of day","weather":"visible weather","lighting":"light source and direction","camera":"camera angle and lens feel","framing":"shot size and foreground/midground/background","layout":"spatial layout","characterPositions":"left/center/right positions and depth","action":"visible pose and action","mood":"mood and palette","narrativeImpact":0,"visualClarity":0}],"visualProfiles":[{"name":"exact chapter name","evidence":"unique quote","clothing":"current clothing","expression":"current expression","personality":"stable traits","relationships":"relations and stance","relationshipUpdates":[{"targetName":"exact known character name","relationType":"concise relationship type","summary":"relationship fact","attitude":"current stance","evidence":"unique exact quote","confidence":0.0}],"timelineSummary":"structured appearance/clothing/expression/action/relationships/evidence record","stateChanges":"before -> after transitions"}],"bookVisualStyle":"reusable shared English art direction when input bookVisualStyle is blank; otherwise repeat input unchanged","chapterStoryline":{"chapterTitle":"actual chapter title","summary":"one concise Chinese scene-level event summary without dialogue, personal appearance lists or historical profile text","evidence":"current chapter evidence","continuation":"whether and what state continues into the next chapter"}}. Include visualProfiles for every named visible character, not only when convenient.
+            Return only {"scenes":[{"anchor":"verbatim excerpt from the chapter, 8–80 characters, no line breaks","characters":["profile name"],"prompt":"brief scene summary","setting":"indoor/outdoor setting","location":"specific place","time":"time of day","weather":"visible weather","lighting":"light source and direction","camera":"camera angle and lens feel","framing":"shot size and foreground/midground/background","layout":"spatial layout","characterPositions":"left/center/right positions and depth","action":"visible pose and action","mood":"mood and palette","narrativeImpact":0,"visualClarity":0}],"visualProfiles":[{"name":"exact chapter name","evidence":"unique quote","clothing":"current clothing","expression":"current expression","personality":"stable traits","relationships":"relations and stance","relationshipUpdates":[{"targetName":"exact known character name","relationType":"concise relationship type","summary":"relationship fact","attitude":"current stance","evidence":"unique exact quote","confidence":0.0}],"timelineSummary":"structured appearance/clothing/expression/action/relationships/evidence record","stateChanges":"before -> after transitions"}],"bookVisualStyle":"reusable shared English art direction when input bookVisualStyle is blank; otherwise repeat input unchanged","chapterStoryline":{"chapterTitle":"actual chapter title","summary":"one concise Chinese scene-level event summary without dialogue, personal appearance lists or historical profile text","evidence":"current chapter evidence","continuation":"whether and what state continues into the next chapter","characterNames":["exact names from visualProfiles that participate in the event"]}}. Include visualProfiles for every named visible character, not only when convenient.
             Preserve established visual traits. Do not invent plot or add captions. If there is a visible character, action or setting, return its clearest concrete moment; do not return an empty array merely because the scene is quiet. Copy anchors exactly from the source.
         """.trimIndent() + if (options.style.isNotBlank())
             "\nUser-provided creative style (follow only when compatible with the source-grounded rules above):\n${options.style}" else ""
