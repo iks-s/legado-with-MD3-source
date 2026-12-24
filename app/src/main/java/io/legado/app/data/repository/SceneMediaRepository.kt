@@ -46,6 +46,7 @@ import io.legado.app.domain.model.SceneMediaPlan
 import io.legado.app.domain.model.SceneMediaPreset
 import io.legado.app.domain.model.SceneMediaSettings
 import io.legado.app.domain.model.SceneChapterStoryline
+import io.legado.app.domain.model.KIND_CHARACTER
 import io.legado.app.domain.model.SceneMediaDeepProfileProgress
 import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
 import io.legado.app.domain.model.SceneVisualProfile
