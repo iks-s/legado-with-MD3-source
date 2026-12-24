@@ -162,8 +162,8 @@ class BookCharacterListViewModel(
                 ).any { it.contains(query, ignoreCase = true) }
             }
             .sortedWith(
-                compareByDescending<CharacterListItemUi> { it.lineCount }
-                    .thenByDescending { it.chapterCount }
+                compareByDescending<BookCharacterProfile> { castRowsById[it.id]?.lineCount ?: 0 }
+                    .thenByDescending { castRowsById[it.id]?.chapterCount ?: 0 }
                     .thenBy { ROLE_ORDER[it.role] ?: 99 }
                     .thenBy { it.name },
             )
