@@ -884,7 +884,6 @@ class SceneMediaRepository(
                         val existing = list[index]
                         list[index] = incoming.copy(
                             id = existing.id,
-                            bookUrl = existing.bookUrl,
                             manualAppearance = existing.manualAppearance ?: incoming.manualAppearance,
                             manualPrompt = existing.manualPrompt ?: incoming.manualPrompt,
                             manualCustomAttributes = existing.manualCustomAttributes + incoming.manualCustomAttributes,
