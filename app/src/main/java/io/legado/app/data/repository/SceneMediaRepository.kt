@@ -281,6 +281,8 @@ class SceneMediaRepository(
             val old = existing.getOrNull(index)
             val gender = visual.manualGender ?: visual.gender.takeIf { it == "male" || it == "female" }.orEmpty()
             val tags = visual.customAttributes.map { (key, value) -> "$key：$value" }
+            val oldAliases = old?.let { runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }.orEmpty()
+            val oldTags = old?.let { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }.orEmpty()
             val latestState = visual.dynamicStates.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             val outfit = visual.manualCustomAttributes["标准服装"]
                 ?: visual.wardrobeBaseline.ifBlank { visual.wardrobe.ifBlank { latestState?.clothing.orEmpty() } }
@@ -308,8 +310,8 @@ class SceneMediaRepository(
                     source = BookCharacterProfile.SOURCE_AI,
                 )
             } else old.copy(
-                aliasesJson = if (old.aliasesJson == "[]") GSON.toJson(visual.aliases.distinct()) else old.aliasesJson,
-                tagsJson = if (old.tagsJson == "[]") GSON.toJson(tags) else old.tagsJson,
+                aliasesJson = GSON.toJson((oldAliases + visual.aliases).distinct()),
+                tagsJson = GSON.toJson((oldTags + tags).distinct()),
                 visualGender = old.visualGender.ifBlank { gender },
                 age = old.age.ifBlank { visual.age },
                 appearance = old.appearance.ifBlank { visual.manualAppearance ?: visual.stableAppearance.ifBlank { visual.observed } },

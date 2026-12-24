@@ -203,35 +203,35 @@ private fun CharacterDetailContent(
             multiline = true,
         )
         KnowledgeEditFieldCard(
-            label = "Visual gender",
+            label = stringResource(R.string.character_visual_gender),
             value = state.visualGender,
             onValueChange = { onIntent(CharacterDetailIntent.SetVisualGender(it)) },
         )
          KnowledgeEditFieldCard(
-             label = "Age",
+             label = stringResource(R.string.character_age),
              value = state.age,
              onValueChange = { onIntent(CharacterDetailIntent.SetAge(it)) },
          )
          KnowledgeEditFieldCard(
-             label = "Appearance",
+             label = stringResource(R.string.character_appearance),
              value = state.appearance,
              onValueChange = { onIntent(CharacterDetailIntent.SetAppearance(it)) },
              multiline = true,
          )
          KnowledgeEditFieldCard(
-             label = "Clothing",
+             label = stringResource(R.string.character_clothing),
              value = state.clothing,
              onValueChange = { onIntent(CharacterDetailIntent.SetClothing(it)) },
              multiline = true,
          )
          KnowledgeEditFieldCard(
-             label = "Anime prototype",
+             label = stringResource(R.string.character_anime_prototype),
              value = state.animePrototype,
              onValueChange = { onIntent(CharacterDetailIntent.SetAnimePrototype(it)) },
              multiline = true,
          )
          KnowledgeEditFieldCard(
-             label = "Scene item prompt",
+             label = stringResource(R.string.character_scene_item_prompt),
              value = state.sceneItemPrompt,
              onValueChange = { onIntent(CharacterDetailIntent.SetSceneItemPrompt(it)) },
              multiline = true,

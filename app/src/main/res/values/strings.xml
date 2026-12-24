@@ -3066,6 +3066,12 @@
     <string name="character_tags">Tags</string>
     <string name="character_personality">Personality</string>
     <string name="character_summary">Summary</string>
+    <string name="character_visual_gender">Visual gender</string>
+    <string name="character_age">Age</string>
+    <string name="character_appearance">Appearance</string>
+    <string name="character_clothing">Clothing</string>
+    <string name="character_anime_prototype">Anime / game design reference</string>
+    <string name="character_scene_item_prompt">Scene visual prompt</string>
     <string name="character_events">Events</string>
     <string name="character_events_empty">No events yet</string>
     <string name="character_relations">Relations</string>

@@ -3053,6 +3053,12 @@
     <string name="character_tags">标签</string>
     <string name="character_personality">性格</string>
     <string name="character_summary">简介</string>
+    <string name="character_visual_gender">视觉性别</string>
+    <string name="character_age">年龄</string>
+    <string name="character_appearance">外貌</string>
+    <string name="character_clothing">服装</string>
+    <string name="character_anime_prototype">动漫 / 游戏形象参考</string>
+    <string name="character_scene_item_prompt">场景视觉提示</string>
     <string name="character_events">事记</string>
     <string name="character_events_empty">还没有事记</string>
     <string name="character_relations">人物关系</string>
