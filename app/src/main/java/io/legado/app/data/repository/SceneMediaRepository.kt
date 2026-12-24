@@ -2116,7 +2116,7 @@ class SceneMediaRepository(
                     .distinct().take(40),
             ))
             put("bookVisualStyle", world?.visualStyle.orEmpty())
-            put("knowledgeChapterStoryline", knowledgeStoryline?.let { json.encodeToJsonElement(it) } ?: "")
+            put("knowledgeChapterStoryline", knowledgeStoryline?.let { json.encodeToString(it) } ?: "")
             put("knowledgeEvents", json.encodeToJsonElement(
                 visuals.flatMap { it.timeline }.filter { it.chapter == chapter.index }
                     .map { mapOf("title" to it.chapterTitle, "summary" to it.summary, "changes" to it.stateChanges, "evidence" to it.evidence) },
@@ -2669,7 +2669,7 @@ class SceneMediaRepository(
         put("positiveRules", json.encodeToJsonElement(positiveRules))
         put("negativeRules", json.encodeToJsonElement(negativeRules))
         put("promptFormat", options.promptFormat.name)
-        put("knowledgeChapterStoryline", storyline?.let { json.encodeToJsonElement(it) } ?: "")
+        put("knowledgeChapterStoryline", storyline?.let { json.encodeToString(it) } ?: "")
     }.toString()
 
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
