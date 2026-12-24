@@ -11,6 +11,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.FileDownload
+import androidx.compose.material.icons.filled.FileUpload
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -52,6 +54,7 @@ import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarNavigationButton
+import io.legado.app.ui.widget.components.topbar.TopBarActionButton
 import kotlinx.collections.immutable.persistentListOf
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -63,6 +66,8 @@ fun SceneMediaManagementScreen(
     onOpenVideo: ((String) -> Unit)? = null,
     onOpenPromptChat: ((String) -> Unit)? = null,
     onExportDiagnostics: (String, String) -> Unit,
+    onExportConfiguration: () -> Unit = {},
+    onImportConfiguration: () -> Unit = {},
 ) {
     var showResults by rememberSaveable { mutableStateOf(false) }
     val settingsList = rememberLazyListState()
@@ -75,6 +80,18 @@ fun SceneMediaManagementScreen(
                 title = stringResource(R.string.scene_media_title),
                 scrollBehavior = scrollBehavior,
                 navigationIcon = { TopBarNavigationButton(onClick = onBack) },
+                actions = {
+                    TopBarActionButton(
+                        onClick = onImportConfiguration,
+                        imageVector = androidx.compose.material.icons.Icons.Default.FileUpload,
+                        contentDescription = "导入生图配置",
+                    )
+                    TopBarActionButton(
+                        onClick = onExportConfiguration,
+                        imageVector = androidx.compose.material.icons.Icons.Default.FileDownload,
+                        contentDescription = "导出生图配置",
+                    )
+                },
             )
         },
     ) { innerPadding ->

@@ -208,6 +208,7 @@ sealed interface SceneMediaIntent {
     data object ClearFinishedTasks : SceneMediaIntent
     data class RetryTask(val key: String) : SceneMediaIntent
     data class ExportTaskDiagnostics(val key: String, val destination: Uri) : SceneMediaIntent
+    data class ImportConfiguration(val bytes: ByteArray) : SceneMediaIntent
     data object TestImage : SceneMediaIntent
     data class ImageSeed(val value: Long?) : SceneMediaIntent
     data class ImageAspectRatio(val value: String) : SceneMediaIntent
@@ -368,9 +369,22 @@ class SceneMediaViewModel(
             SceneMediaIntent.ClearFinishedTasks -> viewModelScope.launch { coordinator.clearFinishedTasks(); refreshHistory(targetBook.value.url) }
             is SceneMediaIntent.RetryTask -> coordinator.retryTask(intent.key)
             is SceneMediaIntent.ExportTaskDiagnostics -> exportTaskDiagnostics(intent)
+            is SceneMediaIntent.ImportConfiguration -> importConfiguration(intent.bytes)
             SceneMediaIntent.Retry -> coordinator.retryCurrentChapter()
             SceneMediaIntent.TestImage -> runImageTest()
             else -> Unit
+        }
+    }
+
+    suspend fun exportConfiguration(bookUrl: String, recentTasks: Int = 5): ByteArray =
+        repository.exportConfigurationZip(bookUrl, recentTasks)
+
+    private fun importConfiguration(bytes: ByteArray) {
+        val bookUrl = targetBook.value.url ?: return
+        viewModelScope.launch {
+            runCatching { repository.importConfigurationZip(bookUrl, bytes) }
+                .onSuccess { message -> _uiState.update { state -> state.copy(message = message) }; refreshVisualProfiles(bookUrl) }
+                .onFailure { error -> _uiState.update { it.copy(error = error.message.orEmpty()) } }
         }
     }
 

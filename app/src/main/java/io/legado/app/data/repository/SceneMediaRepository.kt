@@ -9,11 +9,13 @@ import android.os.StatFs
 import android.os.SystemClock
 import android.util.AtomicFile
 import android.util.Base64
+import com.google.gson.JsonObject
 import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.BookCharacterRelation
 import io.legado.app.data.entities.BookSource
+import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
 import io.legado.app.data.repository.ai.SceneMediaLocalException
 import io.legado.app.data.repository.ai.validatedImageSize
@@ -85,6 +87,8 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.ByteArrayOutputStream
+import java.util.zip.ZipInputStream
+import java.util.zip.ZipOutputStream
 import java.net.URL
 import java.security.MessageDigest
 import java.util.UUID
@@ -832,6 +836,79 @@ class SceneMediaRepository(
                 )
             }
             .sortedWith(compareByDescending<SceneMediaTaskRecord> { it.updatedAt }.thenBy { it.chapterIndex })
+    }
+
+    internal suspend fun exportConfigurationZip(bookUrl: String, recentTasks: Int = 5): ByteArray = withContext(Dispatchers.IO) {
+        val settingsSnapshot = scenePromptSettingsSnapshot(settings.settings.value, bookUrl, visualProfiles(bookUrl))
+        val relations = knowledge.getBookCharacterRelations(bookUrl, 200)
+        val records = taskRecords(bookUrl).sortedByDescending { it.updatedAt }.take(recentTasks.coerceIn(1, 20))
+        ByteArrayOutputStream().use { output ->
+            ZipOutputStream(output).use { zip ->
+                fun entry(name: String, text: String) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    zip.write(text.toByteArray())
+                    zip.closeEntry()
+                }
+                entry("manifest.json", GSON.toJson(mapOf("format" to "legado-scene-config", "version" to 1, "bookUrl" to bookUrl, "recentTasks" to records.size)))
+                entry("scene-settings.json", GSON.toJson(settingsSnapshot))
+                entry("visual-profiles.json", json.encodeToString(visualProfiles(bookUrl)))
+                entry("character-relations.json", GSON.toJson(relations))
+                records.forEach { record ->
+                    val task = task(record.key)
+                    entry("tasks/${record.key}.json", json.encodeToString(task))
+                }
+            }
+            output.toByteArray()
+        }
+    }
+
+    internal suspend fun importConfigurationZip(bookUrl: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
+        require(bytes.size <= 32 * 1024 * 1024) { "配置压缩包过大" }
+        val entries = mutableMapOf<String, ByteArray>()
+        ZipInputStream(bytes.inputStream()).use { zip ->
+            var item = zip.nextEntry
+            while (item != null) {
+                if (!item.isDirectory && item.name.length <= 240) entries[item.name] = zip.readBytes()
+                zip.closeEntry()
+                item = zip.nextEntry
+            }
+        }
+        val profileText = entries["visual-profiles.json"]?.decodeToString()
+        var profilesChanged = 0
+        if (!profileText.isNullOrBlank()) {
+            val imported = json.decodeFromString<List<SceneVisualProfile>>(profileText)
+            updateVisualProfiles(bookUrl) { current ->
+                imported.fold(current) { result, incoming ->
+                    val index = result.indexOfFirst { it.id == incoming.id || it.name == incoming.name }
+                    if (index < 0) result else result.toMutableList().also { list ->
+                        val existing = list[index]
+                        list[index] = incoming.copy(
+                            id = existing.id,
+                            bookUrl = existing.bookUrl,
+                            manualAppearance = existing.manualAppearance ?: incoming.manualAppearance,
+                            manualPrompt = existing.manualPrompt ?: incoming.manualPrompt,
+                            manualCustomAttributes = existing.manualCustomAttributes + incoming.manualCustomAttributes,
+                        )
+                        profilesChanged++
+                    }
+                }
+            }
+        }
+        val settingsText = entries["scene-settings.json"]?.decodeToString()
+        var settingsChanged = false
+        if (!settingsText.isNullOrBlank()) {
+            val root = GSON.fromJson(settingsText, JsonObject::class.java)
+            val global = root?.getAsJsonObject("global")
+            if (global != null) {
+                val patch = global.deepCopy()
+                settings.update { before ->
+                    val next = applyScenePromptSettingsPatch(before, bookUrl, patch)
+                    settingsChanged = next != before
+                    next
+                }
+            }
+        }
+        "导入完成：更新人物档案 $profilesChanged 条，设置${if (settingsChanged) "已更新" else "未变化"}；关系与历史请求日志已保留在压缩包中供 AI 参考。"
     }
 
     /** Keep the newest automatic generation plus the newest usable manual image for each paragraph. */
