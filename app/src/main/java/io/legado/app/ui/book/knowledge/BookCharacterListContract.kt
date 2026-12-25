@@ -60,6 +60,7 @@ sealed interface CharacterListIntent {
     data class SetRoleFilter(val role: String) : CharacterListIntent
     data class SetSearchQuery(val query: String) : CharacterListIntent
     data class SetCharacterVoice(val characterId: String, val voiceId: String) : CharacterListIntent
+    data object QuickOrganize : CharacterListIntent
     data class OpenCharacter(val characterId: String) : CharacterListIntent
     data object AddCharacter : CharacterListIntent
     data object OpenAiIdentify : CharacterListIntent

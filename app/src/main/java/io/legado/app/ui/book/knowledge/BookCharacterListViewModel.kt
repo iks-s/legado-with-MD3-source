@@ -80,6 +80,7 @@ class BookCharacterListViewModel(
                 applyFilter()
             }
             is CharacterListIntent.SetCharacterVoice -> setCharacterVoice(intent)
+            CharacterListIntent.QuickOrganize -> quickOrganize()
 
             is CharacterListIntent.OpenCharacter -> {
                 _effects.tryEmit(
@@ -183,6 +184,17 @@ class BookCharacterListViewModel(
                 confidence = 1f,
             ))
             load()
+        }
+    }
+
+    private fun quickOrganize() {
+        viewModelScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) { sceneMediaRepository.syncKnowledgeModels(_uiState.value.bookUrl) }
+                load()
+            }.onFailure { error ->
+                _effects.tryEmit(CharacterListEffect.ShowToast(error.message ?: appCtx.getString(R.string.load_failed)))
+            }
         }
     }
 

@@ -23,6 +23,7 @@ import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
 import io.legado.app.data.repository.ai.SceneMediaLocalException
 import io.legado.app.data.repository.ai.validatedImageSize
+import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.domain.gateway.AiImageGateway
 import io.legado.app.domain.gateway.AiCommentCharacterProfileGateway
 import io.legado.app.domain.gateway.AiProfileGateway
@@ -191,7 +192,7 @@ class SceneMediaRepository(
     private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
 
     private val visualLock = Any()
-    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v2")
+    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v3")
     private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
@@ -336,10 +337,15 @@ class SceneMediaRepository(
         deepProfileScope.launch {
             try {
                 val options = settings.settings.value.effectiveForBook(bookUrl)
-                val model = profilesApiModel(options.modelId) ?: return@launch
+                val model = profilesApiModel(options.modelId)
+                if (model == null) {
+                    avatarProgressState.value = KnowledgeAvatarProgress(bookUrl = bookUrl, active = false, error = "未配置可用的图片模型")
+                    return@launch
+                }
+                val castLines = BookCastStore.rowsForBook(bookUrl).associate { it.id to it.lineCount }
                 val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
                     it.status == BookCharacterProfile.STATUS_ACTIVE && it.avatarUri.isNullOrBlank() &&
-                        (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || it.personality.isNotBlank())
+                        (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || (castLines[it.id] ?: 0) >= 100)
                 }.take(8)
                 avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
                 cards.forEachIndexed { index, card ->
@@ -381,7 +387,8 @@ class SceneMediaRepository(
         val groups = profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
             .groupBy { canonicalKnowledgeCharacterName(it.name) }
         for ((_, group) in groups) {
-            val primary = group.maxByOrNull { profile ->
+            val canonical = canonicalKnowledgeCharacterName(group.first().name)
+            val primary = group.firstOrNull { it.name == canonical } ?: group.maxByOrNull { profile ->
                 listOf(profile.appearance, profile.clothing, profile.personality, profile.summary, profile.animePrototype)
                     .count(String::isNotBlank) * 1000L + profile.updatedAt
             } ?: continue
@@ -390,6 +397,7 @@ class SceneMediaRepository(
                 listOf(profile.name) + existing
             }.filterNot { it == primary.name }.distinct()
             val merged = primary.copy(
+                name = canonical,
                 aliasesJson = GSON.toJson((runCatching { json.decodeFromString<List<String>>(primary.aliasesJson) }.getOrDefault(emptyList()) + aliases).distinct()),
                 tagsJson = GSON.toJson((group.flatMap { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }).distinct()),
                 summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,

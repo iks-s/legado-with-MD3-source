@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Person
@@ -136,6 +137,11 @@ fun BookCharacterListScreen(
                         onClick = { onIntent(CharacterListIntent.OpenAiIdentify) },
                         imageVector = Icons.Default.Person,
                         contentDescription = stringResource(R.string.ai_identify_characters),
+                    )
+                    TopBarActionButton(
+                        onClick = { onIntent(CharacterListIntent.QuickOrganize) },
+                        imageVector = Icons.Default.AutoAwesome,
+                        contentDescription = "AI快速整理人物档案",
                     )
                 },
                 scrollBehavior = scrollBehavior,
@@ -326,6 +332,14 @@ private fun CharacterListContent(
                 AnimatedTextLine(
                     text = "头像生成：${state.avatarProgress.completed}/${state.avatarProgress.total} ${state.avatarProgress.currentName}",
                     color = LegadoTheme.colorScheme.primary,
+                )
+            }
+        }
+        state.avatarProgress.error?.let { error ->
+            item {
+                AnimatedTextLine(
+                    text = "头像生成失败：$error",
+                    color = LegadoTheme.colorScheme.error,
                 )
             }
         }
