@@ -1704,7 +1704,8 @@ class SceneMediaRepository(
                 throw SceneMediaLocalException(SceneMediaIssue.IMAGE_CONFIGURATION)
             }
             val referenceAllowed = options.kind == SceneMediaKind.IMAGE &&
-                AiImageModels.supportsEditing(mediaModel.provider.protocol, mediaModel.capabilities)
+                AiImageModels.supportsEditing(mediaModel.provider.protocol, mediaModel.capabilities) &&
+                !mediaModel.modelId.startsWith("agnes-image-", ignoreCase = true)
             when (options.kind) {
                 SceneMediaKind.IMAGE -> {
                     if (AiImageModels.editProtocol(mediaModel.provider.protocol) == null) {

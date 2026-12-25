@@ -56,6 +56,7 @@ internal class SceneMediaHttpException(
     val statusCode: Int,
     val issue: SceneMediaIssue?,
     val retryAfterMillis: Long? = null,
+    val providerDetail: String? = null,
 ) : IOException(httpDescription(statusCode, issue))
 
 /** Use an app-defined stage label, never user or provider text. */
@@ -70,7 +71,11 @@ private fun safeSceneMediaFailureDetail(error: Exception): String = when (error)
         "自动重试结束（共尝试${error.attempts.coerceIn(2, MAX_IMAGE_RETRY_ATTEMPTS)}次），最后失败：$cause"
     }
     is SceneMediaLocalException -> error.issue.description
-    is SceneMediaHttpException -> httpDescription(error.statusCode, error.issue)
+    is SceneMediaHttpException -> {
+        val base = httpDescription(error.statusCode, error.issue)
+        val detail = error.providerDetail?.replace(Regex("[\\r\\n]+"), " ")?.take(240)
+        if (detail.isNullOrBlank()) base else "$base：服务返回 $detail"
+    }
     is AiHttpException -> httpDescription(error.statusCode)
     is JsonParseException, is SerializationException -> SceneMediaIssue.INVALID_RESPONSE.description
     is InterruptedIOException, is TimeoutException -> "网络请求超时"
@@ -117,7 +122,7 @@ private fun isSafeStoredSceneMediaDetail(detail: String): Boolean {
 }
 
 private fun isSafeHttpFailureDetail(detail: String): Boolean {
-    val http = Regex("^HTTP ([0-9]{3})，(.+)$").matchEntire(detail) ?: return false
+    val http = Regex("^HTTP ([0-9]{3})，(.+?)(?:：服务返回 .+)?$").matchEntire(detail) ?: return false
     val code = http.groupValues[1].toIntOrNull() ?: return false
     return detail == httpDescription(code) || SceneMediaIssue.entries.any { detail == httpDescription(code, it) }
 }
@@ -137,6 +142,9 @@ private const val MAX_ERROR_BYTES = 8 * 1024L
 
 internal fun Response.sceneMediaHttpFailure(): SceneMediaHttpException {
     // Error diagnostics are best-effort. Never replace a known HTTP status with a read failure.
+    val rawDetail = if (body.contentLength() > MAX_ERROR_BYTES) null else try {
+        peekBody(MAX_ERROR_BYTES + 1).string().trim().take(1200).takeIf { it.isNotBlank() }
+    } catch (_: IOException) { null }
     val issue = if (body.contentLength() > MAX_ERROR_BYTES) null else try {
         val bytes = peekBody(MAX_ERROR_BYTES + 1).bytes()
         if (bytes.size > MAX_ERROR_BYTES) null else sceneMediaProviderIssue(parseSceneMediaJson(bytes))
@@ -145,7 +153,7 @@ internal fun Response.sceneMediaHttpFailure(): SceneMediaHttpException {
     } catch (_: SceneMediaLocalException) {
         null
     }
-    return SceneMediaHttpException(code, issue, boundedRetryAfterMillis(header("Retry-After")))
+    return SceneMediaHttpException(code, issue, boundedRetryAfterMillis(header("Retry-After")), rawDetail)
 }
 
 private fun boundedRetryAfterMillis(value: String?): Long? = value?.trim()?.toLongOrNull()
