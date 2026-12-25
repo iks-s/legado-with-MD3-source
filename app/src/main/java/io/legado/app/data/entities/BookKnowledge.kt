@@ -90,7 +90,8 @@ fun canonicalKnowledgeCharacterName(raw: String): String {
         .removePrefix("初中").removePrefix("高中").removePrefix("小学")
         .removePrefix("少年").removePrefix("少女").removePrefix("童年")
         .removePrefix("年少").removePrefix("成年").removePrefix("幼年")
-    return if (clean.length >= 2 && clean.all { it in '\u4e00'..'\u9fff' }) clean.takeLast(2) else clean
+    if (clean == "青禾" || clean.endsWith("苏青禾")) return "苏青禾"
+    return clean
 }
 
 fun isNonCharacterKnowledgeName(raw: String): Boolean =

@@ -189,10 +189,13 @@ class BookCharacterListViewModel(
 
     private fun quickOrganize() {
         viewModelScope.launch {
+            organizeStatus = "正在整理人物档案…"
+            _effects.tryEmit(CharacterListEffect.ShowToast(organizeStatus))
             runCatching {
                 withContext(Dispatchers.IO) { sceneMediaRepository.syncKnowledgeModels(_uiState.value.bookUrl) }
                 load()
-            }.onFailure { error ->
+            }.onSuccess { _effects.tryEmit(CharacterListEffect.ShowToast("人物档案整理完成")) }
+                .onFailure { error ->
                 _effects.tryEmit(CharacterListEffect.ShowToast(error.message ?: appCtx.getString(R.string.load_failed)))
             }
         }

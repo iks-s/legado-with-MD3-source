@@ -51,6 +51,7 @@ fun castRoleLabelRes(role: String): Int? = when (role) {
     BookCharacterProfile.ROLE_FEMALE_LEAD -> R.string.voice_role_female_lead
     BookCharacterProfile.ROLE_MALE_SUPPORTING -> R.string.voice_role_male_supporting
     BookCharacterProfile.ROLE_FEMALE_SUPPORTING -> R.string.voice_role_female_supporting
+    BookCharacterProfile.ROLE_PASSERBY -> R.string.role_passerby
     else -> null
 }
 
