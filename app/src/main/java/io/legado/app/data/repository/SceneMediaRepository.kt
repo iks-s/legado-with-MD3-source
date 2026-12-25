@@ -345,6 +345,7 @@ class SceneMediaRepository(
                 val castLines = BookCastStore.rowsForBook(bookUrl).associate { it.id to it.lineCount }
                 val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
                     it.status == BookCharacterProfile.STATUS_ACTIVE && it.avatarUri.isNullOrBlank() &&
+                        !it.tagsJson.contains("头像生成失败：") &&
                         (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || (castLines[it.id] ?: 0) >= 100)
                 }.take(8)
                 avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
@@ -371,6 +372,12 @@ class SceneMediaRepository(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                val failedName = avatarProgressState.value.currentName
+                knowledge.getCharacterProfiles(bookUrl, 500).firstOrNull { it.name == failedName }?.let { card ->
+                    val tags = runCatching { json.decodeFromString<List<String>>(card.tagsJson) }.getOrDefault(emptyList())
+                    val message = "头像生成失败：${error.message.orEmpty().take(240)}"
+                    knowledge.upsertCharacterProfile(card.copy(tagsJson = GSON.toJson((tags.filterNot { it.startsWith("头像生成失败：") } + message).distinct())))
+                }
                 avatarProgressState.value = avatarProgressState.value.copy(active = false, error = error.message)
             } finally {
                 synchronized(avatarJobs) { avatarJobs.remove(bookUrl) }
@@ -398,6 +405,7 @@ class SceneMediaRepository(
             }.filterNot { it == primary.name }.distinct()
             val merged = primary.copy(
                 name = canonical,
+                avatarUri = primary.avatarUri ?: group.firstNotNullOfOrNull { it.avatarUri },
                 aliasesJson = GSON.toJson((runCatching { json.decodeFromString<List<String>>(primary.aliasesJson) }.getOrDefault(emptyList()) + aliases).distinct()),
                 tagsJson = GSON.toJson((group.flatMap { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }).distinct()),
                 summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,
