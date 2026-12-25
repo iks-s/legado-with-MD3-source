@@ -159,8 +159,8 @@ object AiCommentLimits {
     const val MAX_REPLY_CODE_POINTS = 500
     const val MAX_PROMPT_CODE_POINTS = 2_000
     const val MAX_BATCH_SIZE = 3
-    const val MAX_COMMENTS_PER_PARAGRAPH = 3
-    const val MIN_COMMENTS_PER_PARAGRAPH = 1
+    const val MAX_COMMENTS_PER_PARAGRAPH = 5
+    const val MIN_COMMENTS_PER_PARAGRAPH = 5
     const val MAX_BATCH_PARAGRAPHS = 120
     const val MAX_BATCH_CONTEXT_CODE_POINTS = 18_000
     const val MAX_SIMULATED_LIKES = 999

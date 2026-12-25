@@ -3122,6 +3122,7 @@
     <string name="role_female_lead">Female lead</string>
     <string name="role_male_supporting">Male supporting</string>
     <string name="role_female_supporting">Female supporting</string>
+    <string name="role_passerby">Passerby</string>
     <string name="character_name_empty">Character name cannot be empty</string>
     <string name="character_saved">Character profile saved</string>
     <string name="character_load_failed">Failed to load character</string>

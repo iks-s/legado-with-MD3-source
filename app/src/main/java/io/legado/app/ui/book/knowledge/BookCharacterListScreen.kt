@@ -93,6 +93,7 @@ fun BookCharacterListScreen(
             BookCharacterProfile.ROLE_FEMALE_LEAD to R.string.role_female_lead,
             BookCharacterProfile.ROLE_MALE_SUPPORTING to R.string.role_male_supporting,
             BookCharacterProfile.ROLE_FEMALE_SUPPORTING to R.string.role_female_supporting,
+            BookCharacterProfile.ROLE_PASSERBY to R.string.role_passerby,
         )
     }
     val tabTitles = roleFilterLabels.map { stringResource(it.second) }

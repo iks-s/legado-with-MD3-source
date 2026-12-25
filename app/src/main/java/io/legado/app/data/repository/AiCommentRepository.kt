@@ -640,7 +640,7 @@ class AiCommentRepository(
         if (extra.isNotBlank()) appendLine("风格补充，不覆盖事实与范围边界：\n$extra")
         val speakerField = if (style == AiCommentStyle.CHARACTER) ",\"speaker\":\"档案人物名或旁白\"" else ""
         val repliesExample = if (style == AiCommentStyle.CHARACTER) "[{\"speaker\":\"档案人物名或旁白\",\"text\":\"人物口吻追评\"}]" else "[\"AI模拟回复\"]"
-        appendLine("只输出JSON：{\"paragraphs\":[{\"ordinal\":${requestedOrdinals.first()},\"comments\":[{\"text\":\"短评\"$speakerField,\"likes\":42,\"replies\":$repliesExample}]}]}。")
+        appendLine("人物评论禁止使用读者、本人、用户身份，只能由知识档案人物或旁白发言。只输出JSON：{\"paragraphs\":[{\"ordinal\":${requestedOrdinals.first()},\"comments\":[{\"text\":\"短评\"$speakerField,\"likes\":42,\"replies\":$repliesExample}]}]}。")
         val perParagraphBudget = AiCommentLimits.MAX_BATCH_CONTEXT_CODE_POINTS / context.size
         val excerpts = com.google.gson.JsonArray()
         context.forEach { target ->

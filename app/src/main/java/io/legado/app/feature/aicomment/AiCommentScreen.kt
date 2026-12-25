@@ -47,11 +47,6 @@ fun AiCommentScreen(
                 TextButton(onClick = { onIntent(AiCommentIntent.Generate()) }, enabled = !state.busy) {
                     Text(stringResource(R.string.feature_ai_comment_generate_current))
                 }
-                onOpenSettings?.let { open ->
-                    TextButton(onClick = open, enabled = !state.busy) {
-                        Text(stringResource(R.string.feature_ai_comment_settings_entry))
-                    }
-                }
             }
         }
         Column(
@@ -168,7 +163,7 @@ private fun CommentsPerParagraphPicker(state: AiCommentUiState, onIntent: (AiCom
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.feature_ai_comment_per_paragraph), style = LegadoTheme.typography.labelLarge)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            (1..3).forEach { count ->
+            (5..5).forEach { count ->
                 val selected = state.commentsPerParagraph == count
                 val label = stringResource(R.string.feature_ai_comment_per_paragraph_value, count)
                 FilterChip(

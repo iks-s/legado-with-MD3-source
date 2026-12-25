@@ -41,7 +41,7 @@
     <string name="feature_ai_comment_save_prompts">保存设置</string>
     <string name="feature_ai_comment_per_paragraph">每段评论条数</string>
     <string name="feature_ai_comment_per_paragraph_value">%1$d 条</string>
-    <string name="feature_ai_comment_per_paragraph_desc">同一段最多显示几条不同短评；每条下面的模拟回复仍随机 1~3 条。段落气泡不再显示数字。</string>
+    <string name="feature_ai_comment_per_paragraph_desc">每段至少生成5条不同短评；每条下面的模拟回复随机1~3条。段落气泡不再显示数字。</string>
     <string name="feature_ai_comment_saved">已在本机保存</string>
     <string name="feature_ai_comment_retry_title">请求可能已中断</string>
     <string name="feature_ai_comment_retry_warning">上次请求可能已被服务处理或计费。重试可能再次计费；已保存的段评会保留且不会重复添加。要继续重试吗？</string>

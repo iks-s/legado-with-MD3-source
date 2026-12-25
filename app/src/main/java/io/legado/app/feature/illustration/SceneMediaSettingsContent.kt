@@ -474,6 +474,13 @@ private fun SceneMediaCharacterSettingsContent(
         AppText(stringResource(R.string.scene_media_prompt_layers_title), modifier = Modifier.padding(16.dp))
         AppText(stringResource(R.string.scene_media_prompt_layers_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
         AppText(stringResource(R.string.scene_media_prompt_budget_desc), modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+        if (state.avatarProgress.active) {
+            AppText(
+                "头像生成进度：${state.avatarProgress.completed}/${state.avatarProgress.total} ${state.avatarProgress.currentName}",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                color = LegadoTheme.colorScheme.primary,
+            )
+        }
     }
 }
 

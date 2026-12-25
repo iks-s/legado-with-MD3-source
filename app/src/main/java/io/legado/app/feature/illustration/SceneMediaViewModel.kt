@@ -119,6 +119,7 @@ data class SceneMediaUiState(
     val characterReferences: ImmutableList<SceneCharacterReferenceUi> = persistentListOf(),
     val generatingVisualProfiles: Boolean = false,
     val deepVisualProgress: io.legado.app.domain.model.SceneMediaDeepProfileProgress = io.legado.app.domain.model.SceneMediaDeepProfileProgress(),
+    val avatarProgress: io.legado.app.domain.model.KnowledgeAvatarProgress = io.legado.app.domain.model.KnowledgeAvatarProgress(),
     val deepVisualReasoningExpanded: Boolean = false,
     val visualGenerationResult: Boolean? = null,
     val worldStyle: SceneMediaWorldStyleUi? = null,
@@ -260,6 +261,11 @@ class SceneMediaViewModel(
         viewModelScope.launch {
             repository.deepProfileProgress.collect { progress ->
                 _uiState.update { it.copy(deepVisualProgress = progress) }
+            }
+        }
+        viewModelScope.launch {
+            repository.avatarProgress.collect { progress ->
+                _uiState.update { it.copy(avatarProgress = progress) }
             }
         }
         viewModelScope.launch {
@@ -413,6 +419,7 @@ class SceneMediaViewModel(
 
     private fun refreshVisualProfiles(bookUrl: String) {
         viewModelScope.launch {
+            repository.syncKnowledgeModels(bookUrl)
             val profiles = repository.visualProfiles(bookUrl)
             val storylines = repository.chapterStorylines(bookUrl)
             if (targetBook.value.url != bookUrl) return@launch

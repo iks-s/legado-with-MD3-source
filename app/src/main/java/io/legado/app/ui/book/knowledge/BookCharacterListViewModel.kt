@@ -31,6 +31,7 @@ private val ROLE_ORDER = mapOf(
     BookCharacterProfile.ROLE_FEMALE_LEAD to 1,
     BookCharacterProfile.ROLE_MALE_SUPPORTING to 2,
     BookCharacterProfile.ROLE_FEMALE_SUPPORTING to 3,
+    BookCharacterProfile.ROLE_PASSERBY to 4,
 )
 
 class BookCharacterListViewModel(
@@ -203,6 +204,7 @@ class BookCharacterListViewModel(
                 profile.id in male.drop(1).map { it.id } -> BookCharacterProfile.ROLE_MALE_SUPPORTING
                 female.firstOrNull()?.id == profile.id -> BookCharacterProfile.ROLE_FEMALE_LEAD
                 profile.id in female.drop(1).map { it.id } -> BookCharacterProfile.ROLE_FEMALE_SUPPORTING
+                (rows[profile.id]?.lineCount ?: 0) <= 20 -> BookCharacterProfile.ROLE_PASSERBY
                 else -> return@mapNotNull null
             }
             if (profile.role == role) null else profile.copy(role = role, updatedAt = System.currentTimeMillis())

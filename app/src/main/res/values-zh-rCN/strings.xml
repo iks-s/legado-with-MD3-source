@@ -3109,6 +3109,7 @@
     <string name="role_female_lead">女主</string>
     <string name="role_male_supporting">男配</string>
     <string name="role_female_supporting">女配</string>
+    <string name="role_passerby">路人</string>
     <string name="character_name_empty">人物名称不能为空</string>
     <string name="character_saved">已保存人物档案</string>
     <string name="character_load_failed">加载人物失败</string>
