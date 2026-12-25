@@ -189,8 +189,7 @@ class BookCharacterListViewModel(
 
     private fun quickOrganize() {
         viewModelScope.launch {
-            organizeStatus = "正在整理人物档案…"
-            _effects.tryEmit(CharacterListEffect.ShowToast(organizeStatus))
+            _effects.tryEmit(CharacterListEffect.ShowToast("正在整理人物档案…"))
             runCatching {
                 withContext(Dispatchers.IO) { sceneMediaRepository.syncKnowledgeModels(_uiState.value.bookUrl) }
                 load()
