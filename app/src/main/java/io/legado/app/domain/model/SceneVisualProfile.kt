@@ -64,7 +64,7 @@ internal data class SceneVisualProfile(
                 aliases.any { sceneVisualName(it) == sceneVisualName(name) })
 
     fun promptAt(chapter: Int, offset: Int = Int.MAX_VALUE): String {
-        val details = manualPrompt ?: run {
+        val details = run {
         val applicable = dynamicStates.filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
         fun <T> latest(value: (SceneVisualState) -> T): T? = applicable.asSequence()
             .filter { value(it).toString().isNotBlank() }
@@ -81,6 +81,7 @@ internal data class SceneVisualProfile(
         val fixedHairColor = attributes["发色"]?.takeIf(String::isNotBlank) ?: hairColor
         val fixedWardrobe = attributes["标准服装"]?.takeIf(String::isNotBlank) ?: wardrobeBaseline.ifBlank { wardrobe }
         listOfNotNull(
+            manualPrompt?.takeIf(String::isNotBlank)?.let { "user visual instruction: $it" },
             (manualGender ?: gender).takeIf { kind == KIND_CHARACTER && it.isNotBlank() && it != "unknown" }?.let { "gender: $it" },
             fixedAge.takeIf(String::isNotBlank)?.let { "apparent age: $it" },
             fixedHair.takeIf(String::isNotBlank)?.let { "hairstyle: $it" },

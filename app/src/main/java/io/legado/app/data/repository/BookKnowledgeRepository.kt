@@ -123,7 +123,7 @@ class BookKnowledgeRepository(
         deleteEvents: Boolean,
     ) = withContext(Dispatchers.IO) {
         dao.deleteCharacterProfile(bookUrl, characterId)
-        if (deleteRelations) dao.deleteRelationsForCharacter(characterId)
+        if (deleteRelations) dao.deleteRelationsForCharacter(bookUrl, characterId)
         if (deleteEvents) dao.deleteEventsForCharacter(bookUrl, characterId)
     }
 

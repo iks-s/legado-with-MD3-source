@@ -165,6 +165,7 @@ class SceneMediaRepository(
         val evidence: String = "",
         val continuation: String = "",
         val characterNames: List<String> = emptyList(),
+        val changes: List<KnowledgeChange> = emptyList(),
     )
 
     @Serializable
@@ -235,7 +236,7 @@ class SceneMediaRepository(
     private suspend fun saveChapterStoryline(bookUrl: String, chapter: Int, title: String, draft: SceneChapterStorylineDraft) {
         val file = storylineFile(bookUrl)
         val existing = chapterStorylines(bookUrl)
-        val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation, draft.characterNames.distinct())).sortedByDescending { it.chapterIndex }.take(200)
+        val next = (existing.filterNot { it.chapterIndex == chapter } + SceneChapterStoryline(bookUrl, chapter, title.ifBlank { draft.chapterTitle.ifBlank { "第${chapter + 1}章" } }, draft.summary, draft.evidence, draft.continuation, draft.characterNames.distinct(), draft.changes)).sortedByDescending { it.chapterIndex }.take(200)
         atomicWrite(file) { it.write(json.encodeToString(StorylineBook(bookUrl, next)).encodeToByteArray()) }
         val storyline = next.first { it.chapterIndex == chapter }
         knowledge.upsertKnowledgeEntry(
@@ -278,6 +279,7 @@ class SceneMediaRepository(
                         evidenceJson = GSON.toJson(listOfNotNull(storyline.evidence.takeIf(String::isNotBlank))),
                         source = BookCharacterProfile.SOURCE_AI,
                         confidence = 0.8f,
+                        schemaVersion = if (storyline.changes.isNotEmpty()) 2 else 1,
                     )
                 )
             }
@@ -1826,7 +1828,7 @@ class SceneMediaRepository(
                 else io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_VIDEO_PROMPT
                 val appliedPresetRules = options.presets.filter { it.request == finalRequest }
                     .joinToString("") { "\n${it.referenceRule()}" }
-                val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
+                val prompt = buildString {
                     options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
                     append(formatPromptText(plan.prompt, options.promptFormat))
                     world?.visualStyle?.takeIf(String::isNotBlank)?.let {
@@ -1839,7 +1841,7 @@ class SceneMediaRepository(
                         .forEach { append("\n${formatPromptText(it.referenceRule(), options.promptFormat)}") }
                     if (options.style.isNotBlank()) append("\n${formatPromptText(options.style, options.promptFormat)}")
                 }
-                val negativePrompt = savedPending?.negativePrompt ?: buildString {
+                val negativePrompt = buildString {
                     options.negativePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)) }
                     options.contentGuard.takeIf(String::isNotBlank)?.let {
                         if (isNotEmpty()) append(", ")

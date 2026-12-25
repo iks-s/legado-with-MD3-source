@@ -66,7 +66,25 @@ data class SceneChapterStoryline(
     val evidence: String = "",
     val continuation: String = "",
     val characterNames: List<String> = emptyList(),
+    val changes: List<KnowledgeChange> = emptyList(),
     val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@Serializable
+enum class KnowledgeChangeDecision { CHANGE, KEEP, UNKNOWN }
+
+@Serializable
+data class KnowledgeChange(
+    val field: String,
+    val decision: KnowledgeChangeDecision,
+    val before: String = "",
+    val after: String = "",
+    val evidence: String = "",
+    val sourceChapter: Int? = null,
+    val sourceOffset: Int? = null,
+    val confidence: Float = 0f,
+    val source: String = "AI",
+    val scope: String = "SCENE",
 )
 
 @Serializable

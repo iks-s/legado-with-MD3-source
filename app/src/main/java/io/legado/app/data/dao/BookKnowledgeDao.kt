@@ -163,8 +163,8 @@ interface BookKnowledgeDao {
     @Query("delete from book_character_profiles where bookUrl = :bookUrl and id = :characterId")
     suspend fun deleteCharacterProfile(bookUrl: String, characterId: String)
 
-    @Query("update book_character_relations set status = ${BookCharacterProfile.STATUS_DELETED} where fromCharacterId = :characterId or toCharacterId = :characterId")
-    suspend fun deleteRelationsForCharacter(characterId: String)
+    @Query("update book_character_relations set status = ${BookCharacterProfile.STATUS_DELETED} where bookUrl = :bookUrl and (fromCharacterId = :characterId or toCharacterId = :characterId)")
+    suspend fun deleteRelationsForCharacter(bookUrl: String, characterId: String)
 
     @Query("delete from book_character_events where bookUrl = :bookUrl and characterId = :characterId")
     suspend fun deleteEventsForCharacter(bookUrl: String, characterId: String)
