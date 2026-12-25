@@ -420,7 +420,6 @@ class SceneMediaRepository(
                 summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,
                 personality = group.map { it.personality }.filter(String::isNotBlank).distinct().joinToString("；"),
                 appearance = group.map { it.appearance }.firstOrNull(String::isNotBlank) ?: primary.appearance,
-                clothing = group.map { it.clothing }.firstOrNull(String::isNotBlank) ?: primary.clothing,
                 animePrototype = group.map { it.animePrototype }.firstOrNull(String::isNotBlank) ?: primary.animePrototype,
             )
             knowledge.upsertCharacterProfile(merged)
