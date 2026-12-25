@@ -126,7 +126,19 @@ class BookCharacterListViewModel(
                     sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
                     // 配音角色与官方人物是同一批人：只有 cast_characters 行的老角色先补档案再列
                     CastProfileMirror.backfillAll(state.bookUrl)
-                    val loaded = bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500)
+                    val loaded = bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500).toMutableList()
+                    if (loaded.none { it.name == "旁白" }) {
+                        val narrator = BookCharacterProfile(
+                            id = "narrator-${state.bookUrl.hashCode()}",
+                            bookUrl = state.bookUrl,
+                            name = "旁白",
+                            role = BookCharacterProfile.ROLE_PASSERBY,
+                            summary = "本书旁白声音配置",
+                            source = BookCharacterProfile.SOURCE_AI,
+                        )
+                        bookKnowledgeGateway.upsertCharacterProfile(narrator)
+                        loaded += narrator
+                    }
                     val rows = BookCastStore.rowsForBook(state.bookUrl).associateBy { it.id }
                     castRowsById = rows
                     ensureAutomaticRoles(loaded, rows)
@@ -209,6 +221,7 @@ class BookCharacterListViewModel(
             }.toImmutableList()
         _uiState.update { it.copy(isLoading = false, characters = characters) }
     }
+
 
     private suspend fun ensureAutomaticRoles(
         profiles: List<BookCharacterProfile>,
