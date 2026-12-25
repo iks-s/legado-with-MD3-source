@@ -271,7 +271,7 @@ object BookCastStore {
             // 官方人物页那条路会清，配音侧这条不清就成了「两个入口删同一个人结果不同」。
             // 只在档案此刻仍然存在时清 —— 官方入口是先删档案再调这里，那时读到的 profile
             // 是 null，所以这里不会覆盖用户在人物页选的「保留关系 / 保留事件」。
-            appDb.bookKnowledgeDao.deleteRelationsForCharacter(profile.id)
+            appDb.bookKnowledgeDao.deleteRelationsForCharacter(bookUrl, profile.id)
             appDb.bookKnowledgeDao.deleteEventsForCharacter(bookUrl, profile.id)
         }
         if (doomedName != null) dropMemoryLine(bookUrl, doomedName)

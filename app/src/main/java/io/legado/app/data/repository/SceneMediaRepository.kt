@@ -53,6 +53,7 @@ import io.legado.app.domain.model.SceneChapterStoryline
 import io.legado.app.domain.model.KIND_CHARACTER
 import io.legado.app.domain.model.SceneMediaDeepProfileProgress
 import io.legado.app.domain.model.KnowledgeAvatarProgress
+import io.legado.app.domain.model.KnowledgeChange
 import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
 import io.legado.app.domain.model.SceneVisualProfile
 import io.legado.app.domain.model.SceneVisualProfileAiProposal
