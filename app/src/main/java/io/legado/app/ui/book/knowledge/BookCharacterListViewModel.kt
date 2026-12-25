@@ -198,15 +198,14 @@ class BookCharacterListViewModel(
         val male = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("male", true) }
         val female = ranked.filter { (it.visualGender.ifBlank { it.voiceGender }).equals("female", true) }
         val updates = ranked.mapNotNull { profile ->
-            if (profile.role.isNotBlank()) return@mapNotNull null
             val role = when {
-                profile in male && male.firstOrNull() == profile -> BookCharacterProfile.ROLE_MALE_LEAD
-                profile in male -> BookCharacterProfile.ROLE_MALE_SUPPORTING
-                profile in female && female.firstOrNull() == profile -> BookCharacterProfile.ROLE_FEMALE_LEAD
-                profile in female -> BookCharacterProfile.ROLE_FEMALE_SUPPORTING
+                male.firstOrNull()?.id == profile.id -> BookCharacterProfile.ROLE_MALE_LEAD
+                profile.id in male.drop(1).map { it.id } -> BookCharacterProfile.ROLE_MALE_SUPPORTING
+                female.firstOrNull()?.id == profile.id -> BookCharacterProfile.ROLE_FEMALE_LEAD
+                profile.id in female.drop(1).map { it.id } -> BookCharacterProfile.ROLE_FEMALE_SUPPORTING
                 else -> return@mapNotNull null
             }
-            profile.copy(role = role, updatedAt = System.currentTimeMillis())
+            if (profile.role == role) null else profile.copy(role = role, updatedAt = System.currentTimeMillis())
         }
         updates.forEach { bookKnowledgeGateway.upsertCharacterProfile(it) }
     }

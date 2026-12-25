@@ -78,6 +78,7 @@ class BookVoiceCastingViewModel(
                     // 人物档案与配音角色是同一批人：rowsForBook 会双向补齐缺的那一边
                     // （只有档案的补成角色、只有角色的补出档案），所以先跑它再读列表，
                     // 否则老角色会在这页显示成「还没有人物档案」。
+                    BookCastStore.mergeDuplicateCharacterNames(bookUrl)
                     val rows = BookCastStore.rowsForBook(bookUrl).associateBy { it.id }
                     engineNames = VoicePoolStore.voiceEngineNames()
                     // 取满 500（与 prune/ensure 那几处同一口径）：DAO 是 `order by updatedAt desc

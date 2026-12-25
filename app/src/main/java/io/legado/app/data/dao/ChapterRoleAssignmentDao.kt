@@ -93,6 +93,9 @@ interface ChapterRoleAssignmentDao {
         now: Long,
     )
 
+    @Query("UPDATE chapter_role_assignments SET characterId = :newId, characterName = :name, voicePoolLabel = :poolLabel, updatedAt = :now WHERE bookUrl = :bookUrl AND characterId = :oldId")
+    suspend fun mergeCharacter(bookUrl: String, oldId: String, newId: String, name: String, poolLabel: String, now: Long)
+
     /** 重新分配前清空本章既有分配。 */
     @Query(
         """

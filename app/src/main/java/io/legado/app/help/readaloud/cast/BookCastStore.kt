@@ -18,6 +18,17 @@ import java.util.UUID
  * 本 Store 只返回当前书的角色 + 每角色已分配的章数/句数，供该页展示与编辑。
  */
 object BookCastStore {
+    suspend fun mergeDuplicateCharacterNames(bookUrl: String) {
+        val rows = appDb.castCharacterDao.getByBook(bookUrl)
+        val groups = rows.groupBy { io.legado.app.data.entities.canonicalKnowledgeCharacterName(it.name) }
+        for ((_, group) in groups) {
+            val primary = group.maxByOrNull { it.updatedAt } ?: continue
+            group.filter { it.id != primary.id }.forEach { duplicate ->
+                appDb.chapterRoleAssignmentDao.mergeCharacter(bookUrl, duplicate.id, primary.id, primary.name, primary.poolLabel, System.currentTimeMillis())
+                appDb.castCharacterDao.delete(duplicate.id)
+            }
+        }
+    }
 
     /** 书内角色行：状态 + 分配章数 + 分配句数。 */
     data class BookCharacterRow(

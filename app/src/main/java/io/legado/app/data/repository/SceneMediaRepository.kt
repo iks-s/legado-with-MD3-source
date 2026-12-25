@@ -191,7 +191,7 @@ class SceneMediaRepository(
     private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
 
     private val visualLock = Any()
-    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v1")
+    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v2")
     private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
@@ -391,6 +391,7 @@ class SceneMediaRepository(
             }.filterNot { it == primary.name }.distinct()
             val merged = primary.copy(
                 aliasesJson = GSON.toJson((runCatching { json.decodeFromString<List<String>>(primary.aliasesJson) }.getOrDefault(emptyList()) + aliases).distinct()),
+                tagsJson = GSON.toJson((group.flatMap { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }).distinct()),
                 summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,
                 personality = group.map { it.personality }.filter(String::isNotBlank).distinct().joinToString("；"),
                 appearance = group.map { it.appearance }.firstOrNull(String::isNotBlank) ?: primary.appearance,
