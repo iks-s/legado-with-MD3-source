@@ -1827,7 +1827,7 @@ class SceneMediaRepository(
                 else io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_VIDEO_PROMPT
                 val appliedPresetRules = options.presets.filter { it.request == finalRequest }
                     .joinToString("") { "\n${it.referenceRule()}" }
-                val prompt = buildString {
+                val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
                     options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
                     append(formatPromptText(plan.prompt, options.promptFormat))
                     world?.visualStyle?.takeIf(String::isNotBlank)?.let {
@@ -1840,7 +1840,7 @@ class SceneMediaRepository(
                         .forEach { append("\n${formatPromptText(it.referenceRule(), options.promptFormat)}") }
                     if (options.style.isNotBlank()) append("\n${formatPromptText(options.style, options.promptFormat)}")
                 }
-                val negativePrompt = buildString {
+                val negativePrompt = savedPending?.negativePrompt ?: buildString {
                     options.negativePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)) }
                     options.contentGuard.takeIf(String::isNotBlank)?.let {
                         if (isNotEmpty()) append(", ")
