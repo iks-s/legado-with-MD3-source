@@ -1131,7 +1131,7 @@ fun MainActivity.mainEntryProvider(
                     )
                 },
                 onOpenVoiceCasting = { bookUrl ->
-                    onNavigateToRoute(MainRouteBookVoiceCasting(bookUrl))
+                    onNavigateToRoute(MainRouteBookCharacterList(bookUrl))
                 },
                 onOpenAiChat = { bookUrl, bookName, bookAuthor, chapterIndex, chapterTitle ->
                     onNavigateToRoute(

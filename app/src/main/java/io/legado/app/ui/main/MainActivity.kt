@@ -1124,7 +1124,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
                             if (bookUrl.isNotBlank()) {
                                 MainNavigator.navigateToRoute(
                                     backStack,
-                                    MainRouteBookVoiceCasting(bookUrl),
+                                    MainRouteBookCharacterList(bookUrl),
                                     navRouteTracker,
                                 )
                             }

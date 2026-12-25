@@ -14,7 +14,11 @@ data class CharacterListUiState(
     val characters: ImmutableList<CharacterListItemUi> = persistentListOf(),
     val aiSheet: CharacterIdentifySheet? = null,
     val isAiSheetVisible: Boolean = false,
+    val voiceOptions: ImmutableList<CharacterVoiceOptionUi> = persistentListOf(),
 )
+
+@Stable
+data class CharacterVoiceOptionUi(val id: String, val name: String, val selected: Boolean = false)
 
 @Stable
 data class CharacterIdentifySheet(
@@ -52,6 +56,7 @@ data class CharacterListItemUi(
 sealed interface CharacterListIntent {
     data class SetRoleFilter(val role: String) : CharacterListIntent
     data class SetSearchQuery(val query: String) : CharacterListIntent
+    data class SetCharacterVoice(val characterId: String, val voiceId: String) : CharacterListIntent
     data class OpenCharacter(val characterId: String) : CharacterListIntent
     data object AddCharacter : CharacterListIntent
     data object OpenAiIdentify : CharacterListIntent

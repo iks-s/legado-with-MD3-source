@@ -10,6 +10,8 @@ import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.help.readaloud.cast.CastProfileMirror
 import io.legado.app.help.readaloud.cast.BookCastStore
+import io.legado.app.domain.gateway.ReadAloudVoiceGateway
+import io.legado.app.domain.model.readaloud.BookVoiceBinding
 import io.legado.app.domain.usecase.IdentifyBookCharactersUseCase
 import io.legado.app.utils.GSON
 import io.legado.app.utils.fromJsonArray
@@ -39,6 +41,7 @@ class BookCharacterListViewModel(
     private val bookKnowledgeGateway: BookKnowledgeGateway,
     private val identifyBookCharacters: IdentifyBookCharactersUseCase,
     private val sceneMediaRepository: SceneMediaRepository,
+    private val voiceGateway: ReadAloudVoiceGateway,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -69,6 +72,7 @@ class BookCharacterListViewModel(
                 _uiState.update { it.copy(searchQuery = intent.query) }
                 applyFilter()
             }
+            is CharacterListIntent.SetCharacterVoice -> setCharacterVoice(intent)
 
             is CharacterListIntent.OpenCharacter -> {
                 _effects.tryEmit(
@@ -128,6 +132,9 @@ class BookCharacterListViewModel(
                     ensureAutomaticRoles(loaded, rows)
                     bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500).filterNot { isNonCharacterKnowledgeName(it.name) }
                 }
+                val voices = withContext(Dispatchers.IO) { voiceGateway.getEnabledVoices() }
+                val bindings = withContext(Dispatchers.IO) { voiceGateway.getBindings(state.bookUrl) }
+                _uiState.update { it.copy(voiceOptions = voices.map { voice -> CharacterVoiceOptionUi(voice.id, voice.displayName, bindings.any { it.voiceId == voice.id }) }.toImmutableList()) }
                 applyFilter()
             } catch (e: CancellationException) {
                 throw e
@@ -139,6 +146,22 @@ class BookCharacterListViewModel(
                     )
                 )
             }
+        }
+    }
+
+    private fun setCharacterVoice(intent: CharacterListIntent.SetCharacterVoice) {
+        viewModelScope.launch {
+            val voice = voiceGateway.getVoice(intent.voiceId) ?: return@launch
+            voiceGateway.upsertBinding(BookVoiceBinding(
+                bookUrl = _uiState.value.bookUrl,
+                subjectType = BookVoiceBinding.SUBJECT_CHARACTER,
+                subjectId = intent.characterId,
+                voiceId = voice.id,
+                locked = true,
+                source = BookVoiceBinding.SOURCE_USER,
+                confidence = 1f,
+            ))
+            load()
         }
     }
 

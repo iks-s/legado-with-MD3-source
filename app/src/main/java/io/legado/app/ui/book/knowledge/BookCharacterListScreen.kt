@@ -26,6 +26,10 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -339,6 +343,8 @@ private fun CharacterListContent(
         ) { character ->
             CharacterListItem(
                 character = character,
+                voiceOptions = state.voiceOptions,
+                onVoiceSelected = { voiceId -> onIntent(CharacterListIntent.SetCharacterVoice(character.id, voiceId)) },
                 onClick = { onIntent(CharacterListIntent.OpenCharacter(character.id)) },
             )
         }
@@ -348,10 +354,13 @@ private fun CharacterListContent(
 @Composable
 private fun CharacterListItem(
     character: CharacterListItemUi,
+    voiceOptions: List<CharacterVoiceOptionUi>,
+    onVoiceSelected: (String) -> Unit,
     onClick: () -> Unit,
 ) {
     val avatarLoadFailed = remember(character.avatarUri) { mutableStateOf(false) }
     var expanded by rememberSaveable(character.id) { mutableStateOf(false) }
+    var voiceMenuExpanded by remember { mutableStateOf(false) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -426,6 +435,17 @@ private fun CharacterListItem(
                         style = LegadoTheme.typography.labelMedium,
                         color = LegadoTheme.colorScheme.primary,
                     )
+                }
+                Box {
+                    TextButton(onClick = { voiceMenuExpanded = true }) { Text("选择音色") }
+                    DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
+                        voiceOptions.forEach { voice ->
+                            DropdownMenuItem(
+                                text = { Text(voice.name) },
+                                onClick = { voiceMenuExpanded = false; onVoiceSelected(voice.id) },
+                            )
+                        }
+                    }
                 }
                 if (expanded) {
                     if (character.appearance.isNotBlank()) AnimatedTextLine(character.appearance, color = LegadoTheme.colorScheme.onSurfaceVariant)

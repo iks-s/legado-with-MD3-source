@@ -800,6 +800,7 @@ val appModule = module {
             bookKnowledgeGateway = get(),
             identifyBookCharacters = get(),
             sceneMediaRepository = get(),
+            voiceGateway = get(),
         )
     }
     viewModel { (bookUrl: String) ->
