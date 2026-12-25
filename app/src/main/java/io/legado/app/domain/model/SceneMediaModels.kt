@@ -47,6 +47,16 @@ data class SceneMediaDeepProfileProgress(
 )
 
 @Stable
+data class KnowledgeAvatarProgress(
+    val bookUrl: String? = null,
+    val completed: Int = 0,
+    val total: Int = 0,
+    val currentName: String = "",
+    val active: Boolean = false,
+    val error: String? = null,
+)
+
+@Stable
 @Serializable
 data class SceneChapterStoryline(
     val bookUrl: String,

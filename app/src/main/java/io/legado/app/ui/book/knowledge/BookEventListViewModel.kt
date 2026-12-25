@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.data.repository.SceneMediaRepository
+import io.legado.app.data.entities.decodeKnowledgeText
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -77,11 +78,11 @@ class BookEventListViewModel(
                         entries = events.map { event ->
                             EventListItemUi(
                                 id = event.id,
-                                chapterTitle = event.chapterTitle,
+                                 chapterTitle = decodeKnowledgeText(event.chapterTitle),
                                 eventTimeText = event.eventTimeText,
-                                content = event.content,
+                                 content = decodeKnowledgeText(event.content),
                                 importance = event.importance,
-                                characterName = nameMap[event.characterId].orEmpty(),
+                                 characterName = decodeKnowledgeText(nameMap[event.characterId].orEmpty()),
                             )
                         }.toImmutableList(),
                     )

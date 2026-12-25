@@ -64,7 +64,7 @@ interface BookKnowledgeDao {
         where bookUrl = :bookUrl
           and (:characterId is null or characterId = :characterId)
           and (:maxChapterIndex is null or chapterIndex is null or chapterIndex <= :maxChapterIndex)
-        order by coalesce(chapterIndex, 2147483647), importance desc, updatedAt desc
+         order by coalesce(chapterIndex, -1) desc, importance desc, updatedAt desc
         limit :limit
         """
     )

@@ -71,5 +71,6 @@
     <string name="feature_ai_comment_settings">段评设置</string>
     <string name="feature_ai_comment_settings_entry">设置</string>
     <string name="feature_ai_comment_generate_current">生成当前段评</string>
+    <string name="feature_ai_comment_generating">正在生成段评，请稍候…</string>
     <string name="feature_ai_comment_close">关闭段评</string>
 </resources>

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.data.entities.AiArtifact
 import io.legado.app.data.entities.BookCharacterProfile
+import io.legado.app.data.entities.isNonCharacterKnowledgeName
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.help.readaloud.cast.CastProfileMirror
@@ -124,7 +125,7 @@ class BookCharacterListViewModel(
                     val rows = BookCastStore.rowsForBook(state.bookUrl).associateBy { it.id }
                     castRowsById = rows
                     ensureAutomaticRoles(loaded, rows)
-                    bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500)
+                    bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500).filterNot { isNonCharacterKnowledgeName(it.name) }
                 }
                 applyFilter()
             } catch (e: CancellationException) {

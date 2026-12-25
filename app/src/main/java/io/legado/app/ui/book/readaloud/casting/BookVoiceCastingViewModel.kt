@@ -123,7 +123,8 @@ class BookVoiceCastingViewModel(
             specialItem(BookVoiceBinding.SUBJECT_FEMALE_LEAD, CastingSubjectKind.FemaleLead),
         )
         val characterItems = (
-            profiles.map { profile -> castingItem(profile, castRows[profile.id]) } +
+            profiles.filterNot { it.role == BookCharacterProfile.ROLE_MALE_LEAD || it.role == BookCharacterProfile.ROLE_FEMALE_LEAD }
+                .map { profile -> castingItem(profile, castRows[profile.id]) } +
                 orphanRows.map { row -> castingItem(null, row) }
             ).sortedWith(
             // 拖过排序的（sortOrder > 0）就按用户排的那份走；没排过的排在后面，

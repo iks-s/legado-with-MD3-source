@@ -7,6 +7,7 @@ import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.BookKnowledgeEntry
 import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.utils.GSON
+import io.legado.app.data.entities.decodeKnowledgeText
 import io.legado.app.utils.fromJsonArray
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
@@ -21,6 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import splitties.init.appCtx
 import kotlin.uuid.Uuid
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class BookKnowledgeDetailViewModel(
     bookUrl: String,
@@ -99,8 +103,8 @@ class BookKnowledgeDetailViewModel(
                         it.copy(
                             isLoading = false,
                             type = entry.type,
-                            title = entry.title,
-                            content = entry.content,
+                             title = decodeKnowledgeText(entry.title),
+                             content = formatKnowledgeEntryContent(entry.content),
                             keywords = entry.keywordsJson.toKeywordList(),
                             scopeStartChapter = entry.scopeStartChapter?.toString().orEmpty(),
                             scopeEndChapter = entry.scopeEndChapter?.toString().orEmpty(),
@@ -122,6 +126,19 @@ class BookKnowledgeDetailViewModel(
                 )
             }
         }
+    }
+
+    private fun formatKnowledgeEntryContent(raw: String): String {
+        val decoded = decodeKnowledgeText(raw)
+        if (!decoded.trimStart().startsWith("{")) return decoded
+        return runCatching {
+            val obj = Json.parseToJsonElement(decoded).jsonObject
+            listOfNotNull(
+                obj["summary"]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)?.let { "事件摘要：$it" },
+                obj["evidence"]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)?.let { "原文依据：$it" },
+                obj["continuation"]?.jsonPrimitive?.content?.takeIf(String::isNotBlank)?.let { "后续状态：$it" },
+            ).joinToString("\n")
+        }.getOrDefault(decoded)
     }
 
     private fun save() {

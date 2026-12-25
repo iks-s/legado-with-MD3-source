@@ -84,6 +84,9 @@ fun AiCommentScreen(
                 Text(stringResource(R.string.feature_ai_comment_scope_hint), style = LegadoTheme.typography.bodySmall)
             }
             if (compact) {
+                if (state.busy) {
+                    Text(stringResource(R.string.feature_ai_comment_generating), color = LegadoTheme.colorScheme.primary)
+                }
                 if (state.loading) CircularProgressIndicator()
                 state.error?.let { failure ->
                     Text(stringResource(failure.resourceId()), color = LegadoTheme.colorScheme.error)

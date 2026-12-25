@@ -16,6 +16,8 @@ import io.legado.app.data.entities.BookCharacterProfile
 import io.legado.app.data.entities.BookCharacterEvent
 import io.legado.app.data.entities.BookCharacterRelation
 import io.legado.app.data.entities.BookKnowledgeEntry
+import io.legado.app.data.entities.canonicalKnowledgeCharacterName
+import io.legado.app.data.entities.isNonCharacterKnowledgeName
 import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
@@ -120,6 +122,9 @@ class SceneMediaRepository(
     private val deepProfileJobs = mutableSetOf<String>()
     private val deepProfileProgressState = MutableStateFlow(SceneMediaDeepProfileProgress())
     internal val deepProfileProgress = deepProfileProgressState.asStateFlow()
+    private val avatarProgressState = MutableStateFlow(KnowledgeAvatarProgress())
+    internal val avatarProgress = avatarProgressState.asStateFlow()
+    private val avatarJobs = mutableSetOf<String>()
 
     /** Hold across a complete scene operation, including each translation in a manual batch. */
     internal suspend fun <T> withSceneRequest(block: suspend () -> T): T = sceneRequests.withLock { block() }
@@ -185,6 +190,7 @@ class SceneMediaRepository(
     private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
 
     private val visualLock = Any()
+    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v1")
     private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
@@ -313,13 +319,104 @@ class SceneMediaRepository(
     }
 
     internal suspend fun syncKnowledgeModels(bookUrl: String) {
+        cleanupKnowledgeProfiles(bookUrl)
         val profiles = visualProfiles(bookUrl)
+        ensureImportantCharacterAvatars(bookUrl, profiles)
         val migrationMarker = File(directory, "knowledge-events-${digest(bookUrl)}.v1")
         if (!migrationMarker.isFile) {
             syncStorylineEvents(bookUrl, chapterStorylines(bookUrl))
             syncLegacyTimelineEvents(bookUrl, profiles)
             atomicWrite(migrationMarker) { it.write("done".encodeToByteArray()) }
         }
+    }
+
+    private fun ensureImportantCharacterAvatars(bookUrl: String, profiles: List<SceneVisualProfile>) {
+        synchronized(avatarJobs) { if (!avatarJobs.add(bookUrl)) return }
+        deepProfileScope.launch {
+            try {
+                val options = settings.settings.value.effectiveForBook(bookUrl)
+                val model = profilesApiModel(options.modelId) ?: return@launch
+                val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
+                    it.status == BookCharacterProfile.STATUS_ACTIVE && it.avatarUri.isNullOrBlank() &&
+                        (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || it.personality.isNotBlank())
+                }.take(8)
+                avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
+                cards.forEachIndexed { index, card ->
+                    val prompt = card.tagsJson.let { raw ->
+                        runCatching { json.decodeFromString<List<String>>(raw).firstOrNull { it.startsWith("头像提示词：") }?.substringAfter("头像提示词：") }.getOrNull()
+                    }?.takeIf(String::isNotBlank) ?: listOfNotNull(
+                        "中文动漫角色头像，半身，面部清晰，具有稳定辨识度",
+                        card.name,
+                        card.appearance,
+                        card.clothing,
+                        card.personality,
+                    ).joinToString("；")
+                    avatarProgressState.value = avatarProgressState.value.copy(currentName = card.name)
+                    awaitRequestSlot()
+                    val result = images.generate(AiImageRequest(model = model, prompt = prompt, imageSize = options.imageSize, aspectRatio = options.imageAspectRatio))
+                    val folder = File(context.filesDir, "knowledge-avatars").apply { mkdirs() }
+                    val file = File(folder, "${digest(bookUrl + "|" + card.id)}.img")
+                    atomicWrite(file) { it.write(result.bytes) }
+                    knowledge.upsertCharacterProfile(card.copy(avatarUri = Uri.fromFile(file).toString(), updatedAt = System.currentTimeMillis()))
+                    avatarProgressState.value = avatarProgressState.value.copy(completed = index + 1)
+                }
+                avatarProgressState.value = avatarProgressState.value.copy(active = false, currentName = "")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                avatarProgressState.value = avatarProgressState.value.copy(active = false, error = error.message)
+            } finally {
+                synchronized(avatarJobs) { avatarJobs.remove(bookUrl) }
+            }
+        }
+    }
+
+    private fun profilesApiModel(modelId: String) = modelId.takeIf(String::isNotBlank)?.let(profiles::getModelConfig)
+
+    private suspend fun cleanupKnowledgeProfiles(bookUrl: String) {
+        val marker = knowledgeCleanupMarker(bookUrl)
+        if (marker.isFile) return
+        val profiles = knowledge.getCharacterProfiles(bookUrl, 1000).filter { it.status != BookCharacterProfile.STATUS_DELETED }
+        val groups = profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
+            .groupBy { canonicalKnowledgeCharacterName(it.name) }
+        for ((_, group) in groups) {
+            val primary = group.maxByOrNull { profile ->
+                listOf(profile.appearance, profile.clothing, profile.personality, profile.summary, profile.animePrototype)
+                    .count(String::isNotBlank) * 1000L + profile.updatedAt
+            } ?: continue
+            val aliases = group.flatMap { profile ->
+                val existing = runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }.getOrDefault(emptyList())
+                listOf(profile.name) + existing
+            }.filterNot { it == primary.name }.distinct()
+            val merged = primary.copy(
+                aliasesJson = GSON.toJson((runCatching { json.decodeFromString<List<String>>(primary.aliasesJson) }.getOrDefault(emptyList()) + aliases).distinct()),
+                summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,
+                personality = group.map { it.personality }.filter(String::isNotBlank).distinct().joinToString("；"),
+                appearance = group.map { it.appearance }.firstOrNull(String::isNotBlank) ?: primary.appearance,
+                clothing = group.map { it.clothing }.firstOrNull(String::isNotBlank) ?: primary.clothing,
+                animePrototype = group.map { it.animePrototype }.firstOrNull(String::isNotBlank) ?: primary.animePrototype,
+            )
+            knowledge.upsertCharacterProfile(merged)
+            for (duplicate in group.filter { it.id != primary.id }) {
+                val relations = knowledge.getBookCharacterRelations(bookUrl, 500).filter {
+                    it.fromCharacterId == duplicate.id || it.toCharacterId == duplicate.id
+                }
+                relations.forEach { relation ->
+                    knowledge.upsertCharacterRelation(relation.copy(
+                        fromCharacterId = if (relation.fromCharacterId == duplicate.id) primary.id else relation.fromCharacterId,
+                        toCharacterId = if (relation.toCharacterId == duplicate.id) primary.id else relation.toCharacterId,
+                    ))
+                }
+                knowledge.getCharacterEvents(bookUrl, duplicate.id, null, 500).forEach { event ->
+                    knowledge.upsertCharacterEvent(event.copy(characterId = primary.id))
+                }
+                knowledge.deleteCharacterProfile(bookUrl, duplicate.id, deleteRelations = false, deleteEvents = false)
+            }
+        }
+        profiles.filter { isNonCharacterKnowledgeName(it.name) }.forEach { profile ->
+            knowledge.deleteCharacterProfile(bookUrl, profile.id, deleteRelations = false, deleteEvents = true)
+        }
+        atomicWrite(marker) { it.write("done".encodeToByteArray()) }
     }
 
     private suspend fun migrateLegacyVisualProfilesToKnowledge(bookUrl: String) {

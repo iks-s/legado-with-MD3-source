@@ -4,6 +4,7 @@ import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import java.net.URLDecoder
 
 @Entity(
     tableName = "book_character_profiles",
@@ -80,6 +81,23 @@ data class BookCharacterProfile(
         )
     }
 }
+
+private val nonCharacterKnowledgeNames = setOf("ai", "system", "assistant", "旁白", "真心话", "系统", "读者", "作者")
+
+fun canonicalKnowledgeCharacterName(raw: String): String {
+    val clean = raw.trim().replace(Regex("\\s+"), "")
+        .removePrefix("初中").removePrefix("高中").removePrefix("小学")
+        .removePrefix("少年").removePrefix("少女").removePrefix("童年")
+        .removePrefix("年少").removePrefix("成年").removePrefix("幼年")
+    return if (clean.length >= 2 && clean.all { it in '\u4e00'..'\u9fff' }) clean.takeLast(2) else clean
+}
+
+fun isNonCharacterKnowledgeName(raw: String): Boolean =
+    raw.trim().lowercase() in nonCharacterKnowledgeNames || raw.trim().length > 20
+
+fun decodeKnowledgeText(raw: String): String = runCatching {
+    if (!raw.contains('%')) raw else URLDecoder.decode(raw.replace("+", "%2B"), "UTF-8")
+}.getOrDefault(raw)
 
 @Entity(
     tableName = "book_character_events",
