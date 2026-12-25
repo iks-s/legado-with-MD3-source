@@ -51,6 +51,7 @@ import io.legado.app.domain.model.SceneMediaSettings
 import io.legado.app.domain.model.SceneChapterStoryline
 import io.legado.app.domain.model.KIND_CHARACTER
 import io.legado.app.domain.model.SceneMediaDeepProfileProgress
+import io.legado.app.domain.model.KnowledgeAvatarProgress
 import io.legado.app.domain.model.SCENE_VISUAL_LIMIT
 import io.legado.app.domain.model.SceneVisualProfile
 import io.legado.app.domain.model.SceneVisualProfileAiProposal
@@ -371,7 +372,7 @@ class SceneMediaRepository(
         }
     }
 
-    private fun profilesApiModel(modelId: String) = modelId.takeIf(String::isNotBlank)?.let(profiles::getModelConfig)
+    private suspend fun profilesApiModel(modelId: String) = modelId.takeIf(String::isNotBlank)?.let { profiles.getModelConfig(it) }
 
     private suspend fun cleanupKnowledgeProfiles(bookUrl: String) {
         val marker = knowledgeCleanupMarker(bookUrl)
