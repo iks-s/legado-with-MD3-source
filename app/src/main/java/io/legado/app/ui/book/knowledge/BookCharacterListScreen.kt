@@ -321,6 +321,14 @@ private fun CharacterListContent(
                 label = { androidx.compose.material3.Text(stringResource(R.string.search)) },
             )
         }
+        if (state.avatarProgress.active) {
+            item {
+                AnimatedTextLine(
+                    text = "头像生成：${state.avatarProgress.completed}/${state.avatarProgress.total} ${state.avatarProgress.currentName}",
+                    color = LegadoTheme.colorScheme.primary,
+                )
+            }
+        }
         if (state.characters.isEmpty()) {
             item {
                 Box(
@@ -416,6 +424,7 @@ private fun CharacterListItem(
                             BookCharacterProfile.ROLE_FEMALE_LEAD -> stringResource(R.string.role_female_lead)
                             BookCharacterProfile.ROLE_MALE_SUPPORTING -> stringResource(R.string.role_male_supporting)
                             BookCharacterProfile.ROLE_FEMALE_SUPPORTING -> stringResource(R.string.role_female_supporting)
+                            BookCharacterProfile.ROLE_PASSERBY -> stringResource(R.string.role_passerby)
                             else -> character.role
                         }
                         TextCard(text = roleLabel)
@@ -437,7 +446,7 @@ private fun CharacterListItem(
                     )
                 }
                 Box {
-                    TextButton(onClick = { voiceMenuExpanded = true }) { Text("选择音色") }
+                    TextButton(onClick = { voiceMenuExpanded = true }) { Text(character.voiceName.ifBlank { "选择音色" }) }
                     DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
                         voiceOptions.forEach { voice ->
                             DropdownMenuItem(

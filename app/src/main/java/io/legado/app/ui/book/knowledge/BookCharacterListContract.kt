@@ -2,6 +2,7 @@ package io.legado.app.ui.book.knowledge
 
 import androidx.compose.runtime.Stable
 import io.legado.app.domain.model.AiReasoningLevel
+import io.legado.app.domain.model.KnowledgeAvatarProgress
 import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.persistentListOf
 
@@ -15,6 +16,7 @@ data class CharacterListUiState(
     val aiSheet: CharacterIdentifySheet? = null,
     val isAiSheetVisible: Boolean = false,
     val voiceOptions: ImmutableList<CharacterVoiceOptionUi> = persistentListOf(),
+    val avatarProgress: KnowledgeAvatarProgress = KnowledgeAvatarProgress(),
 )
 
 @Stable
@@ -51,6 +53,7 @@ data class CharacterListItemUi(
     val appearance: String = "",
     val chapterCount: Int = 0,
     val lineCount: Int = 0,
+    val voiceName: String = "",
 )
 
 sealed interface CharacterListIntent {

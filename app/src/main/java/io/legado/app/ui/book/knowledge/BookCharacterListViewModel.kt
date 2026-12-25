@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,10 +55,16 @@ class BookCharacterListViewModel(
 
     private var allProfiles: List<BookCharacterProfile> = emptyList()
     private var castRowsById: Map<String, BookCastStore.BookCharacterRow> = emptyMap()
+    private var voiceNamesByCharacter: Map<String, String> = emptyMap()
     private var identifiedCandidates: List<IdentifyBookCharactersUseCase.Candidate> = emptyList()
 
     init {
         load()
+        viewModelScope.launch {
+            sceneMediaRepository.avatarProgress.collect { progress ->
+                _uiState.update { it.copy(avatarProgress = progress) }
+            }
+        }
         loadPersistedCandidates()
         observeIdentifyTask()
     }
@@ -146,6 +153,8 @@ class BookCharacterListViewModel(
                 }
                 val voices = withContext(Dispatchers.IO) { voiceGateway.getEnabledVoices() }
                 val bindings = withContext(Dispatchers.IO) { voiceGateway.getBindings(state.bookUrl) }
+                voiceNamesByCharacter = bindings.filter { it.subjectType == BookVoiceBinding.SUBJECT_CHARACTER }
+                    .associate { it.subjectId to (voices.firstOrNull { voice -> voice.id == it.voiceId }?.displayName.orEmpty()) }
                 _uiState.update { it.copy(voiceOptions = voices.map { voice -> CharacterVoiceOptionUi(voice.id, voice.displayName, bindings.any { it.voiceId == voice.id }) }.toImmutableList()) }
                 applyFilter()
             } catch (e: CancellationException) {
@@ -217,6 +226,7 @@ class BookCharacterListViewModel(
                     appearance = p.appearance,
                     chapterCount = castRowsById[p.id]?.chapterCount ?: 0,
                     lineCount = castRowsById[p.id]?.lineCount ?: 0,
+                    voiceName = voiceNamesByCharacter[p.id].orEmpty(),
                 )
             }.toImmutableList()
         _uiState.update { it.copy(isLoading = false, characters = characters) }
