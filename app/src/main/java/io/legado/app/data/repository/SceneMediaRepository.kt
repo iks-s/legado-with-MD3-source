@@ -1174,11 +1174,7 @@ class SceneMediaRepository(
     )
 
     private val historyRevisionState = MutableStateFlow(0L)
-    private val assetRevisionState = MutableStateFlow(0L)
-    private val taskLogRevisionState = MutableStateFlow(0L)
     val historyRevision = historyRevisionState.asStateFlow()
-    val assetRevision = assetRevisionState.asStateFlow()
-    val taskLogRevision = taskLogRevisionState.asStateFlow()
 
 
     internal suspend fun chapters(bookUrl: String, first: Int, last: Int): List<BookChapter> =
@@ -2115,7 +2111,6 @@ class SceneMediaRepository(
                             ).also { save(key, it) }
                             stage = "保存图片"
                             atomicWrite(poster) { it.write(result.bytes) }
-                            assetRevisionState.update { it + 1 }
                             task = task.copy(pending = asset).also { save(key, it) }
                         }
                         stage = "校验图片"
@@ -2936,7 +2931,6 @@ class SceneMediaRepository(
             it.write(json.encodeToString(Task.serializer(), updated).encodeToByteArray())
         }
         historyRevisionState.update { it + 1 }
-        taskLogRevisionState.update { it + 1 }
     }
 
     private fun atomicWrite(target: File, write: (FileOutputStream) -> Unit) {

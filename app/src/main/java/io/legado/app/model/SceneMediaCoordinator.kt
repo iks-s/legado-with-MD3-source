@@ -74,8 +74,6 @@ class SceneMediaCoordinator(
     val status = state.asStateFlow()
     val revision = visibleRevision.asStateFlow()
     val historyRevision = repository.historyRevision
-    val assetRevision = repository.assetRevision
-    val taskLogRevision = repository.taskLogRevision
 
     suspend fun taskRecords(bookUrl: String? = null) = repository.taskRecords(bookUrl)
 
