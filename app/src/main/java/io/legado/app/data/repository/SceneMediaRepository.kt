@@ -335,16 +335,16 @@ class SceneMediaRepository(
         }
     }
 
-    private fun ensureImportantCharacterAvatars(bookUrl: String, profiles: List<SceneVisualProfile>) {
+    private fun ensureImportantCharacterAvatars(bookUrl: String, visualProfiles: List<SceneVisualProfile>) {
         synchronized(avatarJobs) { if (!avatarJobs.add(bookUrl)) return }
         deepProfileScope.launch {
             try {
                 val options = settings.settings.value.effectiveForBook(bookUrl)
                 val modelId = options.modelId.takeIf(String::isNotBlank)
-                    ?: profiles.observeModels().first().firstOrNull { model ->
+                    ?: this@SceneMediaRepository.profiles.observeModels().first().firstOrNull { model ->
                         AiImageModels.inferCapabilities(model.modelId)?.contains(AiCapability.IMAGE_GENERATION) == true
                     }?.id
-                val model = modelId?.let { profiles.getModelConfig(it) }
+                val model = modelId?.let { this@SceneMediaRepository.profiles.getModelConfig(it) }
                 if (model == null) {
                     avatarProgressState.value = KnowledgeAvatarProgress(bookUrl = bookUrl, active = false, error = "未配置可用的图片模型")
                     return@launch
