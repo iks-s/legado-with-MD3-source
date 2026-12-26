@@ -121,8 +121,32 @@ class AiToolRepository(
     private suspend fun readScenePromptSettings(args: JsonObject): String {
         val book = resolveBook(args) ?: return """{"error":"Book not found"}"""
         val settings = sceneMediaSettingsGateway.settings.value
-        val profiles = sceneMediaRepository.visualProfiles(book.bookUrl)
-        return GSON.toJson(scenePromptSettingsSnapshot(settings, book.bookUrl, profiles))
+        val section = args.get("section")?.takeIf { it.isJsonPrimitive }?.asString
+        val presetId = args.get("presetId")?.takeIf { it.isJsonPrimitive }?.asString
+        val profileId = args.get("profileId")?.takeIf { it.isJsonPrimitive }?.asString
+        val snapshot = scenePromptSettingsSnapshot(settings, book.bookUrl, sceneMediaRepository.visualProfiles(book.bookUrl)).toMutableMap()
+        if (presetId != null) {
+            val preset = settings.presets.firstOrNull { it.id == presetId }
+                ?: return GSON.toJson(mapOf("error" to "preset not found", "presetId" to presetId))
+            return GSON.toJson(mapOf("preset" to mapOf("id" to preset.id, "name" to preset.name, "category" to preset.category.name, "request" to preset.request.name, "enabled" to preset.enabled, "target" to preset.target.name, "text" to preset.text)))
+        }
+        if (profileId != null) {
+            val profile = sceneMediaRepository.visualProfiles(book.bookUrl).firstOrNull { it.id == profileId }
+                ?: return GSON.toJson(mapOf("error" to "profile not found", "profileId" to profileId))
+            return GSON.toJson(mapOf("profile" to profile))
+        }
+        if (section != null) {
+            val selected = when (section) {
+                "global" -> snapshot["global"]
+                "bookOverrides" -> snapshot["bookOverrides"]
+                "presetCatalog" -> snapshot["presetCatalog"]
+                "presetRequestMap" -> snapshot["presetRequestMap"]
+                "profileCatalog" -> snapshot["profileCatalog"]
+                else -> return GSON.toJson(mapOf("error" to "unknown section", "sections" to listOf("global", "bookOverrides", "presetCatalog", "presetRequestMap", "profileCatalog")))
+            }
+            return GSON.toJson(mapOf("section" to section, "data" to selected))
+        }
+        return GSON.toJson(snapshot)
     }
 
     private suspend fun updateScenePromptSettings(args: JsonObject): String {
@@ -1011,11 +1035,14 @@ class AiToolRepository(
         private val scenePromptTools = listOf(
             AiToolDefinition(
                 name = TOOL_READ_SCENE_PROMPT_SETTINGS,
-                description = "Read global and book-specific scene image prompt settings plus visual profile ids, names, aliases, and manual edits for a local book. Profile evidence is not exposed." ,
+                description = "Read a compact scene configuration catalog. Default output contains settings summary, preset ids/names/request mapping, and profile ids/names only. Use section, presetId, or profileId to read details; do not request the whole book snapshot." ,
                 inputSchema = objectSchema(
                     "bookUrl" to stringSchema("Exact book URL/id from search_books."),
                     "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
-                    "bookAuthor" to stringSchema("Book author.")
+                    "bookAuthor" to stringSchema("Book author."),
+                    "section" to stringEnumSchema("Optional compact section to read.", listOf("global", "bookOverrides", "presetCatalog", "presetRequestMap", "profileCatalog")),
+                    "presetId" to stringSchema("Read one preset's full text by exact id from presetCatalog."),
+                    "profileId" to stringSchema("Read one profile's full details by exact id from profileCatalog.")
                 )
             ),
             AiToolDefinition(

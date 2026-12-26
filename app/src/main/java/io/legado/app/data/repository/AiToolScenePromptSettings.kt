@@ -63,37 +63,24 @@ internal fun scenePromptSettingsSnapshot(
             "useCharacterReferences" to book?.useCharacterReferences,
             "autoVisualProfiles" to book?.autoVisualProfiles,
         ),
-        "presets" to settings.presets.map {
-            mapOf("id" to it.id, "category" to it.category.name, "name" to it.name, "text" to it.text,
-                "enabled" to it.enabled, "target" to it.target.name, "request" to it.request.name)
+        "presetCatalog" to settings.presets.map {
+            mapOf("id" to it.id, "category" to it.category.name, "name" to it.name,
+                "enabled" to it.enabled, "target" to it.target.name, "request" to it.request.name,
+                "textLength" to it.text.length)
         },
-        "visualProfiles" to profiles.map { profile ->
+        "presetRequestMap" to settings.presets.filter { it.enabled }.groupBy { it.request.name }
+            .mapValues { (_, entries) -> entries.map { mapOf("id" to it.id, "name" to it.name, "category" to it.category.name) } },
+        "profileCatalog" to profiles.map { profile ->
             mapOf(
                 "id" to profile.id,
                 "name" to profile.name,
                 "aliases" to profile.aliases,
                 "kind" to profile.kind,
                 "gender" to (profile.manualGender ?: profile.gender),
-                "race" to (profile.manualRace ?: profile.race),
-                "animeReference" to (profile.manualAnimeReference ?: profile.animeReference),
-                "customAttributeNames" to (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct(),
-                "customAttributes" to (profile.customAttributes + profile.manualCustomAttributes),
                 "firstChapter" to profile.firstChapter,
-                "stableAppearance" to profile.stableAppearance,
-                "personality" to profile.personality,
-                "relationships" to profile.relationships,
-                "wardrobe" to profile.wardrobe,
-                "manualAppearance" to profile.manualAppearance,
-                "manualPrompt" to profile.manualPrompt,
-                "age" to profile.age,
-                "hairstyle" to profile.hairstyle,
-                "hairColor" to profile.hairColor,
-                "wardrobeBaseline" to profile.wardrobeBaseline,
-                "timeline" to profile.timeline,
-                "dynamicStates" to profile.dynamicStates,
-                "manualState" to profile.manualState?.let { state ->
-                    mapOf("clothing" to state.clothing, "expression" to state.expression, "itemState" to state.itemState)
-                },
+                "hasManualAppearance" to (profile.manualAppearance != null),
+                "hasManualPrompt" to (profile.manualPrompt != null),
+                "attributeCount" to (profile.customAttributeNames + profile.customAttributes.keys + profile.manualCustomAttributes.keys).distinct().size,
             )
         },
         "profileEditSemantics" to "manualAppearance/manualRace/manualGender/manualAnimeReference/manualState/customAttributes are editable visual archive fields; manualPrompt nullable restores the generated prompt; source identity, evidence and model observations are read-only",
