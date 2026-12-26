@@ -127,6 +127,7 @@ class SceneMediaRepository(
     private val avatarProgressState = MutableStateFlow(KnowledgeAvatarProgress())
     internal val avatarProgress = avatarProgressState.asStateFlow()
     private val avatarJobs = mutableSetOf<String>()
+    private fun avatarFailureFile(bookUrl: String, characterId: String) = File(directory, "avatar-failure-${digest(bookUrl + "|" + characterId)}.txt")
 
     /** Hold across a complete scene operation, including each translation in a manual batch. */
     internal suspend fun <T> withSceneRequest(block: suspend () -> T): T = sceneRequests.withLock { block() }
@@ -192,7 +193,7 @@ class SceneMediaRepository(
     private data class StorylineBook(val bookUrl: String, val chapters: List<SceneChapterStoryline> = emptyList())
 
     private val visualLock = Any()
-    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v4")
+    private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v5")
     private val visualAttributeKeys = setOf("年龄", "性别", "发型", "发色", "标准服装", "居家服装", "外出服装", "标志特征", "形态", "头像提示词")
     private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
@@ -346,7 +347,7 @@ class SceneMediaRepository(
                 val castLines = BookCastStore.rowsForBook(bookUrl).associate { it.id to it.lineCount }
                 val cards = knowledge.getCharacterProfiles(bookUrl, 500).filter {
                     it.status == BookCharacterProfile.STATUS_ACTIVE && it.avatarUri.isNullOrBlank() &&
-                        !it.tagsJson.contains("头像生成失败：") &&
+                        !avatarFailureFile(bookUrl, it.id).isFile &&
                         (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || (castLines[it.id] ?: 0) >= 100)
                 }.take(8)
                 avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
@@ -375,9 +376,7 @@ class SceneMediaRepository(
             } catch (error: Exception) {
                 val failedName = avatarProgressState.value.currentName
                 knowledge.getCharacterProfiles(bookUrl, 500).firstOrNull { it.name == failedName }?.let { card ->
-                    val tags = runCatching { json.decodeFromString<List<String>>(card.tagsJson) }.getOrDefault(emptyList())
-                    val message = "头像生成失败：${error.message.orEmpty().take(240)}"
-                    knowledge.upsertCharacterProfile(card.copy(tagsJson = GSON.toJson((tags.filterNot { it.startsWith("头像生成失败：") } + message).distinct())))
+                    atomicWrite(avatarFailureFile(bookUrl, card.id)) { it.write(error.message.orEmpty().take(1000).encodeToByteArray()) }
                 }
                 avatarProgressState.value = avatarProgressState.value.copy(active = false, error = error.message)
             } finally {
@@ -405,7 +404,10 @@ class SceneMediaRepository(
                 listOf(profile.name) + existing
             }.filterNot { it == primary.name }.distinct()
             val mergedTags = group.flatMap { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }
-                .filterNot { tag -> visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } }
+                .filterNot { tag ->
+                    visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } ||
+                        tag.startsWith("头像生成失败：") || tag.startsWith("only user-defined global keys")
+                }
                 .distinct()
             val tagAttributes = group.flatMap { parseLegacyCardTags(it.tagsJson).entries }.groupBy({ it.key }, { it.value })
                 .mapValues { (_, values) -> values.firstOrNull { it.isNotBlank() }.orEmpty() }
@@ -518,7 +520,8 @@ class SceneMediaRepository(
             val index = existing.indexOfFirst { it.name.equals(visual.name, true) || it.name in visual.aliases || visual.name in runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }
             val old = existing.getOrNull(index)
             val gender = visual.manualGender ?: visual.gender.takeIf { it == "male" || it == "female" }.orEmpty()
-            val tags = visual.customAttributes.filterKeys { it !in visualAttributeKeys }.map { (key, value) -> "$key：$value" }
+            val tags = visual.customAttributes.filterKeys { it !in visualAttributeKeys && !it.startsWith("only user-defined") }
+                .map { (key, value) -> "$key：$value" }
             val oldAliases = old?.let { runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }.orEmpty()
             val oldTags = old?.let { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }.orEmpty()
             val latestState = visual.dynamicStates.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
@@ -549,7 +552,10 @@ class SceneMediaRepository(
                 )
             } else old.copy(
                 aliasesJson = GSON.toJson((oldAliases + visual.aliases).distinct()),
-                tagsJson = GSON.toJson((oldTags + tags).filterNot { tag -> visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } }.distinct()),
+                tagsJson = GSON.toJson((oldTags + tags).filterNot { tag ->
+                    visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } ||
+                        tag.startsWith("头像生成失败：") || tag.startsWith("only user-defined global keys")
+                }.distinct()),
                 visualGender = old.visualGender.ifBlank { gender },
                 age = old.age.ifBlank { visual.age },
                 appearance = old.appearance.ifBlank { visual.manualAppearance ?: visual.stableAppearance.ifBlank { visual.observed } },
