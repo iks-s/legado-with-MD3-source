@@ -152,7 +152,7 @@ class SceneMediaRepository(
     }
 
     internal suspend fun applyKnowledgeCleanup(bookUrl: String) = withContext(Dispatchers.IO) {
-        cleanupKnowledgeProfiles(bookUrl)
+        cleanupKnowledgeProfiles(bookUrl, force = true)
         syncKnowledgeModels(bookUrl)
     }
     private val directory = File(context.filesDir, MEDIA_DIRECTORY)
@@ -435,9 +435,9 @@ class SceneMediaRepository(
 
     private suspend fun profilesApiModel(modelId: String) = modelId.takeIf(String::isNotBlank)?.let { profiles.getModelConfig(it) }
 
-    private suspend fun cleanupKnowledgeProfiles(bookUrl: String) {
+    private suspend fun cleanupKnowledgeProfiles(bookUrl: String, force: Boolean = false) {
         val marker = knowledgeCleanupMarker(bookUrl)
-        if (marker.isFile) return
+        if (marker.isFile && !force) return
         val profiles = knowledge.getCharacterProfiles(bookUrl, 1000).filter { it.status != BookCharacterProfile.STATUS_DELETED }
         val groups = profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
             .groupBy { canonicalKnowledgeCharacterName(it.name) }
@@ -492,6 +492,7 @@ class SceneMediaRepository(
         profiles.filter { isNonCharacterKnowledgeName(it.name) }.forEach { profile ->
             knowledge.deleteCharacterProfile(bookUrl, profile.id, deleteRelations = false, deleteEvents = true)
         }
+        BookCastStore.mergeDuplicateCharacterNames(bookUrl)
         atomicWrite(marker) { it.write("done".encodeToByteArray()) }
     }
 
