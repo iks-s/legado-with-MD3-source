@@ -79,6 +79,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
@@ -339,7 +340,11 @@ class SceneMediaRepository(
         deepProfileScope.launch {
             try {
                 val options = settings.settings.value.effectiveForBook(bookUrl)
-                val model = profilesApiModel(options.modelId)
+                val modelId = options.modelId.takeIf(String::isNotBlank)
+                    ?: profiles.observeModels().first().firstOrNull { model ->
+                        AiImageModels.inferCapabilities(model.modelId)?.contains(AiCapability.IMAGE_GENERATION) == true
+                    }?.id
+                val model = modelId?.let { profiles.getModelConfig(it) }
                 if (model == null) {
                     avatarProgressState.value = KnowledgeAvatarProgress(bookUrl = bookUrl, active = false, error = "未配置可用的图片模型")
                     return@launch
