@@ -155,6 +155,21 @@ class SceneMediaRepository(
         cleanupKnowledgeProfiles(bookUrl, force = true)
         syncKnowledgeModels(bookUrl)
     }
+
+    internal suspend fun setCharacterAvatar(bookUrl: String, characterId: String, sourceUri: String): Boolean = withContext(Dispatchers.IO) {
+        val profile = knowledge.getCharacterProfile(bookUrl, characterId) ?: return@withContext false
+        val source = Uri.parse(sourceUri)
+        val input = when (source.scheme) {
+            "content" -> context.contentResolver.openInputStream(source)
+            "file", null -> File(source.path ?: return@withContext false).inputStream()
+            else -> null
+        } ?: return@withContext false
+        val folder = File(context.filesDir, "knowledge-avatars").apply { mkdirs() }
+        val target = File(folder, "${digest(bookUrl + "|" + characterId)}.img")
+        input.use { stream -> atomicWrite(target) { stream.copyTo(it) } }
+        knowledge.upsertCharacterProfile(profile.copy(avatarUri = Uri.fromFile(target).toString(), updatedAt = System.currentTimeMillis()))
+        true
+    }
     private val directory = File(context.filesDir, MEDIA_DIRECTORY)
     private val worldDirectory = File(directory, WORLD_STYLE_DIRECTORY)
     private val worldStyleLock = Any()

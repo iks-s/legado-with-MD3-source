@@ -208,4 +208,4 @@ private fun buildToolContent(tool: AiMessagePart.Tool): String = buildString {
         append("**结果:**\n")
         append(tool.output)
     }
-}
+}.take(12_000)

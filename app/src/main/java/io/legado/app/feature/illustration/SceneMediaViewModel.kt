@@ -220,6 +220,7 @@ sealed interface SceneMediaIntent {
     data class SceneSelectionPrompt(val value: String) : SceneMediaIntent
     data class CompositionPrompt(val value: String) : SceneMediaIntent
     data class EditSavedPrompt(val taskKey: String, val prompt: String, val assetId: String? = null, val promptIndex: Int? = null) : SceneMediaIntent
+    data class SetImageAsAvatar(val characterId: String, val imageUri: String) : SceneMediaIntent
     data object Retry : SceneMediaIntent
 }
 
@@ -353,6 +354,13 @@ class SceneMediaViewModel(
             is SceneMediaIntent.ResetVisualProfileState -> updateVisualProfile(intent.bookUrl, intent.id, null, null, null, resetState = true)
             is SceneMediaIntent.EditVisualProfileState -> updateVisualProfileState(intent)
             is SceneMediaIntent.EditSavedPrompt -> editSavedPrompt(intent)
+            is SceneMediaIntent.SetImageAsAvatar -> viewModelScope.launch {
+                val bookUrl = targetBook.value.url ?: return@launch
+                if (repository.setCharacterAvatar(bookUrl, intent.characterId, intent.imageUri)) {
+                    _effects.tryEmit("已设置人物头像")
+                    refreshVisualProfiles(bookUrl)
+                }
+            }
             is SceneMediaIntent.WorldStyle -> updateWorldStyle(intent.value)
             is SceneMediaIntent.WorldStyleGenerationPrompt -> updateSettings { copy(worldStyleGenerationPrompt = intent.value) }
             SceneMediaIntent.GenerateWorldStyle -> generateWorldStyle()

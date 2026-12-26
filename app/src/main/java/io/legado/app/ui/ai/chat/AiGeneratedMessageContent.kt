@@ -48,6 +48,8 @@ import io.legado.app.ui.widget.components.image.cover.CoilBookCover
 import io.legado.app.ui.widget.components.text.AppText
 import io.legado.app.ui.widget.components.text.MarkdownBlock
 
+private const val MAX_CHAT_RENDER_CHARS = 12_000
+
 @Composable
 fun AiGeneratedMessageContent(
     isUser: Boolean,
@@ -163,7 +165,7 @@ fun AiGeneratedMessageContent(
                             append('\n'); append("Result: "); append(it)
                         }
                     }
-                }.takeIf { it.isNotBlank() } ?: message.toolTrace
+                }.take(MAX_CHAT_RENDER_CHARS).takeIf { it.isNotBlank() } ?: message.toolTrace?.take(MAX_CHAT_RENDER_CHARS)
             if (!displayToolTrace.isNullOrBlank()) {
                 TracePanel(
                     title = stringResource(R.string.ai_tool_trace),
@@ -172,7 +174,7 @@ fun AiGeneratedMessageContent(
             }
             val displayContent = message.parts.filterIsInstance<AiMessagePart.Text>()
                 .joinToString("\n\n") { it.text }.trim()
-                .ifBlank { message.content }
+                .ifBlank { message.content }.take(MAX_CHAT_RENDER_CHARS)
             if (displayContent.isNotBlank()) {
                 MessageTextContent(
                     text = displayContent,
@@ -240,15 +242,16 @@ private fun MessageTextContent(
     isUser: Boolean,
     isStreaming: Boolean,
 ) {
+    val safeText = text.take(MAX_CHAT_RENDER_CHARS)
     SelectionContainer {
         if (isUser) {
             AppText(
-                text = text,
+                text = safeText,
                 style = LegadoTheme.typography.bodyLarge
             )
         } else if (text.isNotBlank()) {
             MarkdownBlock(
-                content = text,
+                content = safeText,
                 modifier = Modifier.fillMaxWidth()
             )
         } else if (isStreaming) {
