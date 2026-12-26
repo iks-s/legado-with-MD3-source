@@ -178,6 +178,9 @@ class SceneMediaRepository(
     private val activeKeys = mutableSetOf<String>()
     private val sceneRequests = Mutex()
     private val requestPacing = Mutex()
+    private val imageConcurrencyLock = Mutex()
+    private var imageRequestsInFlight = 0
+    private var adaptiveImageConcurrency = 10
     private val deepProfileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deepProfileLock = Any()
     private val deepProfileJobs = mutableSetOf<String>()
@@ -198,6 +201,30 @@ class SceneMediaRepository(
         if (remaining > 0L) delay(remaining)
         currentCoroutineContext().ensureActive()
         nextRequestAt = SystemClock.elapsedRealtime() + 10_000L
+    }
+
+    private suspend fun acquireImageSlot(configured: Int) {
+        val target = configured.coerceIn(1, 10)
+        while (true) {
+            val acquired = imageConcurrencyLock.withLock {
+                val limit = minOf(target, adaptiveImageConcurrency)
+                if (imageRequestsInFlight < limit) {
+                    imageRequestsInFlight++
+                    true
+                } else false
+            }
+            if (acquired) return
+            delay(100)
+            currentCoroutineContext().ensureActive()
+        }
+    }
+
+    private suspend fun releaseImageSlot(throttled: Boolean) {
+        imageConcurrencyLock.withLock {
+            imageRequestsInFlight = (imageRequestsInFlight - 1).coerceAtLeast(0)
+            if (throttled) adaptiveImageConcurrency = (adaptiveImageConcurrency - 1).coerceAtLeast(1)
+            else if (imageRequestsInFlight == 0) adaptiveImageConcurrency = (adaptiveImageConcurrency + 1).coerceAtMost(10)
+        }
     }
 
     /** A failed next chapter gets bounded retries while its preceding chapter is being read. */
@@ -1714,10 +1741,8 @@ class SceneMediaRepository(
         onAssetsChanged: () -> Unit,
         allowWhileDisabled: Boolean = false,
         paragraph: SceneMediaParagraph? = null,
-    ): Task = withSceneRequest {
-        generateExclusive(book, source, chapter, key, configuredOptions, allowRetry,
-            canContinue, onAssetsChanged, allowWhileDisabled, paragraph)
-    }
+    ): Task = generateExclusive(book, source, chapter, key, configuredOptions, allowRetry,
+        canContinue, onAssetsChanged, allowWhileDisabled, paragraph)
 
     private suspend fun generateExclusive(
         book: Book,
@@ -2081,9 +2106,11 @@ class SceneMediaRepository(
                                 imageResponse = "",
                                 pending = asset,
                             ).also { save(key, it) }
+                            acquireImageSlot(options.imageConcurrency)
                             val result = try {
                                 images.generate(imageRequest)
                             } catch (error: Exception) {
+                                releaseImageSlot(error.message?.contains("429") == true || error.message?.contains("rate", true) == true)
                                 val responseSummary = io.legado.app.data.repository.ai.safeSceneMediaFailure("图片服务请求", error)
                                 task = task.copy(
                                     imageResponse = listOf(task.imageResponse, responseSummary).filter(String::isNotBlank).joinToString("\n\n"),
@@ -2091,6 +2118,7 @@ class SceneMediaRepository(
                                 ).also { save(key, it) }
                                 throw error
                             }
+                            releaseImageSlot(false)
                             asset = asset.copy(seed = result.seed)
                             task = task.copy(
                                 imageResponse = listOf(

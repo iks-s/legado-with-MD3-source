@@ -156,6 +156,7 @@ sealed interface SceneMediaIntent {
     data class Load(val bookUrl: String?, val bookName: String?, val chapterIndex: Int?) : SceneMediaIntent
     data class Enable(val value: Boolean) : SceneMediaIntent
     data class Lookahead(val value: Int) : SceneMediaIntent
+    data class ImageConcurrency(val value: Int) : SceneMediaIntent
     data class Limit(val value: Int) : SceneMediaIntent
     data class Kind(val value: SceneMediaKind) : SceneMediaIntent
     data class Model(val id: String) : SceneMediaIntent
@@ -306,6 +307,7 @@ class SceneMediaViewModel(
             }
             is SceneMediaIntent.Enable -> updateSettings { copy(enabled = intent.value) }
             is SceneMediaIntent.Lookahead -> updateSettings { copy(lookahead = intent.value.coerceIn(1, 20)) }
+            is SceneMediaIntent.ImageConcurrency -> updateSettings { copy(imageConcurrency = intent.value.coerceIn(1, 10)) }
             is SceneMediaIntent.Limit -> updateSettings { copy(sceneLimit = intent.value.coerceIn(1, 3)) }
             is SceneMediaIntent.Kind -> updateSettings { copy(kind = intent.value, modelId = "") }
             is SceneMediaIntent.Model -> updateSettings { copy(modelId = intent.id) }

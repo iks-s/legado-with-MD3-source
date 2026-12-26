@@ -28,6 +28,7 @@ internal fun scenePromptSettingsSnapshot(
         "global" to mapOf(
             "enabled" to settings.enabled,
             "lookahead" to settings.lookahead,
+            "imageConcurrency" to settings.imageConcurrency,
             "modelId" to settings.modelId,
             "textModelId" to settings.textModelId,
             "kind" to settings.kind.name,
@@ -103,7 +104,7 @@ internal fun applyScenePromptSettingsPatch(
     args: JsonObject,
     currentBookUrl: String = bookUrl,
 ): SceneMediaSettings {
-    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
+    val allowed = setOf("bookUrl", "bookName", "bookAuthor", "enabled", "lookahead", "imageConcurrency", "modelId", "textModelId", "kind", "preset", "placement", "sceneLimit", "promptFormat", "imageTimeoutSeconds", "imageAspectRatio", "imageSize", "imageSeed", "style", "positivePrompt", "negativePrompt", "contentGuard",
         "characterPrompt", "bookCharacterPrompt", "useCharacterProfiles", "useCharacterReferences",
         "autoVisualProfiles", "presetAdds", "presetUpdates", "deletePresetIds", "presetId", "presetText", "sceneSelectionPrompt",
         "worldStyleGenerationPrompt", "compositionPrompt", "deepVisualEnabled", "deepVisualModelId", "deepVisualIntervalChapters",
@@ -255,6 +256,7 @@ internal fun applyScenePromptSettingsPatch(
     return before.copy(
         enabled = if (args.has("enabled")) nullableBoolean("enabled", before.enabled) ?: false else before.enabled,
         lookahead = intValue("lookahead", before.lookahead, 1..20),
+        imageConcurrency = intValue("imageConcurrency", before.imageConcurrency, 1..10),
         modelId = text("modelId", before.modelId).trim(),
         textModelId = text("textModelId", before.textModelId).trim(),
         kind = SceneMediaKind.entries.first { it.name == enumValue("kind", before.kind.name, SceneMediaKind.entries.map { value -> value.name }) },

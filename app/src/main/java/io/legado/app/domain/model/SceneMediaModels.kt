@@ -112,6 +112,8 @@ data class SceneMediaBookSettings(
 data class SceneMediaSettings(
     val enabled: Boolean = false,
     val lookahead: Int = 5,
+    /** Maximum simultaneous image requests; the runtime may reduce this after provider throttling. */
+    val imageConcurrency: Int = 2,
     val modelId: String = "",
     val textModelId: String = "",
     val deepVisualModelId: String = "",
@@ -171,6 +173,7 @@ data class SceneMediaSettings(
 ) {
     internal fun normalized() = copy(
         lookahead = lookahead.coerceIn(1, 20),
+        imageConcurrency = imageConcurrency.coerceIn(1, 10),
         sceneLimit = sceneLimit.coerceIn(1, 3),
         sceneSelectionPrompt = if (sceneSelectionPrompt == DEFAULT_SCENE_SELECTION_PROMPT) sceneSelectionPrompt
             else sceneSelectionPrompt.trim().take(8000),

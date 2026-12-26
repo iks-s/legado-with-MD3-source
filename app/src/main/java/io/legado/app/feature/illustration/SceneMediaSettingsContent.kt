@@ -301,6 +301,14 @@ private fun SceneMediaBasicSettingsContent(
             onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.Lookahead(value)) } },
         )
         DropdownListSettingItem(
+            title = "生图并发数",
+            selectedValue = settings.imageConcurrency.toString(),
+            displayEntries = (1..10).map(Int::toString).toTypedArray(),
+            entryValues = (1..10).map(Int::toString).toTypedArray(),
+            description = "同时生成图片的最大请求数，遇到限流会自动降低",
+            onValueChange = { it.toIntOrNull()?.let { value -> onIntent(SceneMediaIntent.ImageConcurrency(value)) } },
+        )
+        DropdownListSettingItem(
             title = stringResource(R.string.scene_media_limit),
             selectedValue = settings.sceneLimit.toString(),
             displayEntries = (1..3).map(Int::toString).toTypedArray(),
