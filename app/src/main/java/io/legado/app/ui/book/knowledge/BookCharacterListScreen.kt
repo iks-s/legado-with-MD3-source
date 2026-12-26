@@ -195,7 +195,8 @@ fun BookCharacterListScreen(
                 append(organize.nonCharacterNames.joinToString("、"))
             }
             organize.duplicateGroups.take(8).forEach { group ->
-                append("\n${group.joinToString("、")} → ${group.first().removePrefix("初中").removePrefix("高中")}")
+                append("\n${group.aliases.joinToString("、")} → ${group.mainName}")
+                append("（关系 ${group.relationCount}、事件 ${group.eventCount}、配音 ${group.voiceCount}）")
             }
         }
         AppAlertDialog(

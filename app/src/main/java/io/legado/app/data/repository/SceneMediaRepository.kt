@@ -113,17 +113,38 @@ class SceneMediaRepository(
     private val videos: AiVideoGateway,
 ) : AiCommentCharacterProfileGateway {
     data class KnowledgeOrganizePreview(
-        val duplicateGroups: List<List<String>> = emptyList(),
+        val duplicateGroups: List<KnowledgeOrganizeGroup> = emptyList(),
         val nonCharacterNames: List<String> = emptyList(),
+    )
+
+    data class KnowledgeOrganizeGroup(
+        val mainName: String,
+        val aliases: List<String>,
+        val relationCount: Int,
+        val eventCount: Int,
+        val voiceCount: Int,
     )
 
     internal suspend fun previewKnowledgeCleanup(bookUrl: String): KnowledgeOrganizePreview = withContext(Dispatchers.IO) {
         val profiles = knowledge.getCharacterProfiles(bookUrl, 1000).filter { it.status != BookCharacterProfile.STATUS_DELETED }
-        val groups = profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
-            .groupBy { canonicalKnowledgeCharacterName(it.name) }
-            .values.mapNotNull { group ->
-                group.map { it.name }.distinct().takeIf { it.size > 1 }
+        val relations = knowledge.getBookCharacterRelations(bookUrl, 1000)
+        val groups = buildList {
+            for ((main, group) in profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
+                .groupBy { canonicalKnowledgeCharacterName(it.name) }) {
+                val primary = group.firstOrNull { it.name == main } ?: group.maxByOrNull { it.updatedAt } ?: continue
+                val ids = group.map { it.id }.toSet()
+                val item = KnowledgeOrganizeGroup(
+                    mainName = primary.name,
+                    aliases = group.flatMap { profile ->
+                        listOf(profile.name) + runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }.getOrDefault(emptyList())
+                    }.filterNot { it == primary.name }.distinct(),
+                    relationCount = relations.count { it.fromCharacterId in ids || it.toCharacterId in ids },
+                    eventCount = group.sumOf { knowledge.getCharacterEvents(bookUrl, it.id, null, 1000).size },
+                    voiceCount = BookCastStore.rowsForBook(bookUrl).count { it.id in ids },
+                )
+                if (item.aliases.isNotEmpty()) add(item)
             }
+        }
         KnowledgeOrganizePreview(
             duplicateGroups = groups,
             nonCharacterNames = profiles.filter { isNonCharacterKnowledgeName(it.name) }.map { it.name }.distinct(),
