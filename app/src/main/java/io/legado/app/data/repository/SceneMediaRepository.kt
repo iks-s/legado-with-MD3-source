@@ -112,6 +112,28 @@ class SceneMediaRepository(
     private val images: AiImageGateway,
     private val videos: AiVideoGateway,
 ) : AiCommentCharacterProfileGateway {
+    data class KnowledgeOrganizePreview(
+        val duplicateGroups: List<List<String>> = emptyList(),
+        val nonCharacterNames: List<String> = emptyList(),
+    )
+
+    internal suspend fun previewKnowledgeCleanup(bookUrl: String): KnowledgeOrganizePreview = withContext(Dispatchers.IO) {
+        val profiles = knowledge.getCharacterProfiles(bookUrl, 1000).filter { it.status != BookCharacterProfile.STATUS_DELETED }
+        val groups = profiles.filterNot { isNonCharacterKnowledgeName(it.name) }
+            .groupBy { canonicalKnowledgeCharacterName(it.name) }
+            .values.mapNotNull { group ->
+                group.map { it.name }.distinct().takeIf { it.size > 1 }
+            }
+        KnowledgeOrganizePreview(
+            duplicateGroups = groups,
+            nonCharacterNames = profiles.filter { isNonCharacterKnowledgeName(it.name) }.map { it.name }.distinct(),
+        )
+    }
+
+    internal suspend fun applyKnowledgeCleanup(bookUrl: String) = withContext(Dispatchers.IO) {
+        cleanupKnowledgeProfiles(bookUrl)
+        syncKnowledgeModels(bookUrl)
+    }
     private val directory = File(context.filesDir, MEDIA_DIRECTORY)
     private val worldDirectory = File(directory, WORLD_STYLE_DIRECTORY)
     private val worldStyleLock = Any()

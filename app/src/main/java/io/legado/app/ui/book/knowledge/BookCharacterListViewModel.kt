@@ -81,6 +81,8 @@ class BookCharacterListViewModel(
             }
             is CharacterListIntent.SetCharacterVoice -> setCharacterVoice(intent)
             CharacterListIntent.QuickOrganize -> quickOrganize()
+            CharacterListIntent.ConfirmQuickOrganize -> confirmQuickOrganize()
+            CharacterListIntent.DismissQuickOrganize -> _uiState.update { it.copy(organizePreview = null) }
 
             is CharacterListIntent.OpenCharacter -> {
                 _effects.tryEmit(
@@ -189,14 +191,27 @@ class BookCharacterListViewModel(
 
     private fun quickOrganize() {
         viewModelScope.launch {
-            _effects.tryEmit(CharacterListEffect.ShowToast("正在整理人物档案…"))
             runCatching {
-                withContext(Dispatchers.IO) { sceneMediaRepository.syncKnowledgeModels(_uiState.value.bookUrl) }
+                val preview = withContext(Dispatchers.IO) { sceneMediaRepository.previewKnowledgeCleanup(_uiState.value.bookUrl) }
+                _uiState.update { it.copy(organizePreview = preview) }
+            }.onFailure { error ->
+                _effects.tryEmit(CharacterListEffect.ShowToast(error.message ?: appCtx.getString(R.string.load_failed)))
+            }
+        }
+    }
+
+    private fun confirmQuickOrganize() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(organizeBusy = true) }
+            runCatching {
+                withContext(Dispatchers.IO) { sceneMediaRepository.applyKnowledgeCleanup(_uiState.value.bookUrl) }
+                _uiState.update { it.copy(organizePreview = null, organizeBusy = false) }
                 load()
             }.onSuccess { _effects.tryEmit(CharacterListEffect.ShowToast("人物档案整理完成")) }
                 .onFailure { error ->
-                _effects.tryEmit(CharacterListEffect.ShowToast(error.message ?: appCtx.getString(R.string.load_failed)))
-            }
+                    _uiState.update { it.copy(organizeBusy = false) }
+                    _effects.tryEmit(CharacterListEffect.ShowToast(error.message ?: appCtx.getString(R.string.load_failed)))
+                }
         }
     }
 

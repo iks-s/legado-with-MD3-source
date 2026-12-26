@@ -17,6 +17,8 @@ data class CharacterListUiState(
     val isAiSheetVisible: Boolean = false,
     val voiceOptions: ImmutableList<CharacterVoiceOptionUi> = persistentListOf(),
     val avatarProgress: KnowledgeAvatarProgress = KnowledgeAvatarProgress(),
+    val organizePreview: io.legado.app.data.repository.SceneMediaRepository.KnowledgeOrganizePreview? = null,
+    val organizeBusy: Boolean = false,
 )
 
 @Stable
@@ -61,6 +63,8 @@ sealed interface CharacterListIntent {
     data class SetSearchQuery(val query: String) : CharacterListIntent
     data class SetCharacterVoice(val characterId: String, val voiceId: String) : CharacterListIntent
     data object QuickOrganize : CharacterListIntent
+    data object ConfirmQuickOrganize : CharacterListIntent
+    data object DismissQuickOrganize : CharacterListIntent
     data class OpenCharacter(val characterId: String) : CharacterListIntent
     data object AddCharacter : CharacterListIntent
     data object OpenAiIdentify : CharacterListIntent

@@ -62,6 +62,7 @@ import io.legado.app.ui.theme.LegadoTheme
 import io.legado.app.ui.theme.adaptiveContentPadding
 import io.legado.app.ui.widget.components.AppFloatingActionButton
 import io.legado.app.ui.widget.components.AppScaffold
+import io.legado.app.ui.widget.components.alert.AppAlertDialog
 import io.legado.app.ui.widget.components.card.GlassCard
 import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.checkBox.CheckboxItem
@@ -185,6 +186,30 @@ fun BookCharacterListScreen(
         }
     }
     CharacterIdentifySheet(state.aiSheet, state.isAiSheetVisible, onIntent)
+    val organize = state.organizePreview
+    if (organize != null) {
+        val summary = buildString {
+            append("将合并 ${organize.duplicateGroups.size} 组人物")
+            if (organize.nonCharacterNames.isNotEmpty()) {
+                append("；删除非人物档案：")
+                append(organize.nonCharacterNames.joinToString("、"))
+            }
+            organize.duplicateGroups.take(8).forEach { group ->
+                append("\n${group.joinToString("、")} → ${group.first().removePrefix("初中").removePrefix("高中")}")
+            }
+        }
+        AppAlertDialog(
+            show = true,
+            title = "AI快速整理预览",
+            text = summary.ifBlank { "没有发现可整理的重复档案。" },
+            confirmText = if (state.organizeBusy) "整理中…" else "确认整理",
+            confirmEnabled = !state.organizeBusy && (organize.duplicateGroups.isNotEmpty() || organize.nonCharacterNames.isNotEmpty()),
+            onConfirm = { onIntent(CharacterListIntent.ConfirmQuickOrganize) },
+            dismissText = "取消",
+            onDismiss = { if (!state.organizeBusy) onIntent(CharacterListIntent.DismissQuickOrganize) },
+            onDismissRequest = { if (!state.organizeBusy) onIntent(CharacterListIntent.DismissQuickOrganize) },
+        )
+    }
 }
 
 @Composable
