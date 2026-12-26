@@ -397,7 +397,9 @@ class SceneMediaRepository(
                     it.status == BookCharacterProfile.STATUS_ACTIVE && it.avatarUri.isNullOrBlank() &&
                         !avatarFailureFile(bookUrl, it.id).isFile &&
                         (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD) || (castLines[it.id] ?: 0) >= 100)
-                }.take(8)
+                }.sortedWith(compareByDescending<BookCharacterProfile> { if (it.role in setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD)) 2 else 1 }
+                    .thenByDescending { castLines[it.id] ?: 0 }
+                    .thenBy { it.name }).take(8)
                 avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
                 cards.forEachIndexed { index, card ->
                     val prompt = card.tagsJson.let { raw ->
