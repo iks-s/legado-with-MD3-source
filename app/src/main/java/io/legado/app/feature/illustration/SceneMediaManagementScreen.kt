@@ -1,6 +1,7 @@
 package io.legado.app.feature.illustration
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -246,7 +251,7 @@ private fun SceneMediaHistory(
                         key(task.key) {
                             SceneMediaTaskCard(
                                 task = task,
-                                state = state,
+            state = state,
                                 onIntent = onIntent,
                                 onRetry = if (canRetry(task)) ({ retryKey = task.key }) else null,
                                 onDelete = if (!task.inFlight) ({ deleteKey = task.key }) else null,
@@ -331,6 +336,7 @@ private fun SceneMediaTaskCard(
     onOpenVideo: ((String) -> Unit)?,
     onExportDiagnostics: (String, String) -> Unit,
 ) {
+    var avatarAsset by remember { mutableStateOf<SceneMediaAssetUi?>(null) }
     val clipboard = LocalClipboardManager.current
     NormalCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -387,7 +393,7 @@ private fun SceneMediaTaskCard(
             }
             task.assets.forEach { asset ->
                 key(asset.id) {
-                    SceneMediaPreview(asset, onOpenVideo)
+                    SceneMediaPreview(asset, onOpenVideo, onLongPress = { avatarAsset = asset })
                     AppText(
                         if (asset.seed == null) stringResource(R.string.scene_media_seed_not_returned)
                         else stringResource(R.string.scene_media_seed_returned, asset.seed.toString()),
@@ -410,6 +416,27 @@ private fun SceneMediaTaskCard(
                         onSave = { onIntent(SceneMediaIntent.EditSavedPrompt(task.key, it, assetId = asset.id)) },
                     )
                 }
+            }
+            avatarAsset?.let { asset ->
+                AppAlertDialog(
+                    show = true,
+                    title = "设置为人物头像",
+                    text = "选择要使用这张图片的人物档案",
+                    confirmText = "关闭",
+                    onConfirm = { avatarAsset = null },
+                    onDismissRequest = { avatarAsset = null },
+                    content = {
+                        state.characterReferences.forEach { character ->
+                            SecondaryButton(
+                                text = character.name,
+                                onClick = {
+                                    asset.previewUri?.let { onIntent(SceneMediaIntent.SetImageAsAvatar(character.id, it)) }
+                                    avatarAsset = null
+                                },
+                            )
+                        }
+                    },
+                )
             }
             if (task.analysisRequest.isNotBlank() || task.analysisReasoning.isNotBlank() || task.analysisResponse.isNotBlank() ||
                 task.imageRequest.isNotBlank() || task.imageResponse.isNotBlank()
@@ -473,7 +500,7 @@ private fun SceneMediaCopyableText(text: String, clipboard: androidx.compose.ui.
 }
 
 @Composable
-private fun SceneMediaPreview(asset: SceneMediaAssetUi, onOpenVideo: ((String) -> Unit)?) {
+private fun SceneMediaPreview(asset: SceneMediaAssetUi, onOpenVideo: ((String) -> Unit)?, onLongPress: () -> Unit) {
     val label = stringResource(if (asset.kind == SceneMediaKind.VIDEO) R.string.scene_media_video else R.string.scene_media_image)
     val video = asset.videoUri?.takeIf { it.startsWith("file:///") }
     val play = if (asset.kind == SceneMediaKind.VIDEO && video != null && onOpenVideo != null) {
@@ -496,7 +523,7 @@ private fun SceneMediaPreview(asset: SceneMediaAssetUi, onOpenVideo: ((String) -
                 model = preview,
                 contentDescription = if (play != null) null else label,
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxWidth().height(200.dp),
+                modifier = Modifier.fillMaxWidth().height(200.dp).combinedClickable(onClick = { play?.invoke() }, onLongClick = onLongPress),
                 onError = { previewFailed = true },
             )
             if (play != null) AppText(playLabel, modifier = Modifier.padding(vertical = 12.dp))
