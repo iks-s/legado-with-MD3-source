@@ -1877,23 +1877,7 @@ class SceneMediaRepository(
                 else io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_VIDEO_PROMPT
                 val appliedPresetRules = options.presets.filter { it.request == finalRequest }
                     .joinToString("") { "\n${it.referenceRule()}" }
-                val compiledPrompt = ScenePromptCompiler.compile(
-                    format = options.promptFormat,
-                    scene = formatPromptText(plan.prompt, options.promptFormat),
-                    worldStyle = formatPromptText(world?.visualStyle.orEmpty(), options.promptFormat),
-                    identity = manualCast.map(::characterDescription),
-                    continuity = visualCast.map { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" },
-                    objects = itemCast.map { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" },
-                    positiveBase = formatPromptText(options.positivePrompt, options.promptFormat),
-                    characterPrompt = formatPromptText(options.characterPrompt, options.promptFormat),
-                    style = formatPromptText(options.style, options.promptFormat),
-                    presetRules = options.presets.filter { it.request == finalRequest && it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
-                        .map { formatPromptText(it.referenceRule(), options.promptFormat) },
-                    negativeBase = formatPromptText(options.negativePrompt, options.promptFormat),
-                    contentGuard = formatPromptText(options.contentGuard, options.promptFormat),
-                    negativeRules = options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
-                        .map { formatPromptText(it.referenceRule(), options.promptFormat) },
-                )
+                val compiledPrompt = compileScenePrompt(options, plan, chapter.index, world?.visualStyle.orEmpty(), manualCast, visualCast, itemCast, finalRequest)
                 val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: compiledPrompt.positive
                 val negativePrompt = savedPending?.negativePrompt ?: compiledPrompt.negative
                 require(prompt.isNotBlank() && prompt.length <= 32_000) { "invalid generated prompt" }
@@ -2850,6 +2834,33 @@ class SceneMediaRepository(
         put("promptFormat", options.promptFormat.name)
         put("knowledgeChapterStoryline", storyline?.let { json.encodeToString(it) } ?: "")
     }.toString()
+
+    private fun compileScenePrompt(
+        options: SceneMediaSettings,
+        plan: SceneMediaPlan,
+        chapterIndex: Int,
+        worldStyle: String,
+        manualCast: List<BookCharacterProfile>,
+        visualCast: List<SceneVisualProfile>,
+        itemCast: List<SceneVisualProfile>,
+        finalRequest: io.legado.app.domain.model.SceneMediaPresetRequest,
+    ): CompiledScenePrompt = ScenePromptCompiler.compile(
+        format = options.promptFormat,
+        scene = formatPromptText(plan.prompt, options.promptFormat),
+        worldStyle = formatPromptText(worldStyle, options.promptFormat),
+        identity = manualCast.map(::characterDescription),
+        continuity = visualCast.map { "${it.name}: ${it.promptAt(chapterIndex, plan.anchorOffset)}" },
+        objects = itemCast.map { "${it.name}: ${it.promptAt(chapterIndex, plan.anchorOffset)}" },
+        positiveBase = formatPromptText(options.positivePrompt, options.promptFormat),
+        characterPrompt = formatPromptText(options.characterPrompt, options.promptFormat),
+        style = formatPromptText(options.style, options.promptFormat),
+        presetRules = options.presets.filter { it.request == finalRequest && it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
+            .map { formatPromptText(it.referenceRule(), options.promptFormat) },
+        negativeBase = formatPromptText(options.negativePrompt, options.promptFormat),
+        contentGuard = formatPromptText(options.contentGuard, options.promptFormat),
+        negativeRules = options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
+            .map { formatPromptText(it.referenceRule(), options.promptFormat) },
+    )
 
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
         append(profile.name)
