@@ -362,7 +362,7 @@ internal fun mergeSceneVisualProfiles(
             val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
                 ?.ifBlank { null } ?: inferredChanges
             val decision = when {
-                candidate.explicitClothingChange || stateChanges.contains("->") || stateChanges.contains("→") -> ContinuityDecision.CHANGE
+                stateChanges.contains("->") || stateChanges.contains("→") -> ContinuityDecision.CHANGE
                 stateChanges.isBlank() || isEmptyTimelineMarker(stateChanges) -> ContinuityDecision.KEEP
                 else -> ContinuityDecision.UNKNOWN
             }

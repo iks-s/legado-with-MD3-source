@@ -888,7 +888,7 @@ class SceneMediaRepository(
             storyline?.takeIf { it.summary.isNotBlank() }?.let { saveChapterStoryline(bookUrl, chapter, it.chapterTitle, it) }
             val existingProfiles = synchronized(visualLock) { readVisualProfiles(bookUrl) }
             val mergedProfiles = synchronized(visualLock) {
-                val merged = mergeSceneVisualProfiles(existingProfiles, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine, chapterTitle = chapter.title)
+                val merged = mergeSceneVisualProfiles(existingProfiles, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine, chapterTitle = storyline?.chapterTitle.orEmpty().ifBlank { "第 ${chapter + 1} 章" })
                 if (merged != existingProfiles) writeVisualProfiles(bookUrl, merged)
                 merged
             }
