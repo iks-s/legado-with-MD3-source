@@ -2019,16 +2019,7 @@ class SceneMediaRepository(
                     val positive = formatPromptText(promptResponse.positivePrompt, options.promptFormat)
                     val negative = formatPromptText(promptResponse.negativePrompt, options.promptFormat)
                     require(positive.isNotBlank() && positive.length <= 32_000 && negative.length <= 16_000) { "invalid final image prompt" }
-                    val requiredCustom = listOf(options.positivePrompt, options.characterPrompt, options.style)
-                        .filter(String::isNotBlank)
-                        .map { formatPromptText(it, options.promptFormat) }
-                    val missingCustom = requiredCustom.filter { it.take(80).isNotBlank() && !positive.contains(it.take(80), ignoreCase = true) }
-                    val guaranteedPositive = buildString {
-                        append(positive)
-                        missingCustom.forEach { append("\nUser custom instruction (must apply): ").append(it) }
-                    }
-                    require(guaranteedPositive.length <= 32_000) { "custom image prompt exceeds limit" }
-                    asset = asset.copy(prompt = guaranteedPositive, negativePrompt = negative)
+                    asset = asset.copy(prompt = ensureCustomPromptApplied(positive, options), negativePrompt = negative)
                     task = task.copy(pending = asset, updatedAt = System.currentTimeMillis()).also { save(key, it) }
                 }
                 require(asset.prompt.isNotBlank() && asset.prompt.length <= 32_000 && asset.negativePrompt.length <= 16_000) { "invalid generated prompt" }
@@ -2861,6 +2852,19 @@ class SceneMediaRepository(
         negativeRules = options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
             .map { formatPromptText(it.referenceRule(), options.promptFormat) },
     )
+
+    private fun ensureCustomPromptApplied(positive: String, options: SceneMediaSettings): String {
+        val missing = listOf(options.positivePrompt, options.characterPrompt, options.style)
+            .filter(String::isNotBlank)
+            .map { formatPromptText(it, options.promptFormat) }
+            .filter { it.take(80).isNotBlank() && !positive.contains(it.take(80), ignoreCase = true) }
+        val result = buildString {
+            append(positive)
+            missing.forEach { append("\nUser custom instruction (must apply): ").append(it) }
+        }
+        require(result.length <= 32_000) { "custom image prompt exceeds limit" }
+        return result
+    }
 
     private fun characterDescription(profile: BookCharacterProfile): String = buildString {
         append(profile.name)
