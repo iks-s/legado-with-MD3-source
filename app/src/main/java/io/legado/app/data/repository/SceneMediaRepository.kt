@@ -238,7 +238,15 @@ class SceneMediaRepository(
 
     private val visualLock = Any()
     private fun knowledgeCleanupMarker(bookUrl: String) = File(directory, "knowledge-cleanup-${digest(bookUrl)}.v5")
-    private val visualAttributeKeys = setOf("年龄", "性别", "发型", "发色", "标准服装", "居家服装", "外出服装", "标志特征", "形态", "头像提示词")
+    private val visualAttributeKeys = setOf("年龄", "性别", "发型", "发色", "标准服装", "居家服装", "外出服装", "备用服装", "治疗服装", "标志特征", "形态", "头像提示词")
+
+    private fun compactDistinctText(values: Iterable<String>, limit: Int = 12): String = values
+        .flatMap { it.split(Regex("[;；\\n。]+")) }
+        .map { it.trim().trim(',', '，', '.', '。') }
+        .filter { it.isNotBlank() && !it.equals("not stated", true) && !it.equals("not applicable", true) }
+        .distinctBy { it.lowercase().replace(Regex("\\s+"), "") }
+        .take(limit)
+        .joinToString("；")
     private fun visualKnowledgeMigrationFile(bookUrl: String) = File(directory, "knowledge-visual-migrated-${digest(bookUrl)}.v1")
     private fun storylineFile(bookUrl: String) = File(directory, "storyline-${digest(bookUrl)}.json")
     internal suspend fun chapterStorylines(bookUrl: String): List<SceneChapterStoryline> = withContext(Dispatchers.IO) {
@@ -402,9 +410,7 @@ class SceneMediaRepository(
                     .thenBy { it.name }).take(8)
                 avatarProgressState.value = KnowledgeAvatarProgress(bookUrl, 0, cards.size, active = cards.isNotEmpty())
                 cards.forEachIndexed { index, card ->
-                    val prompt = card.tagsJson.let { raw ->
-                        runCatching { json.decodeFromString<List<String>>(raw).firstOrNull { it.startsWith("头像提示词：") }?.substringAfter("头像提示词：") }.getOrNull()
-                    }?.takeIf(String::isNotBlank) ?: listOfNotNull(
+                    val prompt = card.sceneItemPrompt.takeIf(String::isNotBlank) ?: listOfNotNull(
                         "中文动漫角色头像，半身，面部清晰，具有稳定辨识度",
                         card.name,
                         card.appearance,
@@ -453,24 +459,18 @@ class SceneMediaRepository(
                 val existing = runCatching { json.decodeFromString<List<String>>(profile.aliasesJson) }.getOrDefault(emptyList())
                 listOf(profile.name) + existing
             }.filterNot { it == primary.name }.distinct()
-            val mergedTags = group.flatMap { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }
-                .filterNot { tag ->
-                    visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } ||
-                        tag.startsWith("头像生成失败：") || tag.startsWith("only user-defined global keys")
-                }
-                .distinct()
             val tagAttributes = group.flatMap { parseLegacyCardTags(it.tagsJson).entries }.groupBy({ it.key }, { it.value })
                 .mapValues { (_, values) -> values.firstOrNull { it.isNotBlank() }.orEmpty() }
             val merged = primary.copy(
                 name = canonical,
                 avatarUri = primary.avatarUri ?: group.firstNotNullOfOrNull { it.avatarUri },
                 aliasesJson = GSON.toJson((runCatching { json.decodeFromString<List<String>>(primary.aliasesJson) }.getOrDefault(emptyList()) + aliases).distinct()),
-                tagsJson = GSON.toJson(mergedTags),
+                tagsJson = "[]",
                 age = primary.age.ifBlank { tagAttributes["年龄"].orEmpty() },
                 visualGender = primary.visualGender.ifBlank { tagAttributes["性别"].orEmpty() },
                 clothing = primary.clothing.ifBlank { tagAttributes["标准服装"].orEmpty() },
                 summary = group.map { it.summary }.firstOrNull(String::isNotBlank) ?: primary.summary,
-                personality = group.map { it.personality }.filter(String::isNotBlank).distinct().joinToString("；"),
+                personality = compactDistinctText(group.map { it.personality }),
                 appearance = group.map { it.appearance }.firstOrNull(String::isNotBlank) ?: primary.appearance,
                 animePrototype = group.map { it.animePrototype }.firstOrNull(String::isNotBlank) ?: primary.animePrototype,
             )
@@ -571,10 +571,7 @@ class SceneMediaRepository(
             val index = existing.indexOfFirst { it.name.equals(visual.name, true) || it.name in visual.aliases || visual.name in runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }
             val old = existing.getOrNull(index)
             val gender = visual.manualGender ?: visual.gender.takeIf { it == "male" || it == "female" }.orEmpty()
-            val tags = visual.customAttributes.filterKeys { it !in visualAttributeKeys && !it.startsWith("only user-defined") }
-                .map { (key, value) -> "$key：$value" }
             val oldAliases = old?.let { runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }.orEmpty()
-            val oldTags = old?.let { runCatching { json.decodeFromString<List<String>>(it.tagsJson) }.getOrDefault(emptyList()) }.orEmpty()
             val latestState = visual.dynamicStates.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             val outfit = visual.manualCustomAttributes["标准服装"]
                 ?: visual.wardrobeBaseline.ifBlank { visual.wardrobe.ifBlank { latestState?.clothing.orEmpty() } }
@@ -588,7 +585,7 @@ class SceneMediaRepository(
                     bookUrl = bookUrl,
                     name = visual.name.trim(),
                     aliasesJson = GSON.toJson(visual.aliases.distinct()),
-                    tagsJson = GSON.toJson(tags),
+                    tagsJson = "[]",
                     voiceGender = when (gender) { "male" -> BookCharacterProfile.VOICE_GENDER_MALE; "female" -> BookCharacterProfile.VOICE_GENDER_FEMALE; else -> BookCharacterProfile.VOICE_GENDER_UNKNOWN },
                     visualGender = gender,
                     age = visual.age,
@@ -603,16 +600,13 @@ class SceneMediaRepository(
                 )
             } else old.copy(
                 aliasesJson = GSON.toJson((oldAliases + visual.aliases).distinct()),
-                tagsJson = GSON.toJson((oldTags + tags).filterNot { tag ->
-                    visualAttributeKeys.any { key -> tag.startsWith("$key：") || tag.startsWith("$key:") } ||
-                        tag.startsWith("头像生成失败：") || tag.startsWith("only user-defined global keys")
-                }.distinct()),
+                tagsJson = "[]",
                 visualGender = old.visualGender.ifBlank { gender },
                 age = old.age.ifBlank { visual.age },
                 appearance = old.appearance.ifBlank { visual.manualAppearance ?: visual.stableAppearance.ifBlank { visual.observed } },
                 clothing = old.clothing.ifBlank { outfit },
                 animePrototype = old.animePrototype.ifBlank { visual.manualAnimeReference ?: visual.animeReference },
-                personality = old.personality.ifBlank { visual.personality },
+                personality = compactDistinctText(listOf(old.personality, visual.personality)),
                 summary = old.summary.ifBlank { summary },
                 sceneItemPrompt = old.sceneItemPrompt.ifBlank { visual.manualPrompt ?: visual.promptAt(latestState?.chapter ?: visual.firstChapter) },
             )

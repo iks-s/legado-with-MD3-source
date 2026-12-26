@@ -183,13 +183,6 @@ private fun CharacterDetailContent(
                 showProfileDialog = true
             },
         )
-        KnowledgeFlowTagEditor(
-            title = stringResource(R.string.character_tags),
-            tags = state.tags,
-            onAddTag = { onIntent(CharacterDetailIntent.AddTag(it)) },
-            onRemoveTag = { onIntent(CharacterDetailIntent.RemoveTag(it)) },
-            showCloseIcon = true,
-        )
         KnowledgeEditFieldCard(
             label = stringResource(R.string.character_personality),
             value = state.personality,
@@ -202,14 +195,10 @@ private fun CharacterDetailContent(
             onValueChange = { onIntent(CharacterDetailIntent.SetSummary(it)) },
             multiline = true,
         )
-        val avatarTag = state.tags.firstOrNull { it.startsWith("头像提示词：") }
         KnowledgeEditFieldCard(
             label = stringResource(R.string.character_avatar_prompt),
-            value = avatarTag?.substringAfter("头像提示词：").orEmpty(),
-            onValueChange = { value ->
-                avatarTag?.let { tag -> onIntent(CharacterDetailIntent.RemoveTag(state.tags.indexOf(tag))) }
-                if (value.isNotBlank()) onIntent(CharacterDetailIntent.AddTag("头像提示词：${value.trim()}"))
-            },
+            value = state.sceneItemPrompt,
+            onValueChange = { onIntent(CharacterDetailIntent.SetSceneItemPrompt(it)) },
             multiline = true,
         )
         KnowledgeEditFieldCard(
@@ -238,12 +227,6 @@ private fun CharacterDetailContent(
              label = stringResource(R.string.character_anime_prototype),
              value = state.animePrototype,
              onValueChange = { onIntent(CharacterDetailIntent.SetAnimePrototype(it)) },
-             multiline = true,
-         )
-         KnowledgeEditFieldCard(
-             label = stringResource(R.string.character_scene_item_prompt),
-             value = state.sceneItemPrompt,
-             onValueChange = { onIntent(CharacterDetailIntent.SetSceneItemPrompt(it)) },
              multiline = true,
          )
         CharacterReadonlySection(

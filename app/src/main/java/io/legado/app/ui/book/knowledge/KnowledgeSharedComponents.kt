@@ -67,6 +67,7 @@ fun KnowledgeEditFieldCard(
                 text = value.ifBlank { "—" },
                 style = LegadoTheme.typography.bodyMedium,
                 color = if (value.isBlank()) LegadoTheme.colorScheme.onSurfaceVariant else LegadoTheme.colorScheme.onSurface,
+                maxLines = 3,
             )
         }
     }
