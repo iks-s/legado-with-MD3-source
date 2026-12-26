@@ -2004,10 +2004,11 @@ class SceneMediaRepository(
                     options.useCharacterReferences && referenceAllowed) {
                     cast.firstNotNullOfOrNull { profile -> profile.avatarUri?.let(::referenceImage) }
                 } else null
+                val finalReference = if (mediaModel.modelId.startsWith("agnes-image-", ignoreCase = true)) null else reference
                 if (options.kind == SceneMediaKind.IMAGE) {
-                    validatedImageSize(mediaModel, options.imageSize, editing = reference != null)
+                    validatedImageSize(mediaModel, options.imageSize, editing = finalReference != null)
                 }
-                if (options.kind == SceneMediaKind.IMAGE && reference == null &&
+                if (options.kind == SceneMediaKind.IMAGE && finalReference == null &&
                     AiCapability.IMAGE_GENERATION !in mediaModel.capabilities) {
                     throw SceneMediaLocalException(SceneMediaIssue.IMAGE_REFERENCE)
                 }
@@ -2029,7 +2030,7 @@ class SceneMediaRepository(
                                 negativePrompt = asset.negativePrompt.takeIf(String::isNotBlank),
                                 imageSize = options.imageSize,
                                 timeoutMillis = options.imageTimeoutSeconds * 1000L,
-                                image = reference,
+                                image = finalReference,
                                 aspectRatio = options.imageAspectRatio,
                                 seed = options.imageSeed,
                             )
