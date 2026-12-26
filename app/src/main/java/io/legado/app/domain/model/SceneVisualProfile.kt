@@ -150,7 +150,12 @@ internal data class SceneVisualTimelineEntry(
     val location: String = "",
     val peoplePositions: String = "",
     val eventStatus: String = "",
+    val decision: ContinuityDecision = ContinuityDecision.UNKNOWN,
+    val scope: String = "SCENE",
 )
+
+@Serializable
+internal enum class ContinuityDecision { CHANGE, KEEP, UNKNOWN }
 
 @Serializable
 data class SceneVisualRelationshipCandidate(
@@ -256,6 +261,7 @@ internal fun SceneVisualProfile.matches(name: String): Boolean =
 internal fun mergeSceneVisualProfiles(
     previous: List<SceneVisualProfile>, candidates: List<SceneVisualCandidate>,
     chapter: Int, content: String, newId: () -> String, deepRefine: Boolean = false,
+    chapterTitle: String = "第 ${chapter + 1} 章",
 ): List<SceneVisualProfile> {
     val profiles = previous.toMutableList()
     val globalAttributeKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
@@ -355,10 +361,15 @@ internal fun mergeSceneVisualProfiles(
             val inferredChanges = inferSceneStateChanges(existing.value.dynamicStates, dynamicState, relationshipText)
             val stateChanges = candidate.stateChanges.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
                 ?.ifBlank { null } ?: inferredChanges
+            val decision = when {
+                candidate.explicitClothingChange || stateChanges.contains("->") || stateChanges.contains("→") -> ContinuityDecision.CHANGE
+                stateChanges.isBlank() || isEmptyTimelineMarker(stateChanges) -> ContinuityDecision.KEEP
+                else -> ContinuityDecision.UNKNOWN
+            }
             val timeline = if (timelineSummary.isNotBlank() || stateChanges.isNotBlank()) {
                 (profile.timeline.filterNot { it.chapter == chapter } + SceneVisualTimelineEntry(
                     chapter = chapter,
-                    chapterTitle = "第 ${chapter + 1} 章",
+                    chapterTitle = chapterTitle,
                     summary = timelineSummary,
                     evidence = evidence,
                     stateChanges = stateChanges,
@@ -366,6 +377,7 @@ internal fun mergeSceneVisualProfiles(
                     location = dynamicState.location,
                     peoplePositions = dynamicState.action,
                     eventStatus = "scene state updated",
+                    decision = decision,
                 )).takeLast(MAX_SCENE_VISUAL_STATES)
             } else profile.timeline
             val enrichment = if (profile.observed.isBlank() && observed.isNotBlank() && profile.enrichment == null) {
@@ -404,7 +416,7 @@ internal fun mergeSceneVisualProfiles(
             .ifBlank { inferSceneStateChanges(emptyList(), dynamicState, relationshipText) }
         val timeline = listOf(SceneVisualTimelineEntry(
             chapter = chapter,
-            chapterTitle = "第 ${chapter + 1} 章",
+            chapterTitle = chapterTitle,
             summary = timelineSummary,
             evidence = evidence,
             stateChanges = stateChanges,
@@ -412,6 +424,7 @@ internal fun mergeSceneVisualProfiles(
             location = dynamicState.location,
             peoplePositions = dynamicState.action,
             eventStatus = "scene state established",
+            decision = if (stateChanges.isNotBlank()) ContinuityDecision.CHANGE else ContinuityDecision.UNKNOWN,
         )).takeIf { timelineSummary.isNotBlank() || stateChanges.isNotBlank() }.orEmpty()
         val globalKeys = globalAttributeKeys.toList().take(40)
         val generatedAttributes = (candidate.customAttributes + mapOf(

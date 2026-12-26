@@ -21,10 +21,13 @@ object BookCastStore {
     suspend fun mergeDuplicateCharacterNames(bookUrl: String) {
         val rows = appDb.castCharacterDao.getByBook(bookUrl)
         val groups = rows.groupBy { io.legado.app.data.entities.canonicalKnowledgeCharacterName(it.name) }
-        for ((_, group) in groups) {
-            val primary = group.maxByOrNull { it.updatedAt } ?: continue
+        for ((canonical, group) in groups) {
+            val primary = group.firstOrNull { it.name == canonical } ?: group.maxByOrNull { it.updatedAt } ?: continue
             group.filter { it.id != primary.id }.forEach { duplicate ->
                 appDb.chapterRoleAssignmentDao.mergeCharacter(bookUrl, duplicate.id, primary.id, primary.name, primary.poolLabel, System.currentTimeMillis())
+                appDb.readAloudVoiceDao.getBinding(bookUrl, BookVoiceBinding.SUBJECT_CHARACTER, duplicate.id)?.let { binding ->
+                    appDb.readAloudVoiceDao.upsertBinding(binding.copy(subjectId = primary.id, updatedAt = System.currentTimeMillis()))
+                }
                 appDb.castCharacterDao.delete(duplicate.id)
             }
         }

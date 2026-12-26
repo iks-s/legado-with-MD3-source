@@ -888,7 +888,7 @@ class SceneMediaRepository(
             storyline?.takeIf { it.summary.isNotBlank() }?.let { saveChapterStoryline(bookUrl, chapter, it.chapterTitle, it) }
             val existingProfiles = synchronized(visualLock) { readVisualProfiles(bookUrl) }
             val mergedProfiles = synchronized(visualLock) {
-                val merged = mergeSceneVisualProfiles(existingProfiles, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine)
+                val merged = mergeSceneVisualProfiles(existingProfiles, candidates, chapter, content, { UUID.randomUUID().toString() }, deepRefine, chapterTitle = chapter.title)
                 if (merged != existingProfiles) writeVisualProfiles(bookUrl, merged)
                 merged
             }
@@ -1174,7 +1174,11 @@ class SceneMediaRepository(
     )
 
     private val historyRevisionState = MutableStateFlow(0L)
+    private val assetRevisionState = MutableStateFlow(0L)
+    private val taskLogRevisionState = MutableStateFlow(0L)
     val historyRevision = historyRevisionState.asStateFlow()
+    val assetRevision = assetRevisionState.asStateFlow()
+    val taskLogRevision = taskLogRevisionState.asStateFlow()
 
 
     internal suspend fun chapters(bookUrl: String, first: Int, last: Int): List<BookChapter> =
@@ -1877,31 +1881,25 @@ class SceneMediaRepository(
                 else io.legado.app.domain.model.SceneMediaPresetRequest.FINAL_VIDEO_PROMPT
                 val appliedPresetRules = options.presets.filter { it.request == finalRequest }
                     .joinToString("") { "\n${it.referenceRule()}" }
-                val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: buildString {
-                    options.positivePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)); append("\n") }
-                    append(formatPromptText(plan.prompt, options.promptFormat))
-                    world?.visualStyle?.takeIf(String::isNotBlank)?.let {
-                        append("\nBook-wide art direction (keep every image of this book consistent):\n${formatPromptText(it, options.promptFormat)}")
-                    }
-                    if (manualCast.isNotEmpty()) append("\nSaved character continuity and anime references:\n${manualCast.joinToString("\n", transform = ::characterDescription)}")
-                    if (visualCast.isNotEmpty()) append("\nStable character visual design (earlier traits in each description take precedence if they conflict):\n${visualCast.joinToString("\n") { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" }}")
-                    if (itemCast.isNotEmpty()) append("\nRecurring objects and creatures in this scene:\n${itemCast.joinToString("\n") { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" }}")
-                    options.presets.filter { it.request == finalRequest && it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
-                        .forEach { append("\n${formatPromptText(it.referenceRule(), options.promptFormat)}") }
-                    if (options.style.isNotBlank()) append("\n${formatPromptText(options.style, options.promptFormat)}")
-                }
-                val negativePrompt = savedPending?.negativePrompt ?: buildString {
-                    options.negativePrompt.takeIf(String::isNotBlank)?.let { append(formatPromptText(it, options.promptFormat)) }
-                    options.contentGuard.takeIf(String::isNotBlank)?.let {
-                        if (isNotEmpty()) append(", ")
-                        append(formatPromptText(it, options.promptFormat))
-                    }
-                    options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
-                        .forEach { rule ->
-                            if (isNotEmpty()) append(", ")
-                            append(formatPromptText(rule.referenceRule(), options.promptFormat))
-                        }
-                }
+                val compiledPrompt = ScenePromptCompiler.compile(
+                    format = options.promptFormat,
+                    scene = formatPromptText(plan.prompt, options.promptFormat),
+                    worldStyle = formatPromptText(world?.visualStyle.orEmpty(), options.promptFormat),
+                    identity = manualCast.map(::characterDescription),
+                    continuity = visualCast.map { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" },
+                    objects = itemCast.map { "${it.name}: ${it.promptAt(chapter.index, plan.anchorOffset)}" },
+                    positiveBase = formatPromptText(options.positivePrompt, options.promptFormat),
+                    characterPrompt = formatPromptText(options.characterPrompt, options.promptFormat),
+                    style = formatPromptText(options.style, options.promptFormat),
+                    presetRules = options.presets.filter { it.request == finalRequest && it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
+                        .map { formatPromptText(it.referenceRule(), options.promptFormat) },
+                    negativeBase = formatPromptText(options.negativePrompt, options.promptFormat),
+                    contentGuard = formatPromptText(options.contentGuard, options.promptFormat),
+                    negativeRules = options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
+                        .map { formatPromptText(it.referenceRule(), options.promptFormat) },
+                )
+                val prompt = savedPending?.prompt?.takeIf(String::isNotBlank) ?: compiledPrompt.positive
+                val negativePrompt = savedPending?.negativePrompt ?: compiledPrompt.negative
                 require(prompt.isNotBlank() && prompt.length <= 32_000) { "invalid generated prompt" }
                 var asset = savedPending?.let { pending ->
                     pending.copy(
@@ -2041,7 +2039,16 @@ class SceneMediaRepository(
                     val positive = formatPromptText(promptResponse.positivePrompt, options.promptFormat)
                     val negative = formatPromptText(promptResponse.negativePrompt, options.promptFormat)
                     require(positive.isNotBlank() && positive.length <= 32_000 && negative.length <= 16_000) { "invalid final image prompt" }
-                    asset = asset.copy(prompt = positive, negativePrompt = negative)
+                    val requiredCustom = listOf(options.positivePrompt, options.characterPrompt, options.style)
+                        .filter(String::isNotBlank)
+                        .map { formatPromptText(it, options.promptFormat) }
+                    val missingCustom = requiredCustom.filter { it.take(80).isNotBlank() && !positive.contains(it.take(80), ignoreCase = true) }
+                    val guaranteedPositive = buildString {
+                        append(positive)
+                        missingCustom.forEach { append("\nUser custom instruction (must apply): ").append(it) }
+                    }
+                    require(guaranteedPositive.length <= 32_000) { "custom image prompt exceeds limit" }
+                    asset = asset.copy(prompt = guaranteedPositive, negativePrompt = negative)
                     task = task.copy(pending = asset, updatedAt = System.currentTimeMillis()).also { save(key, it) }
                 }
                 require(asset.prompt.isNotBlank() && asset.prompt.length <= 32_000 && asset.negativePrompt.length <= 16_000) { "invalid generated prompt" }
@@ -2108,6 +2115,7 @@ class SceneMediaRepository(
                             ).also { save(key, it) }
                             stage = "保存图片"
                             atomicWrite(poster) { it.write(result.bytes) }
+                            assetRevisionState.update { it + 1 }
                             task = task.copy(pending = asset).also { save(key, it) }
                         }
                         stage = "校验图片"
@@ -2928,6 +2936,7 @@ class SceneMediaRepository(
             it.write(json.encodeToString(Task.serializer(), updated).encodeToByteArray())
         }
         historyRevisionState.update { it + 1 }
+        taskLogRevisionState.update { it + 1 }
     }
 
     private fun atomicWrite(target: File, write: (FileOutputStream) -> Unit) {
