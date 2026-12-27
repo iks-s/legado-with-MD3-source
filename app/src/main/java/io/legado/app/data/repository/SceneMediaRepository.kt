@@ -170,6 +170,12 @@ class SceneMediaRepository(
         knowledge.upsertCharacterProfile(profile.copy(avatarUri = Uri.fromFile(target).toString(), updatedAt = System.currentTimeMillis()))
         true
     }
+
+    internal suspend fun characterAvatarCandidates(bookUrl: String): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+        knowledge.getCharacterProfiles(bookUrl, 500)
+            .filter { it.status == BookCharacterProfile.STATUS_ACTIVE }
+            .map { it.id to it.name }
+    }
     private val directory = File(context.filesDir, MEDIA_DIRECTORY)
     private val worldDirectory = File(directory, WORLD_STYLE_DIRECTORY)
     private val worldStyleLock = Any()

@@ -22,9 +22,9 @@ import androidx.lifecycle.lifecycleScope
 import com.script.rhino.runScriptWithContext
 import io.legado.app.BuildConfig
 import io.legado.app.R
+import io.legado.app.data.appDb
 import io.legado.app.constant.AppLog
 import io.legado.app.constant.BookType
-import io.legado.app.data.appDb
 import io.legado.app.data.entities.BookProgress
 import io.legado.app.data.repository.HighlightRuleRepository
 import io.legado.app.feature.reader.core.gesture.ReaderTapAction
@@ -2195,10 +2195,9 @@ class ReadBookController(
         val bookUrl = ReadBook.book?.bookUrl ?: return
         val avatarSource = sceneMediaCoordinator.sceneAssetPath(src)?.let { java.io.File(it).toURI().toString() } ?: src
         activity.lifecycleScope.launch(IO) {
-            val profiles = appDb.bookKnowledgeDao.getCharacterProfiles(bookUrl, 500)
-                .filter { it.status == io.legado.app.data.entities.BookCharacterProfile.STATUS_ACTIVE }
+            val profiles = sceneMediaCoordinator.characterAvatarCandidates(bookUrl)
             withContext(Main) {
-                popupAction.setItems(profiles.map { SelectItem(it.name, "avatar:${it.id}") })
+                popupAction.setItems(profiles.map { SelectItem(it.second, "avatar:${it.first}") })
                 popupAction.onActionClick = { action ->
                     val characterId = action.removePrefix("avatar:")
                     activity.lifecycleScope.launch(IO) {
