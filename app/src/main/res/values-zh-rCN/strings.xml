@@ -3,6 +3,8 @@
     <string name="read_aloud_tile_no_recent_book">没有最近阅读的书籍，请先打开一本书。</string>
     <!--App-->
     <string name="app_name">阅读</string>
+    <string name="ai_debug_interface">AI 调试接口</string>
+    <string name="ai_debug_interface_summary">允许 AI 读取生图诊断并在确认后修改白名单设置</string>
     <string name="cache_retain_before_chapter">保留当前章节前的缓存章数</string>
     <string name="cache_retain_before_chapter_desc">当前保留 %1$d 章。0 表示关闭；更早章节的正文缓存会在后台清理。</string>
     <string name="app_name_a">阅读·A</string>

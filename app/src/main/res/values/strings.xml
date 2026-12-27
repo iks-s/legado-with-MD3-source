@@ -5,6 +5,8 @@
     <string name="oxygen_ui_engine" translatable="false">OxygenX</string>
     <!--App-->
     <string name="app_name">Legado</string>
+    <string name="ai_debug_interface">AI 调试接口</string>
+    <string name="ai_debug_interface_summary">允许 AI 读取生图诊断并在确认后修改白名单设置</string>
     <string name="cache_retain_before_chapter">保留当前章节前的缓存章数</string>
     <string name="cache_retain_before_chapter_desc">Keep %1$d chapters before the current one. 0 disables cleanup; older text cache is removed in the background.</string>
     <string name="app_name_a">Legado·A</string>
