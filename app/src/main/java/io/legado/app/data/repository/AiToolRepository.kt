@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
 import splitties.init.appCtx
 import android.content.Context
+import kotlinx.serialization.json.Json
 
 class AiToolRepository(
     private val bookDao: BookDao,
