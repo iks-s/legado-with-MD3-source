@@ -56,7 +56,7 @@ class OtherConfigViewModel(
     init {
         viewModelScope.launch {
             aiDebugSettingsGateway.enabled.collect { enabled ->
-                _uiState.update { it.copy(aiDebugEnabled = enabled, aiDebugChangedAt = aiDebugSettingsGateway.changedAt()) }
+            _uiState.update { it.copy(aiDebugEnabled = enabled, aiDebugChangedAt = aiDebugSettingsGateway.changedAt(), aiDebugToken = aiDebugSettingsGateway.token()) }
             }
         }
         viewModelScope.launch {
@@ -98,7 +98,10 @@ class OtherConfigViewModel(
                 updateOtherSetting { it.copy(autoCheckUpdateOnStart = intent.value) }
             is OtherConfigIntent.WebServiceAutoStartChanged ->
                 updateOtherSetting { it.copy(webServiceAutoStart = intent.value) }
-            is OtherConfigIntent.AiDebugEnabledChanged -> aiDebugSettingsGateway.setEnabled(intent.value)
+            is OtherConfigIntent.AiDebugEnabledChanged -> {
+                aiDebugSettingsGateway.setEnabled(intent.value)
+                _effects.tryEmit(OtherConfigEffect.AiDebugServiceChanged(intent.value))
+            }
             is OtherConfigIntent.AutoRefreshChanged ->
                 updateOtherSetting { it.copy(autoRefresh = intent.value) }
             is OtherConfigIntent.DefaultToReadChanged ->

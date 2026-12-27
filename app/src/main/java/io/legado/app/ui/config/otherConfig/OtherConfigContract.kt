@@ -14,6 +14,7 @@ data class OtherConfigUiState(
     val webServiceAutoStart: Boolean = false,
     val aiDebugEnabled: Boolean = false,
     val aiDebugChangedAt: Long = 0L,
+    val aiDebugToken: String = "",
     val autoRefresh: Boolean = false,
     val defaultToRead: Boolean = false,
 
@@ -131,5 +132,6 @@ sealed interface OtherConfigEffect {
 
     data object OpenSystemDirectory : OtherConfigEffect
     data object RestartWebService : OtherConfigEffect
+    data class AiDebugServiceChanged(val enabled: Boolean) : OtherConfigEffect
     data object RestartApp : OtherConfigEffect
 }

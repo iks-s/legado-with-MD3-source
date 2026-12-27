@@ -4,6 +4,7 @@ import android.content.Context
 import io.legado.app.domain.gateway.AiDebugSettingsGateway
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.UUID
 
 class AiDebugSettingsRepository(context: Context) : AiDebugSettingsGateway {
     private val preferences = context.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE)
@@ -14,4 +15,8 @@ class AiDebugSettingsRepository(context: Context) : AiDebugSettingsGateway {
         state.value = value
     }
     override fun changedAt(): Long = preferences.getLong("changedAt", 0L)
+    override fun token(): String = preferences.getString("token", null) ?: regenerateToken()
+    override fun regenerateToken(): String = UUID.randomUUID().toString().replace("-", "").also {
+        preferences.edit().putString("token", it).apply()
+    }
 }

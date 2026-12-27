@@ -62,6 +62,9 @@ fun OtherConfigRouteScreen(
                         WebService.start(context)
                     }
                 }
+                is OtherConfigEffect.AiDebugServiceChanged -> {
+                    if (effect.enabled) WebService.start(context) else if (WebService.isRun) WebService.stop(context)
+                }
                 OtherConfigEffect.RestartApp -> {
                     delay(RESTART_DELAY_MILLIS)
                     context.restart()

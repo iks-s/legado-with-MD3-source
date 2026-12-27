@@ -108,6 +108,15 @@ fun OtherConfigScreen(
                         onCheckedChange = { onIntent(OtherConfigIntent.AiDebugEnabledChanged(it)) },
                     )
                 }
+                if (state.aiDebugEnabled) {
+                    SearchableSetting("other.ai_debug_interface_token") {
+                        ClickableSettingItem(
+                            title = "AI 调试连接令牌",
+                            description = "http://127.0.0.1:${state.webPort}|${state.aiDebugToken}",
+                            onClick = {},
+                        )
+                    }
+                }
             }
 
             SplicedColumnGroup(title = stringResource(R.string.main_activity)) {

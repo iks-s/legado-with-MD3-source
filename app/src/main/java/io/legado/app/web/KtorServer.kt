@@ -56,6 +56,16 @@ class KtorServer(private val port: Int) {
 
             routing {
                 post("/saveBookSource") { handlePost { BookSourceController.saveSource(it) } }
+                get("/ai-debug/status") { call.respond(AiDebugHttpController.status()) }
+                post("/ai-debug/read") {
+                    call.respondText(AiDebugHttpController.read(call.receiveText(), call.request.headers["X-Legado-AI-Debug-Token"]))
+                }
+                post("/ai-debug/update") {
+                    call.respondText(AiDebugHttpController.update(call.receiveText(), call.request.headers["X-Legado-AI-Debug-Token"]))
+                }
+                post("/ai-debug/rollback") {
+                    call.respondText(AiDebugHttpController.rollback(call.request.headers["X-Legado-AI-Debug-Token"]))
+                }
                 post("/saveBookSources") { handlePost { BookSourceController.saveSources(it) } }
                 post("/deleteBookSources") { handlePost { BookSourceController.deleteSources(it) } }
                 post("/saveBook") { handlePost { BookController.saveBook(it) } }
