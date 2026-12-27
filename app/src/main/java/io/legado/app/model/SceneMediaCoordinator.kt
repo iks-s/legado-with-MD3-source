@@ -429,6 +429,23 @@ class SceneMediaCoordinator(
                 val task = if (!existing.shouldRun(mayRetry)) existing else {
                     state.value = SceneMediaStatus(true, position.bookUrl, position.index, "正在生成场景媒体", completedCount = completed)
                     countChapterAttempt(key)
+                    chapters.firstOrNull { it.index > chapter.index }?.let { nextChapter ->
+                        val nextKey = repository.key(nextChapter, session.generation)
+                        val nextTask = repository.task(nextKey)
+                        if (nextTask.plans.isNullOrEmpty() && !nextTask.inFlight && !repository.isSuppressed(nextKey)) {
+                            launch {
+                                runCatching {
+                                    repository.generate(
+                                        book, source, nextChapter, nextKey, options, allowRetry = false,
+                                        canContinue = { stillCurrent() },
+                                        onAssetsChanged = {},
+                                        allowWhileDisabled = false,
+                                        prepareOnly = true,
+                                    )
+                                }
+                            }
+                        }
+                    }
                     repository.generate(
                         book, source, chapter, key, options, mayRetry,
                         canContinue = {

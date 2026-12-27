@@ -1797,8 +1797,9 @@ class SceneMediaRepository(
         onAssetsChanged: () -> Unit,
         allowWhileDisabled: Boolean = false,
         paragraph: SceneMediaParagraph? = null,
+        prepareOnly: Boolean = false,
     ): Task = generateExclusive(book, source, chapter, key, configuredOptions, allowRetry,
-        canContinue, onAssetsChanged, allowWhileDisabled, paragraph)
+        canContinue, onAssetsChanged, allowWhileDisabled, paragraph, prepareOnly)
 
     private suspend fun generateExclusive(
         book: Book,
@@ -1811,6 +1812,7 @@ class SceneMediaRepository(
         onAssetsChanged: () -> Unit,
         allowWhileDisabled: Boolean = false,
         paragraph: SceneMediaParagraph? = null,
+        prepareOnly: Boolean = false,
     ): Task {
         val storedOptions = task(key).let { stored ->
             if (stored.identityGenerationSettings != null) {
@@ -1927,6 +1929,11 @@ class SceneMediaRepository(
                 val plans = planning.plans
                 task = task.copy(plans = plans, inFlight = plans.isNotEmpty(), error = null,
                     updatedAt = System.currentTimeMillis()).also { save(key, it) }
+                if (prepareOnly) {
+                    task = task.copy(inFlight = false, stage = "提示词已预取", updatedAt = System.currentTimeMillis())
+                        .also { save(key, it) }
+                    return task
+                }
             }
             val plans = task.plans.orEmpty()
             if (plans.isEmpty()) {
