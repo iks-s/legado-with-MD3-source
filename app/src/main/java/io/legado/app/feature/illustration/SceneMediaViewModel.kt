@@ -709,10 +709,10 @@ class SceneMediaViewModel(
         _uiState.update { it.copy(generatingVisualProfiles = true, visualGenerationResult = null, visualProfileError = null) }
         viewModelScope.launch {
             try {
-                val updated = repository.generateVisualProfiles(bookUrl, chapterIndex)
+                repository.generateVisualProfiles(bookUrl, chapterIndex)
                 if (targetBook.value.url != bookUrl || targetBook.value.chapterIndex != chapterIndex) return@launch
                 refreshVisualProfiles(bookUrl)
-                _uiState.update { it.copy(visualGenerationResult = updated) }
+                _uiState.update { it.copy(visualGenerationResult = true) }
             } catch (error: Exception) {
                 if (error is kotlinx.coroutines.CancellationException) throw error
                 if (targetBook.value.url == bookUrl && targetBook.value.chapterIndex == chapterIndex) {
