@@ -2193,18 +2193,14 @@ class ReadBookController(
 
     private fun showImageAvatarPicker(src: String, x: Float, y: Float) {
         val bookUrl = ReadBook.book?.bookUrl ?: return
-        val avatarSource = sceneMediaCoordinator.sceneAssetPath(src)?.let { java.io.File(it).toURI().toString() } ?: src
+        val coordinator = org.koin.core.context.GlobalContext.get().get<io.legado.app.model.SceneMediaCoordinator>()
         activity.lifecycleScope.launch(IO) {
-            val profiles = sceneMediaCoordinator.characterAvatarCandidates(bookUrl)
+            val profiles = coordinator.characterAvatarCandidates(bookUrl)
             withContext(Main) {
                 popupAction.setItems(profiles.map { SelectItem(it.second, "avatar:${it.first}") })
                 popupAction.onActionClick = { action ->
                     val characterId = action.removePrefix("avatar:")
-                    activity.lifecycleScope.launch(IO) {
-                        if (sceneMediaCoordinator.setCharacterAvatar(bookUrl, characterId, avatarSource)) {
-                            viewModel.showToast("已设置为人物头像")
-                        }
-                    }
+                    viewModel.setSceneImageAsAvatar(src, characterId)
                     popupAction.dismiss()
                 }
                 popupAction.showAtLocation(activity.window.decorView, Gravity.BOTTOM or Gravity.LEFT, x.toInt(), activity.window.decorView.height - y.toInt())

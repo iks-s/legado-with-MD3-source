@@ -92,6 +92,7 @@ import io.legado.app.utils.toStringArray
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.coroutines.Dispatchers.IO
+import kotlinx.coroutines.Dispatchers.Main
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -2488,6 +2489,19 @@ class ReadBookViewModel(
             _effects.tryEmit(ReadBookEffect.ShowToast("保存图片失败: ${it.localizedMessage}"))
         }.onSuccess {
             _effects.tryEmit(ReadBookEffect.ShowToast("已保存到相册"))
+        }
+    }
+
+    fun setSceneImageAsAvatar(src: String?, characterId: String) {
+        val source = src ?: return
+        val bookUrl = ReadBook.book?.bookUrl ?: return
+        val coordinator = sceneMediaCoordinator
+        viewModelScope.launch(IO) {
+            val avatarSource = coordinator.sceneAssetPath(source)?.let { java.io.File(it).toURI().toString() } ?: source
+            val success = coordinator.setCharacterAvatar(bookUrl, characterId, avatarSource)
+            withContext(Main) {
+                _effects.tryEmit(ReadBookEffect.ShowToast(if (success) "已设置为人物头像" else "设置人物头像失败"))
+            }
         }
     }
 
