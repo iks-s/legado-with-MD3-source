@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.legado.app.R
 import io.legado.app.constant.AppLog
 import io.legado.app.domain.gateway.AppLocaleGateway
+import io.legado.app.domain.gateway.AiDebugSettingsGateway
 import io.legado.app.domain.gateway.DirectLinkRule
 import io.legado.app.domain.gateway.DirectLinkSettingsGateway
 import io.legado.app.domain.gateway.DownloadCacheSettingsGateway
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -30,6 +32,7 @@ class OtherConfigViewModel(
     private val downloadCacheSettingsGateway: DownloadCacheSettingsGateway,
     private val directLinkSettingsGateway: DirectLinkSettingsGateway,
     private val systemGateway: OtherConfigSystemGateway,
+    private val aiDebugSettingsGateway: AiDebugSettingsGateway,
     initialState: OtherConfigUiState = OtherConfigUiState(),
 ) : ViewModel() {
 
@@ -51,6 +54,11 @@ class OtherConfigViewModel(
     val effects = _effects.asSharedFlow()
 
     init {
+        viewModelScope.launch {
+            aiDebugSettingsGateway.enabled.collect { enabled ->
+                _uiState.update { it.copy(aiDebugEnabled = enabled, aiDebugChangedAt = aiDebugSettingsGateway.changedAt()) }
+            }
+        }
         viewModelScope.launch {
             appLocaleGateway.language.collect { language ->
                 _uiState.update { it.copy(language = language) }
@@ -90,6 +98,7 @@ class OtherConfigViewModel(
                 updateOtherSetting { it.copy(autoCheckUpdateOnStart = intent.value) }
             is OtherConfigIntent.WebServiceAutoStartChanged ->
                 updateOtherSetting { it.copy(webServiceAutoStart = intent.value) }
+            is OtherConfigIntent.AiDebugEnabledChanged -> aiDebugSettingsGateway.setEnabled(intent.value)
             is OtherConfigIntent.AutoRefreshChanged ->
                 updateOtherSetting { it.copy(autoRefresh = intent.value) }
             is OtherConfigIntent.DefaultToReadChanged ->

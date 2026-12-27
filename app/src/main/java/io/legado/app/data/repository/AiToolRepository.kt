@@ -55,6 +55,7 @@ class AiToolRepository(
     private val privateAccessGateway: PrivateAccessGateway,
     private val sceneMediaSettingsGateway: SceneMediaSettingsGateway,
     private val sceneMediaRepository: SceneMediaRepository,
+    private val aiDebugSettings: io.legado.app.domain.gateway.AiDebugSettingsGateway,
 ) : AiToolGateway {
 
     /**
@@ -157,15 +158,10 @@ class AiToolRepository(
         return GSON.toJson(snapshot)
     }
 
-    private val debugPreferences by lazy { appCtx.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE) }
-    private fun debugEnabled(): Boolean = debugPreferences.getBoolean("enabled", false)
+    private fun debugEnabled(): Boolean = aiDebugSettings.enabled.value
 
     private fun debugToggle(args: JsonObject, enabled: Boolean): String {
-        debugPreferences.edit()
-            .putBoolean("enabled", enabled)
-            .putLong("changedAt", System.currentTimeMillis())
-            .putString("lastAction", if (enabled) "enable" else "disable")
-            .apply()
+        aiDebugSettings.setEnabled(enabled)
         return GSON.toJson(mapOf("enabled" to enabled, "changedAt" to System.currentTimeMillis()))
     }
 
@@ -206,14 +202,15 @@ class AiToolRepository(
     private suspend fun updateAiDebugSettings(args: JsonObject): String {
         if (!debugEnabled()) return GSON.toJson(mapOf("updated" to false, "error" to "AI 调试接口未开启"))
         val before = sceneMediaSettingsGateway.settings.value
-        debugPreferences.edit().putString("rollbackSettings", Json.encodeToString(SceneMediaSettings.serializer(), before)).apply()
+        appCtx.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE).edit().putString("rollbackSettings", Json.encodeToString(SceneMediaSettings.serializer(), before)).apply()
         val result = updateScenePromptSettings(args).toJsonObject()
-        debugPreferences.edit().putLong("lastUpdateAt", System.currentTimeMillis()).putString("lastUpdate", result.toString().take(4000)).apply()
+        appCtx.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE).edit().putLong("lastUpdateAt", System.currentTimeMillis()).putString("lastUpdate", result.toString().take(4000)).apply()
         return GSON.toJson(mapOf("updated" to true, "result" to result, "rollbackAvailable" to true))
     }
 
     private fun rollbackAiDebugSettings(): String {
         if (!debugEnabled()) return GSON.toJson(mapOf("updated" to false, "error" to "AI 调试接口未开启"))
+        val debugPreferences = appCtx.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE)
         val raw = debugPreferences.getString("rollbackSettings", null) ?: return GSON.toJson(mapOf("updated" to false, "error" to "没有可回滚的调试修改"))
         val old = runCatching { Json.decodeFromString<SceneMediaSettings>(raw) }.getOrNull()
             ?: return GSON.toJson(mapOf("updated" to false, "error" to "回滚设置损坏"))

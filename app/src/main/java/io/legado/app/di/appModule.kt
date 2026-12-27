@@ -416,6 +416,7 @@ val appModule = module {
         )
     }
     single<OtherSettingsGateway> { OtherSettingsRepository() }
+    single<io.legado.app.domain.gateway.AiDebugSettingsGateway> { io.legado.app.data.repository.AiDebugSettingsRepository(get()) }
     single<CheckSourceSettingsGateway> { CheckSourceSettingsRepository() }
     single { BookSourceCheckRepository(get(), get()) }
     single<BookSourceCheckGateway> { get<BookSourceCheckRepository>() }
@@ -699,6 +700,7 @@ val appModule = module {
             downloadCacheSettingsGateway = get(),
             directLinkSettingsGateway = get(),
             systemGateway = get(),
+            aiDebugSettingsGateway = get(),
         )
     }
     viewModelOf(::PrivateConfigViewModel)

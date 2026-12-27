@@ -100,6 +100,14 @@ fun OtherConfigScreen(
                         onCheckedChange = { onIntent(OtherConfigIntent.WebServiceAutoStartChanged(it)) }
                     )
                 }
+                SearchableSetting("other.ai_debug_interface") {
+                    SwitchSettingItem(
+                        title = "AI 调试接口",
+                        description = if (state.aiDebugEnabled) "已开启：AI 可读取生图诊断并在确认后修改白名单设置" else "已关闭：AI 调试工具不能读取或修改生图状态",
+                        checked = state.aiDebugEnabled,
+                        onCheckedChange = { onIntent(OtherConfigIntent.AiDebugEnabledChanged(it)) },
+                    )
+                }
             }
 
             SplicedColumnGroup(title = stringResource(R.string.main_activity)) {

@@ -12,6 +12,8 @@ data class OtherConfigUiState(
     val updateEndpoint: String = "auto",
     val autoCheckUpdateOnStart: Boolean = true,
     val webServiceAutoStart: Boolean = false,
+    val aiDebugEnabled: Boolean = false,
+    val aiDebugChangedAt: Long = 0L,
     val autoRefresh: Boolean = false,
     val defaultToRead: Boolean = false,
 
@@ -85,6 +87,7 @@ sealed interface OtherConfigIntent {
     data class UpdateEndpointChanged(val value: String) : OtherConfigIntent
     data class AutoCheckUpdateOnStartChanged(val value: Boolean) : OtherConfigIntent
     data class WebServiceAutoStartChanged(val value: Boolean) : OtherConfigIntent
+    data class AiDebugEnabledChanged(val value: Boolean) : OtherConfigIntent
     data class AutoRefreshChanged(val value: Boolean) : OtherConfigIntent
     data class DefaultToReadChanged(val value: Boolean) : OtherConfigIntent
 
