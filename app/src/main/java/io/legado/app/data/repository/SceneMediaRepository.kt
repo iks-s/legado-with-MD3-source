@@ -201,12 +201,12 @@ class SceneMediaRepository(
     internal suspend fun <T> withSceneRequest(block: suspend () -> T): T = sceneRequests.withLock { block() }
     private var nextRequestAt = 0L
 
-    /** Space scene-provider requests, including calls from manual generation and profile backfill. */
+    /** Short pacing for text analysis requests; image/video calls use their own slots below. */
     private suspend fun awaitRequestSlot() = requestPacing.withLock {
         val remaining = nextRequestAt - SystemClock.elapsedRealtime()
         if (remaining > 0L) delay(remaining)
         currentCoroutineContext().ensureActive()
-        nextRequestAt = SystemClock.elapsedRealtime() + 10_000L
+        nextRequestAt = SystemClock.elapsedRealtime() + 250L
     }
 
     private suspend fun acquireImageSlot(configured: Int) {
@@ -2135,7 +2135,6 @@ class SceneMediaRepository(
                         if (!hasUsablePoster(asset.id)) {
                             stage = "生成图片"
                             ensureStorage(options.kind)
-                            awaitRequestSlot()
                             if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                             val imageRequest = AiImageRequest(
                                 model = mediaModel,
@@ -2193,7 +2192,6 @@ class SceneMediaRepository(
                         if (!video.isFile || video.length() <= 0L) {
                             stage = "生成视频"
                             ensureStorage(options.kind)
-                            awaitRequestSlot()
                             if (!canContinue() || (!allowWhileDisabled && !settings.settings.value.enabled)) return pauseBeforeRequest()
                             val bytes = videos.generate(AiVideoRequest(mediaModel, asset.prompt)).bytes
                             stage = "保存视频"
