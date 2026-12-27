@@ -433,7 +433,7 @@ class SceneMediaCoordinator(
                         val nextKey = repository.key(nextChapter, session.generation)
                         val nextTask = repository.task(nextKey)
                         if (nextTask.plans.isNullOrEmpty() && !nextTask.inFlight && !repository.isSuppressed(nextKey)) {
-                            launch {
+                            applicationScope?.launch {
                                 runCatching {
                                     repository.generate(
                                         book, source, nextChapter, nextKey, options, allowRetry = false,
