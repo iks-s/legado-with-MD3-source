@@ -40,6 +40,8 @@ import io.legado.app.utils.MD5Utils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.uuid.Uuid
+import splitties.init.appCtx
+import android.content.Context
 
 class AiToolRepository(
     private val bookDao: BookDao,
@@ -85,6 +87,11 @@ class AiToolRepository(
     override suspend fun execute(call: AiToolCall): AiToolResult = withContext(Dispatchers.IO) {
         val args = call.arguments.toJsonObject()
         val content = when (call.name) {
+            TOOL_ENABLE_AI_DEBUG -> debugToggle(args, true)
+            TOOL_DISABLE_AI_DEBUG -> debugToggle(args, false)
+            TOOL_READ_AI_DEBUG -> readAiDebugSnapshot(args)
+            TOOL_UPDATE_AI_DEBUG -> updateAiDebugSettings(args)
+            TOOL_ROLLBACK_AI_DEBUG -> rollbackAiDebugSettings()
             TOOL_SEARCH_BOOKS -> searchBooks(args)
             TOOL_GET_BOOK_DETAIL -> getBookDetail(args)
             TOOL_LIST_BOOK_CHAPTERS -> listBookChapters(args)
@@ -147,6 +154,71 @@ class AiToolRepository(
             return GSON.toJson(mapOf("section" to section, "data" to selected))
         }
         return GSON.toJson(snapshot)
+    }
+
+    private val debugPreferences by lazy { appCtx.getSharedPreferences("ai_debug_interface", Context.MODE_PRIVATE) }
+    private fun debugEnabled(): Boolean = debugPreferences.getBoolean("enabled", false)
+
+    private fun debugToggle(args: JsonObject, enabled: Boolean): String {
+        debugPreferences.edit()
+            .putBoolean("enabled", enabled)
+            .putLong("changedAt", System.currentTimeMillis())
+            .putString("lastAction", if (enabled) "enable" else "disable")
+            .apply()
+        return GSON.toJson(mapOf("enabled" to enabled, "changedAt" to System.currentTimeMillis()))
+    }
+
+    private suspend fun readAiDebugSnapshot(args: JsonObject): String {
+        if (!debugEnabled()) return GSON.toJson(mapOf("enabled" to false, "error" to "AI 调试接口未开启"))
+        val book = resolveBook(args) ?: return GSON.toJson(mapOf("error" to "Book not found"))
+        val settings = sceneMediaSettingsGateway.settings.value.effectiveForBook(book.bookUrl)
+        val tasks = sceneMediaRepository.taskRecords(book.bookUrl).take(8).map { task ->
+            mapOf("key" to task.key, "chapterIndex" to task.chapterIndex, "chapterTitle" to task.chapterTitle,
+                "status" to if (task.complete) "complete" else if (task.inFlight) "running" else if (task.error != null) "failed" else "pending",
+                "stage" to task.stage, "error" to task.error, "imageRequest" to task.imageRequest.take(3000),
+                "imageResponse" to task.imageResponse.take(3000), "prompt" to task.prompts.firstOrNull()?.take(6000))
+        }
+        val profiles = sceneMediaRepository.visualProfiles(book.bookUrl).take(100).map {
+            mapOf("id" to it.id, "name" to it.name, "aliases" to it.aliases,
+                "identity" to it.promptAt(it.firstChapter).take(2000), "currentState" to it.dynamicStates.lastOrNull()?.promptText().orEmpty().take(1000))
+        }
+        return GSON.toJson(mapOf(
+            "enabled" to true,
+            "book" to mapOf("url" to book.bookUrl, "name" to book.name, "author" to book.author),
+            "settings" to mapOf("modelId" to settings.modelId, "textModelId" to settings.textModelId,
+                "imageConcurrency" to settings.imageConcurrency, "style" to settings.style,
+                "positivePrompt" to settings.positivePrompt, "negativePrompt" to settings.negativePrompt,
+                "characterPrompt" to settings.characterPrompt, "sceneSelectionPrompt" to settings.sceneSelectionPrompt,
+                "compositionPrompt" to settings.compositionPrompt, "presets" to settings.presets.map { it.name }),
+            "profiles" to profiles,
+            "recentTasks" to tasks,
+            "diagnosticHints" to tasks.mapNotNull { task ->
+                when {
+                    task["error"] != null -> "第${task["chapterIndex"]}章存在失败：${task["error"]}"
+                    task["prompt"].toString().length < 200 -> "第${task["chapterIndex"]}章最终提示词过短，建议检查提示词模型输出"
+                    else -> null
+                }
+            },
+        ))
+    }
+
+    private suspend fun updateAiDebugSettings(args: JsonObject): String {
+        if (!debugEnabled()) return GSON.toJson(mapOf("updated" to false, "error" to "AI 调试接口未开启"))
+        val before = sceneMediaSettingsGateway.settings.value
+        debugPreferences.edit().putString("rollbackSettings", Json.encodeToString(SceneMediaSettings.serializer(), before)).apply()
+        val result = updateScenePromptSettings(args).toJsonObject()
+        debugPreferences.edit().putLong("lastUpdateAt", System.currentTimeMillis()).putString("lastUpdate", result.toString().take(4000)).apply()
+        return GSON.toJson(mapOf("updated" to true, "result" to result, "rollbackAvailable" to true))
+    }
+
+    private fun rollbackAiDebugSettings(): String {
+        if (!debugEnabled()) return GSON.toJson(mapOf("updated" to false, "error" to "AI 调试接口未开启"))
+        val raw = debugPreferences.getString("rollbackSettings", null) ?: return GSON.toJson(mapOf("updated" to false, "error" to "没有可回滚的调试修改"))
+        val old = runCatching { Json.decodeFromString<SceneMediaSettings>(raw) }.getOrNull()
+            ?: return GSON.toJson(mapOf("updated" to false, "error" to "回滚设置损坏"))
+        sceneMediaSettingsGateway.update { old }
+        debugPreferences.edit().remove("rollbackSettings").putLong("lastRollbackAt", System.currentTimeMillis()).apply()
+        return GSON.toJson(mapOf("updated" to true, "rolledBack" to true))
     }
 
     private suspend fun updateScenePromptSettings(args: JsonObject): String {
@@ -1023,6 +1095,11 @@ class AiToolRepository(
         const val TOOL_DELETE_MEMORY = "delete_memory"
         const val TOOL_READ_SCENE_PROMPT_SETTINGS = "read_scene_prompt_settings"
         const val TOOL_UPDATE_SCENE_PROMPT_SETTINGS = "update_scene_prompt_settings"
+        const val TOOL_ENABLE_AI_DEBUG = "enable_ai_debug"
+        const val TOOL_DISABLE_AI_DEBUG = "disable_ai_debug"
+        const val TOOL_READ_AI_DEBUG = "read_ai_debug"
+        const val TOOL_UPDATE_AI_DEBUG = "update_ai_debug_settings"
+        const val TOOL_ROLLBACK_AI_DEBUG = "rollback_ai_debug_settings"
 
         private val confirmationRequiredTools = setOf(
             TOOL_SAVE_AI_ARTIFACT,
@@ -1030,9 +1107,51 @@ class AiToolRepository(
             TOOL_SAVE_BOOK_OUTLINE_NODE,
             TOOL_SAVE_MEMORY,
             TOOL_DELETE_MEMORY,
+            TOOL_UPDATE_AI_DEBUG,
+            TOOL_ROLLBACK_AI_DEBUG,
         )
 
         private val scenePromptTools = listOf(
+            AiToolDefinition(
+                name = TOOL_ENABLE_AI_DEBUG,
+                description = "开启本机 AI 调试接口。开启后允许读取生图诊断快照；关闭后所有调试读写都会拒绝。",
+                inputSchema = objectSchema(),
+            ),
+            AiToolDefinition(
+                name = TOOL_DISABLE_AI_DEBUG,
+                description = "关闭本机 AI 调试接口。",
+                inputSchema = objectSchema(),
+            ),
+            AiToolDefinition(
+                name = TOOL_READ_AI_DEBUG,
+                description = "读取当前书籍的生图调试快照：设置、中文提示词分层、人物连续性、最近任务、图片请求诊断和失败原因。必须先开启 AI 调试接口。",
+                inputSchema = objectSchema(
+                    "bookUrl" to stringSchema("Exact book URL/id from search_books."),
+                    "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
+                    "bookAuthor" to stringSchema("Book author."),
+                ),
+            ),
+            AiToolDefinition(
+                name = TOOL_UPDATE_AI_DEBUG,
+                description = "在 AI 调试接口开启后，使用现有场景设置白名单修改生图配置。修改前会保存一次回滚快照；需要用户确认。",
+                inputSchema = objectSchema(
+                    "bookUrl" to stringSchema("Exact book URL/id from search_books."),
+                    "bookName" to stringSchema("Book title, used when bookUrl is unavailable."),
+                    "bookAuthor" to stringSchema("Book author."),
+                    "style" to nullableStringSchema("中文全局画风规则。"),
+                    "positivePrompt" to nullableStringSchema("中文正向提示词。"),
+                    "negativePrompt" to nullableStringSchema("中文负向提示词。"),
+                    "characterPrompt" to nullableStringSchema("中文人物固定身份规则。"),
+                    "sceneSelectionPrompt" to nullableStringSchema("中文场景选择规则。"),
+                    "compositionPrompt" to nullableStringSchema("中文构图规则。"),
+                    "imageConcurrency" to intSchema("图片并发数，1-10。"),
+                ),
+            ),
+            AiToolDefinition(
+                name = TOOL_ROLLBACK_AI_DEBUG,
+                description = "回滚最近一次 AI 调试设置修改。必须先开启调试接口并确认。",
+                inputSchema = objectSchema(),
+            ),
             AiToolDefinition(
                 name = TOOL_READ_SCENE_PROMPT_SETTINGS,
                 description = "Read a compact scene configuration catalog. Default output contains settings summary, preset ids/names/request mapping, and profile ids/names only. Use section, presetId, or profileId to read details; do not request the whole book snapshot." ,
