@@ -467,7 +467,12 @@ class SceneMediaRepository(
                     ).joinToString("；")
                     avatarProgressState.value = avatarProgressState.value.copy(currentName = card.name)
                     awaitRequestSlot()
-                    val result = images.generate(AiImageRequest(model = model, prompt = prompt, imageSize = options.imageSize, aspectRatio = options.imageAspectRatio))
+                    acquireImageSlot(options.imageConcurrency)
+                    val result = try {
+                        images.generate(AiImageRequest(model = model, prompt = prompt, imageSize = options.imageSize, aspectRatio = options.imageAspectRatio))
+                    } finally {
+                        releaseImageSlot(false)
+                    }
                     val folder = File(context.filesDir, "knowledge-avatars").apply { mkdirs() }
                     val file = File(folder, "${digest(bookUrl + "|" + card.id)}.img")
                     atomicWrite(file) { it.write(result.bytes) }
@@ -1407,7 +1412,8 @@ class SceneMediaRepository(
             throw SceneMediaLocalException(SceneMediaIssue.IMAGE_REFERENCE)
         }
         awaitRequestSlot()
-        val result = images.generate(AiImageRequest(
+        acquireImageSlot(options.imageConcurrency)
+        val result = try { images.generate(AiImageRequest(
             model = model,
             prompt = if (reference == null) "A simple test illustration of one red apple centered on a plain blue background. No text."
                 else "Illustrate the reference character holding one red apple against a plain blue background. Preserve the reference appearance. No text.",
@@ -1415,7 +1421,7 @@ class SceneMediaRepository(
             aspectRatio = options.imageAspectRatio,
             seed = options.imageSeed,
             imageSize = options.imageSize,
-        ))
+        )) } finally { releaseImageSlot(false) }
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(result.bytes, 0, result.bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
