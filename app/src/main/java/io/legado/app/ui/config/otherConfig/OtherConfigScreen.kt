@@ -112,8 +112,8 @@ fun OtherConfigScreen(
                     SearchableSetting("other.ai_debug_interface_token") {
                         ClickableSettingItem(
                             title = "AI 调试连接令牌",
-                            description = "http://127.0.0.1:${state.webPort}|${state.aiDebugToken}",
-                            onClick = {},
+                            description = if (state.aiDebugAddresses.isEmpty()) "正在获取局域网地址…" else state.aiDebugAddresses.joinToString("、") { "http://$it:${state.webPort}" },
+                            onClick = { onIntent(OtherConfigIntent.CopyAiDebugConnection) },
                         )
                     }
                 }

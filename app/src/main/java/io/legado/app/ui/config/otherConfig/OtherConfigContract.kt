@@ -15,6 +15,7 @@ data class OtherConfigUiState(
     val aiDebugEnabled: Boolean = false,
     val aiDebugChangedAt: Long = 0L,
     val aiDebugToken: String = "",
+    val aiDebugAddresses: kotlinx.collections.immutable.ImmutableList<String> = persistentListOf(),
     val autoRefresh: Boolean = false,
     val defaultToRead: Boolean = false,
 
@@ -89,6 +90,7 @@ sealed interface OtherConfigIntent {
     data class AutoCheckUpdateOnStartChanged(val value: Boolean) : OtherConfigIntent
     data class WebServiceAutoStartChanged(val value: Boolean) : OtherConfigIntent
     data class AiDebugEnabledChanged(val value: Boolean) : OtherConfigIntent
+    data object CopyAiDebugConnection : OtherConfigIntent
     data class AutoRefreshChanged(val value: Boolean) : OtherConfigIntent
     data class DefaultToReadChanged(val value: Boolean) : OtherConfigIntent
 
@@ -133,5 +135,6 @@ sealed interface OtherConfigEffect {
     data object OpenSystemDirectory : OtherConfigEffect
     data object RestartWebService : OtherConfigEffect
     data class AiDebugServiceChanged(val enabled: Boolean) : OtherConfigEffect
+    data class CopyText(val text: String) : OtherConfigEffect
     data object RestartApp : OtherConfigEffect
 }

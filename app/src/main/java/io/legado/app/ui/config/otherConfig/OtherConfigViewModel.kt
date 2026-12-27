@@ -15,6 +15,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.model.settings.OtherSettings
 import io.legado.app.domain.model.settings.ReadAloudSettings
+import io.legado.app.utils.NetworkUtils
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -56,7 +57,7 @@ class OtherConfigViewModel(
     init {
         viewModelScope.launch {
             aiDebugSettingsGateway.enabled.collect { enabled ->
-            _uiState.update { it.copy(aiDebugEnabled = enabled, aiDebugChangedAt = aiDebugSettingsGateway.changedAt(), aiDebugToken = aiDebugSettingsGateway.token()) }
+                _uiState.update { it.copy(aiDebugEnabled = enabled, aiDebugChangedAt = aiDebugSettingsGateway.changedAt(), aiDebugToken = aiDebugSettingsGateway.token(), aiDebugAddresses = NetworkUtils.getLocalIPAddress().map { it.hostAddress }.toImmutableList()) }
             }
         }
         viewModelScope.launch {
@@ -101,6 +102,11 @@ class OtherConfigViewModel(
             is OtherConfigIntent.AiDebugEnabledChanged -> {
                 aiDebugSettingsGateway.setEnabled(intent.value)
                 _effects.tryEmit(OtherConfigEffect.AiDebugServiceChanged(intent.value))
+            }
+            OtherConfigIntent.CopyAiDebugConnection -> {
+                val state = _uiState.value
+                val address = state.aiDebugAddresses.firstOrNull() ?: "127.0.0.1"
+                _effects.tryEmit(OtherConfigEffect.CopyText("http://$address:${state.webPort}|${aiDebugSettingsGateway.token()}"))
             }
             is OtherConfigIntent.AutoRefreshChanged ->
                 updateOtherSetting { it.copy(autoRefresh = intent.value) }

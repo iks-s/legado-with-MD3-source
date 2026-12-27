@@ -2,6 +2,8 @@ package io.legado.app.ui.config.otherConfig
 
 import android.app.Activity
 import android.widget.Toast
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.getSystemService
 import io.legado.app.R
 import io.legado.app.service.WebService
 import io.legado.app.ui.widget.components.alert.AppAlertDialog
@@ -64,6 +67,10 @@ fun OtherConfigRouteScreen(
                 }
                 is OtherConfigEffect.AiDebugServiceChanged -> {
                     if (effect.enabled) WebService.start(context) else if (WebService.isRun) WebService.stop(context)
+                }
+                is OtherConfigEffect.CopyText -> {
+                    context.getSystemService<ClipboardManager>()?.setPrimaryClip(ClipData.newPlainText("Legado AI 调试连接", effect.text))
+                    Toast.makeText(context, "已复制 AI 调试连接信息", Toast.LENGTH_SHORT).show()
                 }
                 OtherConfigEffect.RestartApp -> {
                     delay(RESTART_DELAY_MILLIS)
