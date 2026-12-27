@@ -4,7 +4,7 @@ package io.legado.app.data.repository
  * Built-in contract for the final image prompt writer. Keep this rule separate from the
  * generation coroutine so the final prompt remains a readable, reviewable artifact.
  */
-internal const val FINAL_IMAGE_PROMPT_RULES = """
+internal val FINAL_IMAGE_PROMPT_RULES = """
 FINAL IMAGE PROMPT CONTRACT
 
 The final positivePrompt must be a complete, detailed image-generation prompt, not a short tag list,
