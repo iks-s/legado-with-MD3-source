@@ -1062,6 +1062,50 @@ class SceneMediaRepository(
         }
     }
 
+    /** Idle-only backfill for important supporting characters when the reader starts mid-book. */
+    internal fun scheduleIdleSupportingCharacterBackfill(bookUrl: String, currentChapter: Int) {
+        val key = "idle-supporting:$bookUrl:$currentChapter"
+        synchronized(deepProfileLock) { if (!deepProfileJobs.add(key)) return }
+        deepProfileScope.launch {
+            try {
+                delay(30_000L)
+                val profiles = visualProfiles(bookUrl).filter { profile ->
+                    profile.kind == KIND_CHARACTER &&
+                        (profile.gender != "unknown" || profile.personality.isNotBlank()) &&
+                        (profile.name.length >= 2)
+                }.take(20)
+                val chapters = books.getChapters(bookUrl).filter { it.index <= currentChapter && !it.isVolume && (!it.isVip || it.isPay) }
+                deepProfileProgressState.value = SceneMediaDeepProfileProgress(
+                    bookUrl = bookUrl,
+                    totalChapters = profiles.size,
+                    chapterTitle = "后台补全重要配角档案",
+                    active = true,
+                )
+                var completedProfiles = 0
+                for (profile in profiles) {
+                    currentCoroutineContext().ensureActive()
+                    val matches = chapters.filter { chapter ->
+                        val text = chapterText(checkNotNull(books.getBook(bookUrl)), null, chapter)
+                        (listOf(profile.name) + profile.aliases).any { sceneVisualMention(it, text) }
+                    }.takeLast(8)
+                    if (matches.isEmpty()) continue
+                    for (chapter in matches) {
+                        currentCoroutineContext().ensureActive()
+                        if (!sceneRequests.tryLock()) break
+                        sceneRequests.unlock()
+                        val proposal = runCatching { analyzeVisualProfile(bookUrl, profile.id, chapter.index) }.getOrNull() ?: continue
+                        runCatching { applyVisualProfileAi(bookUrl, profile.id, chapter.index, proposal) }
+                    }
+                    completedProfiles++
+                    deepProfileProgressState.update { it.copy(completedChapters = completedProfiles, chapterTitle = profile.name) }
+                }
+                deepProfileProgressState.update { it.copy(active = false) }
+            } finally {
+                synchronized(deepProfileLock) { deepProfileJobs.remove(key) }
+            }
+        }
+    }
+
     private suspend fun runDeepProfileWindow(bookUrl: String, startAfter: Int, options: SceneMediaSettings) {
         val book = checkNotNull(books.getBook(bookUrl)) { "book unavailable" }
         val chapters = books.getChapters(bookUrl).asSequence()

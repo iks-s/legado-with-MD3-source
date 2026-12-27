@@ -466,6 +466,7 @@ class SceneMediaCoordinator(
         }
         state.value = SceneMediaStatus(bookUrl = position.bookUrl, chapterIndex = failureChapterIndex ?: position.index,
             error = failure, completedCount = completed)
+        position.bookUrl?.let { repository.scheduleIdleSupportingCharacterBackfill(it, position.index) }
     }
 
     /** Attempt counters keep an unattended reader from retrying one chapter forever. */
