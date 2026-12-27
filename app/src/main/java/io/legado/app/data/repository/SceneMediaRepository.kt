@@ -2524,7 +2524,7 @@ class SceneMediaRepository(
         check(!chapter.isVolume && (!chapter.isVip || chapter.isPay)) { "chapter unavailable" }
         val options = settings.settings.value.effectiveForBook(bookUrl)
         val content = chapterText(book, null, chapter)
-        check(content.isNotBlank()) { "chapter content unavailable" }
+        if (content.isBlank()) return@withContext
         val model = checkNotNull(if (options.textModelId.isBlank()) profiles.getTaskPreset(AiTaskType.CHAT)?.model
             else profiles.getModelConfig(options.textModelId)) { "no text model" }
         require(AiImageModels.isTextModel(model.provider.protocol, model.modelId, model.capabilities.joinToString(",")))
@@ -2695,7 +2695,10 @@ class SceneMediaRepository(
             val book = checkNotNull(books.getBook(bookUrl)) { "book unavailable" }
             val chapter = checkNotNull(books.getChapter(bookUrl, chapterIndex)) { "chapter unavailable" }
             val content = chapterText(book, null, chapter)
-            check(content.isNotBlank()) { "chapter content unavailable" }
+            if (content.isBlank()) {
+                return@withContext readWorldStyle(bookUrl)
+                    ?: SceneMediaWorldStyle(bookUrl = bookUrl, summary = "章节正文暂不可用，稍后重试")
+            }
             createWorldStyle(book, chapter, content)
         }
 
@@ -2860,7 +2863,7 @@ class SceneMediaRepository(
             val downloaded = CacheBook.getOrCreate(source, book).downloadAwait(chapter)
             currentCoroutineContext().ensureActive()
             downloaded.getOrThrow().content
-        } else error("chapter content unavailable")
+        } else ""
         val paragraphs = ContentProcessor.get(book).getContent(book, chapter, raw, includeTitle = false).textList
         return paragraphs.asSequence().map { paragraph ->
             val clean = paragraph.trim()
