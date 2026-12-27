@@ -16,6 +16,9 @@ import io.legado.app.utils.GSON
 import org.koin.core.context.GlobalContext
 import java.io.File
 import java.security.MessageDigest
+import android.media.MediaMetadataRetriever
+import android.content.SharedPreferences
+import splitties.init.appCtx
 
 /**
  * 音色试听：按这条音色自己的参数合成一句话，返回可直接播放的文件。
@@ -25,6 +28,10 @@ import java.security.MessageDigest
  * 不影响正在播放的内容。HTTP 与朗读服务共用源脚本与并发配额。
  */
 object VoiceAudition {
+
+    private val calibrationPrefs: SharedPreferences by lazy {
+        appCtx.getSharedPreferences("read_aloud_voice_loudness", Context.MODE_PRIVATE)
+    }
 
     suspend fun synthesize(context: Context, voiceId: String, text: String): File? {
         if (voiceId.isBlank() || text.isBlank()) return null
@@ -59,7 +66,31 @@ object VoiceAudition {
 
             else -> false
         }
-        return output.takeIf { success && it.length() > 0 }
+        return output.takeIf { success && it.length() > 0 }?.also { updateCalibration(voice.id, it) }
+    }
+
+    suspend fun ensureCached(context: Context, voiceId: String): File? =
+        synthesize(context, voiceId, defaultPreviewText(context))
+
+    fun gainMb(voiceId: String): Int = calibrationPrefs.getInt("gain:$voiceId", 0).coerceIn(-1800, 1800)
+
+    private fun updateCalibration(voiceId: String, file: File) {
+        val durationMs = runCatching {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(file.absolutePath)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            } finally {
+                retriever.release()
+            }
+        }.getOrDefault(0L)
+        if (durationMs <= 0L) return
+        // A provider-independent loudness proxy: encoded bytes per second is stable enough to
+        // detect very quiet/very loud cached samples, while the gain is deliberately bounded.
+        val bytesPerSecond = file.length().toDouble() / (durationMs / 1000.0).coerceAtLeast(0.5)
+        val gain = ((18.0 - 20.0 * kotlin.math.log10(bytesPerSecond.coerceAtLeast(1.0) / 12_000.0)) * 100.0)
+            .toInt().coerceIn(-1800, 1800)
+        calibrationPrefs.edit().putInt("gain:$voiceId", gain).putLong("sample:$voiceId", System.currentTimeMillis()).apply()
     }
 
     /** 与 TTSReadAloudService.applyPreset 同源的全局语速，音色自身没配语速时用它。 */

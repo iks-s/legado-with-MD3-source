@@ -33,6 +33,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import kotlin.math.pow
 import androidx.media3.exoplayer.ExoPlayer
 import io.legado.app.R
 import io.legado.app.data.entities.VoiceEffectPreset
@@ -159,6 +160,7 @@ fun rememberVoiceAuditionController(
                         }
                     runCatching {
                         exo.setMediaItem(MediaItem.fromUri(file.absolutePath))
+                        exo.volume = 10.0.pow(VoiceAudition.gainMb(voiceId) / 2000.0).toFloat().coerceIn(0.25f, 2f)
                         exo.playbackParameters = VoiceEffectAudio.parameters(preset, 1f)
                         exo.prepare()
                         // 先挂一次：会话号可能还没生成（0 会被忽略），真正生效在 STATE_READY 那一次
