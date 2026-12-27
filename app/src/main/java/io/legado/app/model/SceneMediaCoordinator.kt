@@ -77,6 +77,9 @@ class SceneMediaCoordinator(
 
     suspend fun taskRecords(bookUrl: String? = null) = repository.taskRecords(bookUrl)
 
+    suspend fun setCharacterAvatar(bookUrl: String, characterId: String, sourceUri: String): Boolean =
+        repository.setCharacterAvatar(bookUrl, characterId, sourceUri)
+
     suspend fun deleteTask(key: String): Boolean {
         val deleted = repository.deleteTask(key)
         if (deleted) {

@@ -2174,6 +2174,7 @@ class ReadBookController(
                 SelectItem("保存到相册", "save"),
                 SelectItem("删除图片", "delete"),
                 SelectItem("重新生成", "regenerate"),
+                SelectItem("设为人物头像", "avatar"),
                 SelectItem(activity.getString(R.string.show), "show"),
             )
         )
@@ -2182,11 +2183,34 @@ class ReadBookController(
                 "save" -> viewModel.saveSceneImage(src)
                 "delete" -> viewModel.deleteSceneImage(src)
                 "regenerate" -> viewModel.onIntent(ReadBookIntent.OpenSceneRegeneration(src))
+                "avatar" -> showImageAvatarPicker(src, x, y)
                 "show" -> viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Photo(src)))
             }
             popupAction.dismiss()
         }
         popupAction.showAtLocation(anchor, Gravity.BOTTOM or Gravity.LEFT, x.toInt(), anchor.height - y.toInt())
+    }
+
+    private fun showImageAvatarPicker(src: String, x: Float, y: Float) {
+        val bookUrl = ReadBook.book?.bookUrl ?: return
+        val avatarSource = sceneMediaCoordinator.sceneAssetPath(src)?.let { java.io.File(it).toURI().toString() } ?: src
+        activity.lifecycleScope.launch(IO) {
+            val profiles = appDb.bookKnowledgeDao.getCharacterProfiles(bookUrl, 500)
+                .filter { it.status == io.legado.app.data.entities.BookCharacterProfile.STATUS_ACTIVE }
+            withContext(Main) {
+                popupAction.setItems(profiles.map { SelectItem(it.name, "avatar:${it.id}") })
+                popupAction.onActionClick = { action ->
+                    val characterId = action.removePrefix("avatar:")
+                    activity.lifecycleScope.launch(IO) {
+                        if (sceneMediaCoordinator.setCharacterAvatar(bookUrl, characterId, avatarSource)) {
+                            viewModel.showToast("已设置为人物头像")
+                        }
+                    }
+                    popupAction.dismiss()
+                }
+                popupAction.showAtLocation(activity.window.decorView, Gravity.BOTTOM or Gravity.LEFT, x.toInt(), activity.window.decorView.height - y.toInt())
+            }
+        }
     }
 
     fun onImageLongPress(x: Float, y: Float, src: String) {
@@ -2197,6 +2221,7 @@ class ReadBookController(
                 SelectItem(activity.getString(R.string.show), "show"),
                 SelectItem(activity.getString(R.string.refresh), "refresh"),
                 SelectItem("保存到相册", "save"),
+                SelectItem("设为人物头像", "avatar"),
                 SelectItem(activity.getString(R.string.menu), "menu"),
             )
         )
@@ -2205,6 +2230,7 @@ class ReadBookController(
                 "show" -> viewModel.onIntent(ReadBookIntent.ShowSheet(ReadBookSheet.Photo(src)))
                 "refresh" -> viewModel.refreshImage(src)
                 "save" -> viewModel.saveImage(src)
+                "avatar" -> showImageAvatarPicker(src, x, y)
                 "menu" -> {
                     viewModel.onIntent(ReadBookIntent.DismissChapterImages)
                     toggleMenu()

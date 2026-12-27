@@ -1970,7 +1970,7 @@ class SceneMediaRepository(
                         negativeRules = negativeRules,
                         storyline = chapterStorylines(book.bookUrl).firstOrNull { it.chapterIndex == chapter.index },
                     )
-                    val formatInstruction = "Write positivePrompt as the full sectioned natural-language prompt required above. Do not compress it into tags, even when the legacy prompt format is TAGS. Write negativePrompt as a detailed comma-separated exclusion list."
+                    val formatInstruction = "positivePrompt 必须是完整分章节的简体中文详细提示词；即使旧设置是标签格式，也不得压缩为标签。negativePrompt 必须是具体的简体中文排除项列表。"
                     val promptRequest = AiGenerateRequest(
                         model = promptModel,
                         messages = listOf(

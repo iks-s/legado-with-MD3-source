@@ -7,6 +7,8 @@ package io.legado.app.data.repository
 internal val FINAL_IMAGE_PROMPT_RULES = """
 FINAL IMAGE PROMPT CONTRACT
 
+语言硬性要求：最终 positivePrompt、negativePrompt、人物属性、场景描述、章节状态和所有可见提示词必须使用简体中文。不得输出英文段落、英文标签或英文属性名。英文只允许作为模型协议内部不可见字段，不能出现在最终图片提示词正文中。
+
 The final positivePrompt must be a complete, detailed image-generation prompt, not a short tag list,
 not a one-line summary, and not a compressed rewrite of the supplied data. Preserve concrete details
 from userCustomInstructions, fixedIdentity, resolvedContinuityState and currentScene. If a detail is
@@ -33,8 +35,8 @@ evidence of a real permanent change. Temporary dream, memory, disguise, transfor
 injury states are scene-scoped and must not replace permanent identity.
 
 REQUIRED POSITIVE PROMPT SECTIONS
-Write the positive prompt in this exact order. Use the section headings below. Each section must contain
-concrete prose and may contain standard English rendering terms after the Chinese description.
+Write the positive prompt in this exact order. Use the Chinese section headings below. Every section must
+contain concrete Chinese prose. Do not append English rendering terms.
 
 【核心艺术风格】
 Describe the requested global art direction first: 3D semi-realistic anime CG, stylized or realistic
