@@ -562,7 +562,8 @@ val appModule = module {
             get(),
             get(),
             get<io.legado.app.domain.gateway.SceneMediaSettingsGateway>(),
-            get<io.legado.app.data.repository.SceneMediaRepository>()
+            get<io.legado.app.data.repository.SceneMediaRepository>(),
+            get<io.legado.app.domain.gateway.AiDebugSettingsGateway>(),
         )
     }
     single<AppStartupGateway> { AppStartupRepository(get()) }
