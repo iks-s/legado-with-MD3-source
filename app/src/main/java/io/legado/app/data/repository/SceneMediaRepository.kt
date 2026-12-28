@@ -61,6 +61,7 @@ import io.legado.app.domain.model.SceneVisualTimelineEntry
 import io.legado.app.domain.model.SceneVisualCandidate
 import io.legado.app.domain.model.SceneVisualRelationshipCandidate
 import io.legado.app.domain.model.mergeSceneVisualProfiles
+import io.legado.app.domain.model.mergeVisualDesignValue
 import io.legado.app.domain.model.matches
 import io.legado.app.domain.model.sceneVisualMention
 import io.legado.app.help.book.BookHelp
