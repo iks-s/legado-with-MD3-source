@@ -114,6 +114,10 @@ data class SceneMediaSettings(
     val lookahead: Int = 5,
     /** Maximum simultaneous image requests; the runtime may reduce this after provider throttling. */
     val imageConcurrency: Int = 2,
+    val poseRecipeId: String = "",
+    val costumeRecipeId: String = "",
+    val portraitRecipeId: String = "",
+    val characterRecipeId: String = "",
     val modelId: String = "",
     val textModelId: String = "",
     val deepVisualModelId: String = "",
@@ -174,6 +178,10 @@ data class SceneMediaSettings(
     internal fun normalized() = copy(
         lookahead = lookahead.coerceIn(1, 20),
         imageConcurrency = imageConcurrency.coerceIn(1, 10),
+        poseRecipeId = poseRecipeId.trim().take(100),
+        costumeRecipeId = costumeRecipeId.trim().take(100),
+        portraitRecipeId = portraitRecipeId.trim().take(100),
+        characterRecipeId = characterRecipeId.trim().take(100),
         sceneLimit = sceneLimit.coerceIn(1, 3),
         sceneSelectionPrompt = if (sceneSelectionPrompt == DEFAULT_SCENE_SELECTION_PROMPT) sceneSelectionPrompt
             else sceneSelectionPrompt.trim().take(8000),
