@@ -63,6 +63,11 @@ the chapter has no explicit clothing change. A CHANGE may update only the clothi
 the evidence. Do not use generic words such as casual outfit when detailed clothing is available.
 Every role must have a distinct clothing silhouette, color palette, material combination and signature
 accessory. Do not give all female characters the same face, black long hair, white shirt or gentle mood.
+When the source describes clothing, preserve its garment category, period, color, material and purpose,
+then enrich it with designed tailoring, layers, texture, coordinated colors and accessories so it is not
+plain. Save the enriched full outfit as the stable wardrobe baseline and repeat it exactly on later
+chapters unless direct evidence confirms a clothing change. Camera, lighting, location, pose and mood
+never justify changing clothes.
 
 【姿势与动作】
 Describe body orientation, pose, hands, fingers, feet, gaze, facial expression, contact with objects or
