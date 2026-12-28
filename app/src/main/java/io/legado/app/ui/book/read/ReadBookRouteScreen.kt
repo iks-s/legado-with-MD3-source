@@ -918,27 +918,7 @@ fun ReadBookRouteScreen(
                                          kotlinx.collections.immutable.persistentListOf<io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter>(), source, sheet, chapterImagesRevision,
                                     ) {
                                         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                                             val cached = controller.chapterImagesSources()
-                                                 .map { chapterSource ->
-                                                     val images = chapterSource.chapterImages().toImmutableList()
-                                                     io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(
-                                                         chapterIndex = chapterSource.chapterIndex,
-                                                         title = chapterSource.title,
-                                                         semanticContent = chapterSource.semanticContent,
-                                                         images = images,
-                                                     )
-                                                 }
-                                                 .associateBy { it.chapterIndex }
-                                             val total = state.book?.totalChapterNum ?: 0
-                                             val loaded = cached.values.toList()
-                                             val boundaryPlaceholders = listOfNotNull(
-                                                 loaded.minOfOrNull { it.chapterIndex }?.minus(1)?.takeIf { it >= 0 }
-                                                     ?.let { index -> io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(index, "", "", kotlinx.collections.immutable.persistentListOf()) },
-                                                 loaded.maxOfOrNull { it.chapterIndex }?.plus(1)?.takeIf { it < total }
-                                                     ?.let { index -> io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(index, "", "", kotlinx.collections.immutable.persistentListOf()) },
-                                             )
-                                             (loaded + boundaryPlaceholders).associateBy { it.chapterIndex }.values.sortedBy { it.chapterIndex }
-                                                 .toImmutableList()
+                                              controller.allChapterImageChapters(sheet.bookUrl).toImmutableList()
                                         }
                                     }
                                     val loadImage: suspend (io.legado.app.feature.reader.chapterimages.ReaderChapterImage) -> android.graphics.Bitmap? =

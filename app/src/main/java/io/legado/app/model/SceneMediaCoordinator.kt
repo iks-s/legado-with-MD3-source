@@ -38,6 +38,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.collections.immutable.toImmutableList
 
 class SceneMediaCoordinator(
     private val settings: SceneMediaSettingsGateway,
@@ -76,6 +77,30 @@ class SceneMediaCoordinator(
     val historyRevision = repository.historyRevision
 
     suspend fun taskRecords(bookUrl: String? = null) = repository.taskRecords(bookUrl)
+
+    suspend fun allChapterImageChapters(bookUrl: String): List<io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter> {
+        return repository.taskRecords(bookUrl)
+            .filter { it.assets.any { asset -> asset.previewUri != null && asset.kind == SceneMediaKind.IMAGE } }
+            .map { task ->
+                io.legado.app.feature.reader.chapterimages.ReaderChapterImageChapter(
+                    chapterIndex = task.chapterIndex,
+                    title = task.chapterTitle,
+                    semanticContent = "",
+                    images = task.assets.filter { it.previewUri != null && it.kind == SceneMediaKind.IMAGE }
+                        .map { asset ->
+                            io.legado.app.feature.reader.chapterimages.ReaderChapterImage(
+                                source = "legado-scene-poster:${asset.id}",
+                                chapterPosition = 0,
+                                chapterIndex = task.chapterIndex,
+                                chapterTitle = task.chapterTitle,
+                            )
+                        }.toImmutableList(),
+                )
+            }
+            .filter { it.images.isNotEmpty() }
+            .distinctBy { it.chapterIndex }
+            .sortedBy { it.chapterIndex }
+    }
 
     suspend fun setCharacterAvatar(bookUrl: String, characterId: String, sourceUri: String): Boolean =
         repository.setCharacterAvatar(bookUrl, characterId, sourceUri)

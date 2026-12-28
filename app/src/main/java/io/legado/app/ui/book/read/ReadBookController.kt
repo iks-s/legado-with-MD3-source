@@ -440,9 +440,12 @@ class ReadBookController(
             ReadBook.readerChapterInputWindow.previous,
             ReadBook.readerChapterInputWindow.current,
             ReadBook.readerChapterInputWindow.next,
-            ReadBook.readerChapterInputWindow.nextPlus,
         ).filter { it.book.bookUrl == bookUrl }.map { it.source }
     }
+
+    suspend fun allChapterImageChapters(bookUrl: String) =
+        org.koin.core.context.GlobalContext.get().get<io.legado.app.model.SceneMediaCoordinator>()
+            .allChapterImageChapters(bookUrl)
 
     fun refreshChapterImagesSource() {
         _chapterImagesSource.value = ReadBook.readerChapterInputWindow.current?.takeIf {
@@ -461,6 +464,12 @@ class ReadBookController(
         // The list item owns this load. Page-window pruning must not cancel chapter-wide images.
         return withContext(IO) {
             try {
+                if (image.source.startsWith("legado-scene-poster:")) {
+                    val path = org.koin.core.context.GlobalContext.get().get<io.legado.app.model.SceneMediaCoordinator>()
+                        .sceneAssetPath(image.source) ?: return@withContext null
+                    return@withContext android.graphics.BitmapFactory.decodeFile(path)
+                        ?.takeUnless(android.graphics.Bitmap::isRecycled)
+                }
                 ImageProvider.cacheImage(book, image.source, bookSource)
                 ImageProvider.getImage(book, image.source, width, height)
                     .takeUnless(android.graphics.Bitmap::isRecycled)

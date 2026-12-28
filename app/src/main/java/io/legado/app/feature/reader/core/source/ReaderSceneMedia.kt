@@ -40,7 +40,7 @@ internal fun ReaderChapterSource.withSceneMedia(
         }
         // Completion anchors are immutable for a source in the coordinator. Prefer them
         // even if the repository revision briefly exposed this new asset before its callback.
-        val position = selected?.endExclusive ?: completedPosition ?: previousPositions[source] ?: when (placement) {
+        val position = selected?.endExclusive ?: previousPositions[source] ?: when (placement) {
             SceneMediaPlacement.START -> 0
             SceneMediaPlacement.END -> characterCount
             SceneMediaPlacement.SCENE -> {
@@ -50,7 +50,7 @@ internal fun ReaderChapterSource.withSceneMedia(
                 }
                 // Always follow the plot. Moving to the end past the current read position made
                 // the image jump to the chapter tail whenever a chapter was re-opened.
-                match?.endExclusive ?: characterCount
+                match?.endExclusive ?: completedPosition ?: characterCount
             }
         }
         val index = when {
