@@ -20,6 +20,11 @@ internal data class SceneVisualProfile(
     val age: String = "",
     val hairstyle: String = "",
     val hairColor: String = "",
+    val makeup: String = "",
+    val bodyBuild: String = "",
+    val cupSize: String = "",
+    val colorPalette: String = "",
+    val signatureAccessory: String = "",
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
@@ -97,6 +102,11 @@ internal data class SceneVisualProfile(
             fixedAge.takeIf(String::isNotBlank)?.let { "apparent age: $it" },
             fixedHair.takeIf(String::isNotBlank)?.let { "hairstyle: $it" },
             fixedHairColor.takeIf(String::isNotBlank)?.let { "hair color: $it" },
+            makeup.takeIf(String::isNotBlank)?.let { "妆容: $it" },
+            bodyBuild.takeIf(String::isNotBlank)?.let { "体型: $it（丰腴指丰满曲线与自然体脂，不是肥胖）" },
+            cupSize.takeIf(String::isNotBlank)?.let { "胸型/罩杯: $it" },
+            colorPalette.takeIf(String::isNotBlank)?.let { "专属配色: $it" },
+            signatureAccessory.takeIf(String::isNotBlank)?.let { "标志配饰: $it" },
             (manualAnimeReference?.takeIf(String::isNotBlank) ?: animeReference.takeIf(String::isNotBlank))?.let { "anime/game visual reference: $it" },
             attributes.entries.filterNot { it.key in setOf("年龄", "发型", "发色", "标准服装") }.mapNotNull { (name, value) ->
                 value.takeIf(String::isNotBlank)?.let { "$name: $it" }
@@ -132,6 +142,11 @@ data class SceneVisualProfileAiProposal(
     val age: String = "",
     val hairstyle: String = "",
     val hairColor: String = "",
+    val makeup: String = "",
+    val bodyBuild: String = "",
+    val cupSize: String = "",
+    val colorPalette: String = "",
+    val signatureAccessory: String = "",
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
@@ -278,7 +293,7 @@ internal fun mergeSceneVisualProfiles(
 ): List<SceneVisualProfile> {
     val profiles = previous.toMutableList()
     val globalAttributeKeys = (previous.flatMap { it.customAttributeNames + it.manualCustomAttributes.keys + it.customAttributes.keys } +
-        listOf("年龄", "发型", "发色", "标准服装")).distinct().toMutableList()
+        listOf("年龄", "发型", "发色", "标准服装", "妆容", "体型", "罩杯", "专属配色", "标志配饰")).distinct().toMutableList()
     for (candidate in candidates.take(SCENE_VISUAL_BATCH)) {
         val name = candidate.name.trim()
         if (!sceneNamePattern.matches(name)) continue
@@ -348,6 +363,11 @@ internal fun mergeSceneVisualProfiles(
                 "发型" to candidate.hairstyle,
                 "发色" to candidate.hairColor,
                 "标准服装" to candidate.wardrobeBaseline.ifBlank { candidate.wardrobe },
+                "妆容" to candidate.makeup,
+                "体型" to candidate.bodyBuild,
+                "罩杯" to candidate.cupSize,
+                "专属配色" to candidate.colorPalette,
+                "标志配饰" to candidate.signatureAccessory,
             )
             val generatedAttributes = existing.value.customAttributes + (candidate.customAttributes + fixedValues).entries.mapNotNull { (name, value) ->
                 val key = attributeKeys.firstOrNull { it.equals(name, ignoreCase = true) } ?: return@mapNotNull null
@@ -360,6 +380,11 @@ internal fun mergeSceneVisualProfiles(
                 age = existing.value.age.ifBlank { candidate.age.trim().take(80) },
                 hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
                 hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
+                makeup = existing.value.makeup.ifBlank { candidate.makeup.trim().take(160) },
+                bodyBuild = existing.value.bodyBuild.ifBlank { candidate.bodyBuild.trim().take(160) },
+                cupSize = existing.value.cupSize.ifBlank { candidate.cupSize.trim().take(40) },
+                colorPalette = existing.value.colorPalette.ifBlank { candidate.colorPalette.trim().take(100) },
+                signatureAccessory = existing.value.signatureAccessory.ifBlank { candidate.signatureAccessory.trim().take(160) },
                 wardrobeBaseline = when {
                     savedWardrobe.isBlank() -> candidateWardrobe
                     deepRefine && !userWardrobe && candidateWardrobe.length > savedWardrobe.length -> candidateWardrobe
@@ -447,6 +472,11 @@ internal fun mergeSceneVisualProfiles(
             "发型" to candidate.hairstyle,
             "发色" to candidate.hairColor,
             "标准服装" to candidate.wardrobeBaseline.ifBlank { candidate.wardrobe },
+            "妆容" to candidate.makeup,
+            "体型" to candidate.bodyBuild,
+            "罩杯" to candidate.cupSize,
+            "专属配色" to candidate.colorPalette,
+            "标志配饰" to candidate.signatureAccessory,
         )).entries.filter { (name, value) ->
             name in globalKeys && value.isNotBlank()
         }.associate { it.key to it.value.trim().take(240) }
@@ -457,6 +487,11 @@ internal fun mergeSceneVisualProfiles(
             age = candidate.age.trim().take(80),
             hairstyle = candidate.hairstyle.trim().take(120),
             hairColor = candidate.hairColor.trim().take(80),
+            makeup = candidate.makeup.trim().take(160),
+            bodyBuild = candidate.bodyBuild.trim().take(160),
+            cupSize = candidate.cupSize.trim().take(40),
+            colorPalette = candidate.colorPalette.trim().take(100),
+            signatureAccessory = candidate.signatureAccessory.trim().take(160),
             gender = gender,
             race = race,
             timeline = timeline,

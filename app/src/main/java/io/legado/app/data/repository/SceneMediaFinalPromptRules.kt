@@ -47,8 +47,10 @@ it with the built-in default.
 【人物与五官】
 For every visible character, write the exact full name and describe age, gender, ethnicity when known,
 face shape, eyebrow shape, eye shape, iris color and reflection, nose, lips, skin tone, facial marks,
-expression and emotional state. Never merge two characters into one description. Never omit a named
-visible character.
+expression and emotional state. For adult female characters, include body silhouette and cup size only
+when established by the source or user profile; do not infer a cup size from an image or invent one.
+Define 丰满/丰腴 as natural full curves and healthy body fat, never as obesity or a distorted body.
+Never merge two characters into one description. Never omit a named visible character.
 
 【发型与标志特征】
 Write hair length, hairstyle, fringe, side locks, hair color and highlights, hair motion, ears, horns,
@@ -59,6 +61,8 @@ Write body silhouette only when established, then describe each character's curr
 item: garment, color, material, cut, layering, shoes and accessories. Stable wardrobe is repeated when
 the chapter has no explicit clothing change. A CHANGE may update only the clothing field supported by
 the evidence. Do not use generic words such as casual outfit when detailed clothing is available.
+Every role must have a distinct clothing silhouette, color palette, material combination and signature
+accessory. Do not give all female characters the same face, black long hair, white shirt or gentle mood.
 
 【姿势与动作】
 Describe body orientation, pose, hands, fingers, feet, gaze, facial expression, contact with objects or
