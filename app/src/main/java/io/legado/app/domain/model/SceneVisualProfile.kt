@@ -70,8 +70,12 @@ internal data class SceneVisualProfile(
             .filter { value(it).toString().isNotBlank() }
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             ?.let(value)
+        val latestClothingState = applicable.asSequence()
+            .filter { it.explicitClothingChange && it.clothing.isNotBlank() }
+            .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
+            ?.clothing
         val stateText = listOfNotNull(
-            (manualState?.clothing?.takeIf(String::isNotBlank) ?: latest { it.clothing })?.let { "clothing: $it" },
+            (manualState?.clothing?.takeIf(String::isNotBlank) ?: latestClothingState)?.let { "clothing: $it" },
             (manualState?.expression?.takeIf(String::isNotBlank) ?: latest { it.expression })?.let { "expression: $it" },
             (manualState?.itemState?.takeIf(String::isNotBlank) ?: latest { it.itemState })?.let { "state: $it" },
         ).joinToString("; ")
@@ -97,8 +101,8 @@ internal data class SceneVisualProfile(
                 .maxWithOrNull(compareBy<SceneVisualObservation> { it.chapter }.thenBy { it.offset })?.text,
             enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
             stateText.takeIf(String::isNotBlank),
-            // Legacy wardrobe remains a default until a chapter state supplies clothing.
-            fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latest { it.clothing }.isNullOrBlank() },
+            // Stable wardrobe is always emitted unless a chapter explicitly marks a clothing change.
+            fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latestClothingState.isNullOrBlank() },
             assumptions.takeIf(String::isNotBlank),
             // Chapter story timelines are displayed separately. They are deliberately excluded
             // from the per-character image prompt so an old standing/sitting/action state cannot
