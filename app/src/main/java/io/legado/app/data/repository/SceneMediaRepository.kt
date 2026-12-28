@@ -627,7 +627,7 @@ class SceneMediaRepository(
             val oldAliases = old?.let { runCatching { json.decodeFromString<List<String>>(it.aliasesJson) }.getOrDefault(emptyList()) }.orEmpty()
             val latestState = visual.dynamicStates.maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             val outfit = visual.manualCustomAttributes["标准服装"]
-                ?: visual.wardrobeBaseline.ifBlank { visual.wardrobe.ifBlank { latestState?.clothing.orEmpty() } }
+                ?: visual.wardrobeBaseline.ifBlank { visual.wardrobe.ifBlank { latestState?.clothing.takeIf { latestState?.explicitClothingChange == true }.orEmpty() } }
             val summary = listOfNotNull(
                 visual.personality.takeIf(String::isNotBlank)?.let { "性格：$it" },
                 visual.relationships.takeIf(String::isNotBlank)?.let { "关系：$it" },

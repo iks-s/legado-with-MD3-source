@@ -66,6 +66,13 @@ internal data class SceneVisualProfile(
     fun promptAt(chapter: Int, offset: Int = Int.MAX_VALUE): String {
         val details = run {
         val applicable = dynamicStates.filter { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }
+        val orderedChanges = timeline.asSequence()
+            .filter { it.chapter <= chapter && (it.decision == ContinuityDecision.CHANGE || it.decision == ContinuityDecision.KEEP) }
+            .sortedWith(compareBy<SceneVisualTimelineEntry> { it.chapter }.thenBy { it.sceneOrder })
+            .toList()
+        val explicitWardrobe = orderedChanges.asReversed().firstOrNull { entry ->
+            entry.decision == ContinuityDecision.CHANGE && entry.stateChanges.contains("clothing") && entry.evidence.isNotBlank()
+        }?.stateChanges?.substringAfter("->", "")?.substringBefore(';')?.trim()?.takeIf(String::isNotBlank)
         fun <T> latest(value: (SceneVisualState) -> T): T? = applicable.asSequence()
             .filter { value(it).toString().isNotBlank() }
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
@@ -73,7 +80,7 @@ internal data class SceneVisualProfile(
         val latestClothingState = applicable.asSequence()
             .filter { it.explicitClothingChange && it.clothing.isNotBlank() }
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
-            ?.clothing
+            ?.clothing ?: explicitWardrobe
         val stateText = listOfNotNull(
             (manualState?.clothing?.takeIf(String::isNotBlank) ?: latestClothingState)?.let { "clothing: $it" },
             (manualState?.expression?.takeIf(String::isNotBlank) ?: latest { it.expression })?.let { "expression: $it" },
@@ -102,7 +109,9 @@ internal data class SceneVisualProfile(
             enrichment?.takeIf { it.chapter < chapter || (it.chapter == chapter && it.offset <= offset) }?.text,
             stateText.takeIf(String::isNotBlank),
             // Stable wardrobe is always emitted unless a chapter explicitly marks a clothing change.
-            fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latestClothingState.isNullOrBlank() },
+            latestClothingState?.let { "confirmed current clothing: $it; preserve this exact outfit" },
+            fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latestClothingState.isNullOrBlank() }
+                ?.let { "fixed wardrobe baseline: $it; keep unchanged unless direct chapter evidence confirms a wardrobe change" },
             assumptions.takeIf(String::isNotBlank),
             // Chapter story timelines are displayed separately. They are deliberately excluded
             // from the per-character image prompt so an old standing/sitting/action state cannot
@@ -287,6 +296,7 @@ internal fun mergeSceneVisualProfiles(
         ).filter(String::isNotBlank).joinToString("; ")
         val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
         val race = candidate.race.trim().take(80).ifBlank { "unknown" }
+        val clothingChangeEvidence = evidence.contains(Regex("换上|换成|更换|改穿|脱下|脱掉|穿回|重新穿|变装|换回"))
         val dynamicState = SceneVisualState(
             chapter = chapter,
             offset = end,
@@ -298,6 +308,7 @@ internal fun mergeSceneVisualProfiles(
             itemState = candidate.itemState.trim().take(160),
             action = candidate.action.trim().take(160),
             location = candidate.location.trim().take(160),
+            explicitClothingChange = candidate.explicitClothingChange && clothingChangeEvidence,
         )
         val hasDynamicState = dynamicState.promptText().isNotBlank()
         val timelineSummary = candidate.timelineSummary.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
