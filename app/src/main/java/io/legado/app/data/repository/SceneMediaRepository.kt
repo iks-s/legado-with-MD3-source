@@ -181,6 +181,7 @@ class SceneMediaRepository(
     private val worldDirectory = File(directory, WORLD_STYLE_DIRECTORY)
     private val worldStyleLock = Any()
     private val json = Json { ignoreUnknownKeys = true }
+    private val promptRecipeCatalog by lazy { ScenePromptRecipeCatalog(context) }
     private val taskLock = Any()
     private val activeKeys = mutableSetOf<String>()
     private val sceneRequests = Mutex()
@@ -191,6 +192,7 @@ class SceneMediaRepository(
     private val deepProfileScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val deepProfileLock = Any()
     private val deepProfileJobs = mutableSetOf<String>()
+    private val idleBackfillCompleted = mutableSetOf<String>()
     private val deepProfileProgressState = MutableStateFlow(SceneMediaDeepProfileProgress())
     internal val deepProfileProgress = deepProfileProgressState.asStateFlow()
     private val avatarProgressState = MutableStateFlow(KnowledgeAvatarProgress())
@@ -586,7 +588,7 @@ class SceneMediaRepository(
             }.distinct()
             val events = knowledge.getCharacterEvents(bookUrl, card.id, null, 80)
             val firstChapter = events.mapNotNull { it.chapterIndex }.minOrNull() ?: 0
-            SceneVisualProfile(
+                SceneVisualProfile(
                 id = card.id,
                 name = card.name,
                 aliases = aliases,
@@ -606,12 +608,18 @@ class SceneMediaRepository(
                 customAttributes = attributes,
                 manualPrompt = card.sceneItemPrompt.takeIf(String::isNotBlank),
                 timeline = events.map { event ->
+                    val decision = when {
+                        event.content.contains("连续性决策：CHANGE") -> io.legado.app.domain.model.ContinuityDecision.CHANGE
+                        event.content.contains("连续性决策：KEEP") -> io.legado.app.domain.model.ContinuityDecision.KEEP
+                        else -> io.legado.app.domain.model.ContinuityDecision.UNKNOWN
+                    }
                     SceneVisualTimelineEntry(
                         chapter = event.chapterIndex ?: firstChapter,
                         chapterTitle = event.chapterTitle,
                         summary = event.content,
                         evidence = runCatching { json.decodeFromString<List<String>>(event.evidenceJson).firstOrNull().orEmpty() }.getOrDefault(""),
                         stateChanges = event.content,
+                        decision = decision,
                     )
                 },
             )
@@ -666,6 +674,33 @@ class SceneMediaRepository(
             )
             if (merged != old) knowledge.upsertCharacterProfile(merged)
             if (old == null) existing += merged else existing[index] = merged
+            visual.timeline.filter { it.chapter >= 0 && (it.summary.isNotBlank() || it.stateChanges.isNotBlank() || it.evidence.isNotBlank()) }
+                .forEach { timeline ->
+                    val decision = timeline.decision.name
+                    val content = listOfNotNull(
+                        "连续性决策：$decision",
+                        timeline.summary.takeIf(String::isNotBlank)?.let { "状态摘要：$it" },
+                        timeline.stateChanges.takeIf(String::isNotBlank)?.let { "状态变化：$it" },
+                    ).joinToString("\n")
+                    knowledge.upsertCharacterEvent(
+                        BookCharacterEvent(
+                            id = "scene-continuity-${digest(bookUrl + "|" + merged.id + "|" + timeline.chapter + "|" + timeline.sceneOrder)}",
+                            bookUrl = bookUrl,
+                            characterId = merged.id,
+                            chapterIndex = timeline.chapter,
+                            chapterTitle = timeline.chapterTitle.ifBlank { "第 ${timeline.chapter + 1} 章" },
+                            content = content,
+                            importance = 2,
+                            evidenceJson = GSON.toJson(listOfNotNull(timeline.evidence.takeIf(String::isNotBlank))),
+                            source = BookCharacterProfile.SOURCE_AI,
+                            confidence = when (timeline.decision) {
+                                io.legado.app.domain.model.ContinuityDecision.CHANGE -> 0.9f
+                                io.legado.app.domain.model.ContinuityDecision.KEEP -> 0.8f
+                                io.legado.app.domain.model.ContinuityDecision.UNKNOWN -> 0.45f
+                            },
+                        )
+                    )
+                }
         }
     }
 
@@ -1071,7 +1106,9 @@ class SceneMediaRepository(
     /** Idle-only backfill for important supporting characters when the reader starts mid-book. */
     internal fun scheduleIdleSupportingCharacterBackfill(bookUrl: String, currentChapter: Int) {
         val key = "idle-supporting:$bookUrl:$currentChapter"
-        synchronized(deepProfileLock) { if (!deepProfileJobs.add(key)) return }
+        synchronized(deepProfileLock) {
+            if (key in idleBackfillCompleted || !deepProfileJobs.add(key)) return
+        }
         deepProfileScope.launch {
             try {
                 delay(30_000L)
@@ -1106,10 +1143,16 @@ class SceneMediaRepository(
                     deepProfileProgressState.update { it.copy(completedChapters = completedProfiles, chapterTitle = profile.name) }
                 }
                 deepProfileProgressState.update { it.copy(active = false) }
+                synchronized(deepProfileLock) { idleBackfillCompleted += key }
             } finally {
                 synchronized(deepProfileLock) { deepProfileJobs.remove(key) }
             }
         }
+    }
+
+    internal fun resetIdleSupportingCharacterBackfill(bookUrl: String) = synchronized(deepProfileLock) {
+        idleBackfillCompleted.removeAll { it.startsWith("idle-supporting:$bookUrl:") }
+        deepProfileJobs.removeAll { it.startsWith("idle-supporting:$bookUrl:") }
     }
 
     private suspend fun runDeepProfileWindow(bookUrl: String, startAfter: Int, options: SceneMediaSettings) {
@@ -2963,7 +3006,7 @@ class SceneMediaRepository(
         characterPrompt = formatPromptText(options.characterPrompt, options.promptFormat),
         style = formatPromptText(options.style, options.promptFormat),
         presetRules = options.presets.filter { it.request == finalRequest && it.category != io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
-            .map { formatPromptText(it.referenceRule(), options.promptFormat) },
+            .map { formatPromptText(it.referenceRule(), options.promptFormat) } + promptRecipeCatalog.rules(options),
         negativeBase = formatPromptText(options.negativePrompt, options.promptFormat),
         contentGuard = formatPromptText(options.contentGuard, options.promptFormat),
         negativeRules = options.presets.filter { it.request == finalRequest && it.category == io.legado.app.domain.model.SceneMediaPresetCategory.NEGATIVE_RULE }
