@@ -234,6 +234,11 @@ internal data class SceneVisualCandidate(
     val age: String = "",
     val hairstyle: String = "",
     val hairColor: String = "",
+    val makeup: String = "",
+    val bodyBuild: String = "",
+    val cupSize: String = "",
+    val colorPalette: String = "",
+    val signatureAccessory: String = "",
     val wardrobeBaseline: String = "",
     val personality: String = "",
     val relationships: String = "",
@@ -254,6 +259,7 @@ internal data class SceneVisualCandidate(
     val timelineSummary: String = "",
     val stateChanges: String = "",
     val explicitStableUpdate: Boolean = false,
+    val explicitClothingChange: Boolean = false,
 )
 
 internal const val KIND_CHARACTER = "character"
