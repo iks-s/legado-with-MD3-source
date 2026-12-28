@@ -80,9 +80,20 @@ fun ReaderChapterImagesPanel(
     loadImage: suspend (ReaderChapterImage) -> Bitmap?,
 ) {
     var viewerIndex by remember { mutableStateOf(-1) }
-    val initialPage = chapters.indexOfFirst { it.chapterIndex == currentChapterIndex }.coerceAtLeast(0)
+    val initialPage = chapters.indexOfFirst { it.chapterIndex == currentChapterIndex }
+        .takeIf { it >= 0 }
+        ?: chapters.indexOfFirst { it.chapterIndex > currentChapterIndex }
+            .takeIf { it >= 0 }
+        ?: (chapters.lastIndex.coerceAtLeast(0))
     val pagerState = rememberPagerState(initialPage = initialPage) { chapters.size.coerceAtLeast(1) }
     val selectedChapter = chapters.getOrNull(pagerState.currentPage)
+    LaunchedEffect(currentChapterIndex, chapters) {
+        val target = chapters.indexOfFirst { it.chapterIndex == currentChapterIndex }
+            .takeIf { it >= 0 }
+            ?: chapters.indexOfFirst { it.chapterIndex > currentChapterIndex }.takeIf { it >= 0 }
+            ?: chapters.lastIndex.coerceAtLeast(0)
+        if (target < pagerState.pageCount && pagerState.currentPage != target) pagerState.scrollToPage(target)
+    }
     LaunchedEffect(pagerState, chapters) {
         snapshotFlow { pagerState.settledPage }
             .collect { page -> chapters.getOrNull(page)?.let { onChapterSelected(it.chapterIndex) } }

@@ -2613,11 +2613,20 @@ class SceneMediaRepository(
                 if (current.id != profileId) current else current.copy(
                      gender = if (current.gender == "unknown") proposal.gender.trim().lowercase().takeIf { it == "male" || it == "female" } ?: current.gender else current.gender,
                      race = if (current.race == "unknown") proposal.race.trim().takeIf(String::isNotBlank) ?: current.race else current.race,
-                     stableAppearance = current.stableAppearance.ifBlank { proposal.stableAppearance.take(800) },
-                     age = current.age.ifBlank { proposal.age.trim().take(80) },
-                     hairstyle = current.hairstyle.ifBlank { proposal.hairstyle.trim().take(120) },
-                     hairColor = current.hairColor.ifBlank { proposal.hairColor.trim().take(80) },
-                      wardrobeBaseline = current.wardrobeBaseline.ifBlank { proposal.wardrobeBaseline.trim().take(320) },
+                      stableAppearance = if (current.manualAppearance.isNullOrBlank())
+                          mergeVisualDesignValue(current.stableAppearance, proposal.stableAppearance, 800)
+                      else current.stableAppearance,
+                      age = current.age.ifBlank { proposal.age.trim().take(80) },
+                      hairstyle = mergeVisualDesignValue(current.hairstyle, proposal.hairstyle, 160),
+                      hairColor = mergeVisualDesignValue(current.hairColor, proposal.hairColor, 120),
+                      makeup = mergeVisualDesignValue(current.makeup, proposal.makeup, 200),
+                      bodyBuild = mergeVisualDesignValue(current.bodyBuild, proposal.bodyBuild, 200),
+                      cupSize = mergeVisualDesignValue(current.cupSize, proposal.cupSize, 60),
+                      colorPalette = mergeVisualDesignValue(current.colorPalette, proposal.colorPalette, 140),
+                      signatureAccessory = mergeVisualDesignValue(current.signatureAccessory, proposal.signatureAccessory, 200),
+                       wardrobeBaseline = if (current.wardrobeBaseline.isBlank()) proposal.wardrobeBaseline.trim().take(320)
+                           else if (proposal.wardrobeBaseline.length > current.wardrobeBaseline.length + 24) proposal.wardrobeBaseline.trim().take(320)
+                           else current.wardrobeBaseline,
                       personality = mergeVisualProfileNotes(current.personality, proposal.personality),
                       relationships = mergeVisualProfileNotes(current.relationships, proposal.relationships),
                       animeReference = current.animeReference.ifBlank { proposal.animeReference.trim().take(240) },

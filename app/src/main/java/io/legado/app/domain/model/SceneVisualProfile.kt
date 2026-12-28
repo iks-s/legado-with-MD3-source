@@ -271,6 +271,16 @@ private fun mergeProfileRelationships(old: String, fresh: String): String = list
     .distinct()
     .joinToString("; ")
 
+internal fun mergeVisualDesignValue(old: String, fresh: String, maxLength: Int = 320): String {
+    val previous = old.trim()
+    val next = fresh.trim()
+    if (next.isBlank()) return previous
+    if (previous.isBlank()) return next.take(maxLength)
+    if (previous.contains(next, ignoreCase = true)) return previous
+    if (next.contains(previous, ignoreCase = true)) return next.take(maxLength)
+    return listOf(previous, next).joinToString("；").take(maxLength)
+}
+
 internal const val SCENE_VISUAL_LIMIT = 120
 internal const val SCENE_VISUAL_BATCH = 6
 private const val MAX_SCENE_VISUAL_STATES = 32
@@ -384,13 +394,13 @@ internal fun mergeSceneVisualProfiles(
                 gender = if (profileGenderKnown(existing.value.gender)) existing.value.gender else gender,
                 race = if (existing.value.race != "unknown") existing.value.race else race,
                 age = existing.value.age.ifBlank { candidate.age.trim().take(80) },
-                hairstyle = existing.value.hairstyle.ifBlank { candidate.hairstyle.trim().take(120) },
-                hairColor = existing.value.hairColor.ifBlank { candidate.hairColor.trim().take(80) },
-                makeup = existing.value.makeup.ifBlank { candidate.makeup.trim().take(160) },
-                bodyBuild = existing.value.bodyBuild.ifBlank { candidate.bodyBuild.trim().take(160) },
-                cupSize = existing.value.cupSize.ifBlank { candidate.cupSize.trim().take(40) },
-                colorPalette = existing.value.colorPalette.ifBlank { candidate.colorPalette.trim().take(100) },
-                signatureAccessory = existing.value.signatureAccessory.ifBlank { candidate.signatureAccessory.trim().take(160) },
+                hairstyle = mergeVisualDesignValue(existing.value.hairstyle, candidate.hairstyle, 160),
+                hairColor = mergeVisualDesignValue(existing.value.hairColor, candidate.hairColor, 120),
+                makeup = mergeVisualDesignValue(existing.value.makeup, candidate.makeup, 200),
+                bodyBuild = mergeVisualDesignValue(existing.value.bodyBuild, candidate.bodyBuild, 200),
+                cupSize = mergeVisualDesignValue(existing.value.cupSize, candidate.cupSize, 60),
+                colorPalette = mergeVisualDesignValue(existing.value.colorPalette, candidate.colorPalette, 140),
+                signatureAccessory = mergeVisualDesignValue(existing.value.signatureAccessory, candidate.signatureAccessory, 200),
                 wardrobeBaseline = when {
                     savedWardrobe.isBlank() -> candidateWardrobe
                     deepRefine && !userWardrobe && candidateWardrobe.length > savedWardrobe.length -> candidateWardrobe
@@ -452,7 +462,16 @@ internal fun mergeSceneVisualProfiles(
                     deepRefine && stableAppearance.length > profile.stableAppearance.length -> stableAppearance
                     else -> profile.stableAppearance
                 }
-                profiles[existing.index] = profile.copy(enrichment = enrichment, dynamicStates = states, stableUpdates = stableUpdates, timeline = timeline, stableAppearance = refinedAppearance, race = profile.race)
+                profiles[existing.index] = profile.copy(
+                    enrichment = enrichment,
+                    dynamicStates = states,
+                    stableUpdates = stableUpdates,
+                    timeline = timeline,
+                    stableAppearance = if (profile.manualAppearance.isNullOrBlank())
+                        mergeVisualDesignValue(profile.stableAppearance, stableAppearance, 800)
+                    else refinedAppearance,
+                    race = profile.race,
+                )
             }
             continue
         }
