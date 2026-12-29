@@ -38,8 +38,14 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
     private val noRedirectClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
-        val wire = imageWireRequest(request)
-        val generation = retryImageRequest(waitBeforeRetry) { execute(wire, followRedirects = false, timeoutMillis = request.timeoutMillis) }
+        val keyRotator = KeyRotator(request.model.provider.apiKey)
+        val generation = AiProviderRateLimiter.run(request.model.provider.baseUrl, "image") {
+            retryImageRequest(waitBeforeRetry, keyRotator = keyRotator) {
+                val keyedProvider = request.model.provider.copy(apiKey = keyRotator.currentKey)
+                val keyedRequest = request.copy(model = request.model.copy(provider = keyedProvider))
+                execute(imageWireRequest(keyedRequest), followRedirects = false, timeoutMillis = request.timeoutMillis)
+            }
+        }
         // Some compatible image endpoints return the encoded image directly instead of a JSON
         // envelope. Treat a valid image content type as a successful generation response.
         if (generation.mimeType?.substringBefore(';')?.startsWith("image/") == true || isImageBytes(generation.bytes)) {

@@ -59,7 +59,7 @@ internal suspend fun <T> retryWithBackoff(
         } catch (e: Exception) {
             lastException = e
             if (attempt >= maxAttempts) break
-            if (!isRetryable(e, retryableStatusCodes)) break
+            if (!isRetryable(e, retryableStatusCodes, keyRotator)) break
 
             // Rotate key if available
             if (keyRotator != null && keyRotator.hasMultipleKeys) {
@@ -79,10 +79,13 @@ internal suspend fun <T> retryWithBackoff(
     throw lastException ?: Exception("Retry failed after $maxAttempts attempts")
 }
 
-private fun isRetryable(e: Exception, retryableStatusCodes: Set<Int>): Boolean {
+private fun isRetryable(e: Exception, retryableStatusCodes: Set<Int>, keyRotator: KeyRotator?): Boolean {
     // Prefer the structured status code: messages may embed the raw response body, so scanning
     // the text for a retryable status would misclassify permanent errors.
-    if (e is AiHttpException) return e.statusCode in retryableStatusCodes
+    if (e is AiHttpException) {
+        if (e.statusCode in setOf(401, 403)) return keyRotator?.hasMultipleKeys == true
+        return e.statusCode in retryableStatusCodes
+    }
     val message = e.message ?: return false
     return retryableStatusCodes.any { code ->
         message.contains("HTTP $code") || message.contains("$code:")

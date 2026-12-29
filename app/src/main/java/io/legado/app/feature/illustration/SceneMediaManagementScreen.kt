@@ -141,57 +141,49 @@ fun SceneMediaManagementScreen(
 }
 
 internal fun buildScenePromptContext(state: SceneMediaUiState): String = buildString {
+    // This text is carried through Navigation/Compose SavedState. Never put the full task history
+    // here: Android's Binder limit is about 1 MB and a few generated prompts can exceed it.
+    val maxContextChars = 18_000
+    fun appendBounded(label: String, value: String, limit: Int = 1_500) {
+        if (length >= maxContextChars) return
+        appendLine(label)
+        appendLine(value.take(limit))
+    }
     appendLine("Book URL: ${state.currentBookUrl.orEmpty()}")
     appendLine("Current chapter (zero-based): ${state.currentChapterIndex}")
     appendLine("Read get_scene_prompt_settings for current values and ids before editing. Show proposed changes and removals; apply them only after user confirmation. Missing fields keep existing values, empty strings clear text, and null restores book inheritance or a visual profile AI draft. Use deletePresetIds for full preset removal.")
-    appendLine("SCENE IMAGE PROMPTS: all saved generated scene prompts")
-    state.tasks.flatMap { it.prompts }.forEachIndexed { index, prompt ->
-        appendLine("[Generated prompt $index]")
-        appendLine(prompt)
-    }
-    state.tasks.flatMap { it.assets }.map { it.prompt }.filter(String::isNotBlank).forEachIndexed { index, prompt ->
-        appendLine("[Asset prompt $index]")
-        appendLine(prompt)
+    appendLine("SCENE IMAGE PROMPTS: use read_ai_debug or read_scene_prompt_settings for full details")
+    state.tasks.take(5).forEach { task ->
+        appendBounded("[Task chapter ${task.chapterIndex + 1} ${task.status}]", task.error ?: task.stage, 600)
     }
     state.worldStyle?.let {
-        appendLine("[World-book visual style]")
-        appendLine(it.visualStyle)
-        appendLine("Summary: ${it.summary}")
+        appendBounded("[World-book visual style]", "${it.visualStyle}\n摘要：${it.summary}")
     }
-    state.characterReferences.forEach { reference ->
-        appendLine("[Saved anime character reference: ${reference.name}, id=${reference.id}]")
-        if (reference.animePrototype.isNotBlank()) appendLine("Anime prototype: ${reference.animePrototype}")
-        if (reference.appearance.isNotBlank()) appendLine("Appearance: ${reference.appearance}")
-        if (reference.clothing.isNotBlank()) appendLine("Clothing: ${reference.clothing}")
-        if (reference.avatarUri != null) appendLine("Reference image: ${reference.avatarUri}")
+    state.characterReferences.take(20).forEach { reference ->
+        appendBounded("[人物档案：${reference.name}，id=${reference.id}]", listOfNotNull(
+            reference.animePrototype.takeIf(String::isNotBlank)?.let { "原型：$it" },
+            reference.appearance.takeIf(String::isNotBlank)?.let { "外貌：$it" },
+            reference.clothing.takeIf(String::isNotBlank)?.let { "服装：$it" },
+        ).joinToString("\n"), 900)
     }
-    state.visualProfiles.forEach { profile ->
-        appendLine("[Character visual profile: ${profile.name}, id=${profile.id}]")
-        appendLine(profile.prompt)
-        if (profile.assumptions.isNotBlank()) appendLine("Assumptions: ${profile.assumptions}")
-        profile.timeline.forEach { entry ->
-            appendLine("Timeline chapter ${entry.chapter + 1}: ${entry.summary}")
-            if (entry.stateChanges.isNotBlank()) appendLine("State changes: ${entry.stateChanges}")
-            if (entry.evidence.isNotBlank()) appendLine("Evidence: ${entry.evidence}")
-        }
+    state.visualProfiles.take(20).forEach { profile ->
+        appendBounded("[人物视觉档案：${profile.name}，id=${profile.id}]", profile.prompt, 1_200)
     }
     appendLine("[Scene settings]")
     appendLine("Preset: ${state.settings.preset}")
-    appendLine("Global style: ${state.settings.style}")
-    appendLine("Positive prompt: ${state.settings.positivePrompt}")
+    appendBounded("Global style:", state.settings.style)
+    appendBounded("Positive prompt:", state.settings.positivePrompt)
     val book = state.currentBookUrl?.let(state.settings.bookSettings::get)
     appendLine("Book style override (null inherits): ${book?.style}")
     appendLine("Book character rule override (null inherits): ${book?.characterPrompt}")
     appendLine("Use character profiles: ${book?.useCharacterProfiles ?: state.settings.useCharacterProfiles}")
     appendLine("Use reference images: ${book?.useCharacterReferences ?: state.settings.useCharacterReferences}")
     appendLine("Auto-discover visual profiles: ${book?.autoVisualProfiles ?: state.settings.autoVisualProfiles}")
-    appendLine("Negative prompt: ${state.settings.negativePrompt}")
-    appendLine("Content guard: ${state.settings.contentGuard}")
-    appendLine("Character prompt: ${state.settings.characterPrompt}")
-    state.settings.presets.forEach { preset ->
-        appendLine("[Scene preset ${preset.name}, id=${preset.id}, category=${preset.category}, enabled=${preset.enabled}]")
-        appendLine(preset.text)
-    }
+    appendBounded("Negative prompt:", state.settings.negativePrompt)
+    appendBounded("Content guard:", state.settings.contentGuard)
+    appendBounded("Character prompt:", state.settings.characterPrompt)
+    appendLine("完整预设请使用 read_scene_prompt_settings 的 presetCatalog/presetId 分块读取。")
+    if (length > maxContextChars) setLength(maxContextChars)
 }
 
 @Composable

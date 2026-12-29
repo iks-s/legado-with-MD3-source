@@ -20,6 +20,7 @@ private const val IMAGE_RETRY_MAX_DELAY_MS = 120_000L
 internal suspend fun <T> retryImageRequest(
     waitBeforeRetry: suspend (Long) -> Unit,
     downloadOnly: Boolean = false,
+    keyRotator: KeyRotator? = null,
     block: suspend () -> T,
 ): T {
     var attempts = 0
@@ -30,21 +31,23 @@ internal suspend fun <T> retryImageRequest(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            if (!failure.isImageRetryable(downloadOnly)) throw failure
+            if (!failure.isImageRetryable(downloadOnly, keyRotator)) throw failure
             if (attempts == IMAGE_RETRY_MAX_ATTEMPTS) {
                 throw SceneMediaRetryExhaustedException(attempts, failure.safeImageRetryCause())
             }
             val exponential = IMAGE_RETRY_BASE_DELAY_MS * (1L shl (attempts - 1))
             val retryAfter = (failure as? SceneMediaHttpException)?.retryAfterMillis ?: 0L
             val delayMillis = max(exponential, retryAfter).coerceAtMost(IMAGE_RETRY_MAX_DELAY_MS)
+            if (keyRotator?.hasMultipleKeys == true) keyRotator.rotate()
             waitBeforeRetry(delayMillis)
         }
     }
     error("Unreachable image retry loop exit")
 }
 
-private fun Exception.isImageRetryable(downloadOnly: Boolean): Boolean = when (this) {
+private fun Exception.isImageRetryable(downloadOnly: Boolean, keyRotator: KeyRotator?): Boolean = when (this) {
     is SceneMediaHttpException -> {
+        if (statusCode == 401 || statusCode == 403) return keyRotator?.hasMultipleKeys == true
         val permanentIssue = issue in setOf(
             SceneMediaIssue.AUTHENTICATION,
             SceneMediaIssue.PERMISSION,
