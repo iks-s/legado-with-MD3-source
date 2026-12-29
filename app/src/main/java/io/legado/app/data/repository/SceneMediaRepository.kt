@@ -1517,10 +1517,61 @@ class SceneMediaRepository(
             .sortedWith(compareByDescending<SceneMediaTaskRecord> { it.updatedAt }.thenBy { it.chapterIndex })
     }
 
+    /** Rebind scene media, visual profiles and knowledge records when a book URL changes source. */
+    internal suspend fun migrateBookData(oldBookUrl: String, newBookUrl: String) = withContext(Dispatchers.IO) {
+        if (oldBookUrl == newBookUrl) return@withContext
+        val oldVisuals = visualProfiles(oldBookUrl)
+        if (oldVisuals.isNotEmpty()) writeVisualProfiles(newBookUrl, oldVisuals)
+        readWorldStyle(oldBookUrl)?.let { writeWorldStyle(it.copy(bookUrl = newBookUrl)) }
+
+        val oldCards = knowledge.getCharacterProfiles(oldBookUrl, 500)
+        val idMap = oldCards.associate { it.id to "scene-${digest(newBookUrl + "|" + it.id)}" }
+        oldCards.forEach { card -> knowledge.upsertCharacterProfile(card.copy(id = idMap[card.id] ?: card.id, bookUrl = newBookUrl, source = BookCharacterProfile.SOURCE_IMPORT)) }
+        oldCards.forEach { card ->
+            knowledge.getCharacterEvents(oldBookUrl, card.id, null, 500).forEach { event ->
+                knowledge.upsertCharacterEvent(event.copy(
+                    id = "scene-event-${digest(newBookUrl + "|" + event.id)}",
+                    bookUrl = newBookUrl,
+                    characterId = idMap[card.id] ?: card.id,
+                    source = BookCharacterProfile.SOURCE_IMPORT,
+                ))
+            }
+        }
+        knowledge.getBookCharacterRelations(oldBookUrl, 500).forEach { relation ->
+            knowledge.upsertCharacterRelation(relation.copy(
+                id = "scene-relation-${digest(newBookUrl + "|" + relation.id)}",
+                bookUrl = newBookUrl,
+                fromCharacterId = idMap[relation.fromCharacterId] ?: relation.fromCharacterId,
+                toCharacterId = idMap[relation.toCharacterId] ?: relation.toCharacterId,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+        }
+        knowledge.searchKnowledgeEntries(oldBookUrl, "", null, null, 500).forEach { entry ->
+            knowledge.upsertKnowledgeEntry(entry.copy(
+                id = "scene-entry-${digest(newBookUrl + "|" + entry.id)}",
+                bookUrl = newBookUrl,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+        }
+        directory.listFiles { file -> file.isFile && file.name.endsWith(".json") }.orEmpty().forEach { file ->
+            val oldKey = file.name.removeSuffix(".json")
+            if (!taskKeyPattern.matches(oldKey)) return@forEach
+            val oldTask = task(oldKey)
+            if (oldTask.bookUrl != oldBookUrl) return@forEach
+            val chapter = books.getChapter(newBookUrl, oldTask.chapterIndex) ?: return@forEach
+            val newKey = key(chapter, oldTask.generationSettings ?: settings.settings.value.effectiveForBook(newBookUrl), oldTask.paragraph)
+            save(newKey, oldTask.copy(bookUrl = newBookUrl, chapterTitle = chapter.title, inFlight = false, updatedAt = System.currentTimeMillis()))
+        }
+        historyRevisionState.update { it + 1 }
+    }
+
     internal suspend fun exportConfigurationZip(bookUrl: String, recentTasks: Int = 5): ByteArray = withContext(Dispatchers.IO) {
         val settingsSnapshot = scenePromptSettingsSnapshot(settings.settings.value, bookUrl, visualProfiles(bookUrl))
         val relations = knowledge.getBookCharacterRelations(bookUrl, 200)
-        val records = taskRecords(bookUrl).sortedByDescending { it.updatedAt }.take(recentTasks.coerceIn(1, 20))
+        val cards = knowledge.getCharacterProfiles(bookUrl, 1000)
+        val events = cards.flatMap { knowledge.getCharacterEvents(bookUrl, it.id, null, 1000) }
+        val knowledgeEntries = knowledge.searchKnowledgeEntries(bookUrl, "", null, null, 1000)
+        val records = taskRecords(bookUrl).sortedByDescending { it.updatedAt }
         ByteArrayOutputStream().use { output ->
             ZipOutputStream(output).use { zip ->
                 fun entry(name: String, text: String) {
@@ -1528,13 +1579,25 @@ class SceneMediaRepository(
                     zip.write(text.toByteArray())
                     zip.closeEntry()
                 }
-                entry("manifest.json", GSON.toJson(mapOf("format" to "legado-scene-config", "version" to 1, "bookUrl" to bookUrl, "recentTasks" to records.size)))
+                fun binaryEntry(name: String, bytes: ByteArray) {
+                    zip.putNextEntry(java.util.zip.ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+                entry("manifest.json", GSON.toJson(mapOf("format" to "legado-scene-config", "version" to 2, "bookUrl" to bookUrl, "tasks" to records.size, "assets" to records.sumOf { it.assets.size })))
                 entry("scene-settings.json", GSON.toJson(settingsSnapshot))
                 entry("visual-profiles.json", json.encodeToString(visualProfiles(bookUrl)))
+                entry("character-profiles.json", GSON.toJson(cards))
+                entry("character-events.json", GSON.toJson(events))
                 entry("character-relations.json", GSON.toJson(relations))
+                entry("knowledge-entries.json", GSON.toJson(knowledgeEntries))
+                readWorldStyle(bookUrl)?.let { entry("world-style.json", json.encodeToString(it)) }
                 records.forEach { record ->
                     val task = task(record.key)
                     entry("tasks/${record.key}.json", json.encodeToString(task))
+                    task.assets.forEach { asset ->
+                        assetPreviewPath(asset.id)?.let(::File)?.takeIf(File::isFile)?.let { binaryEntry("assets/${asset.id}.img", it.readBytes()) }
+                    }
                 }
             }
             output.toByteArray()
@@ -1542,7 +1605,7 @@ class SceneMediaRepository(
     }
 
     internal suspend fun importConfigurationZip(bookUrl: String, bytes: ByteArray): String = withContext(Dispatchers.IO) {
-        require(bytes.size <= 32 * 1024 * 1024) { "配置压缩包过大" }
+        require(bytes.size <= 256 * 1024 * 1024) { "配置压缩包过大" }
         val entries = mutableMapOf<String, ByteArray>()
         ZipInputStream(bytes.inputStream()).use { zip ->
             var item = zip.nextEntry
@@ -1568,6 +1631,67 @@ class SceneMediaRepository(
                             manualCustomAttributes = existing.manualCustomAttributes + incoming.manualCustomAttributes,
                         )
                         profilesChanged++
+                    }
+                }
+            }
+        }
+        val importedCards = entries["character-profiles.json"]?.decodeToString()?.let { text ->
+            runCatching { GSON.fromJson(text, Array<BookCharacterProfile>::class.java).toList() }.getOrDefault(emptyList())
+        }.orEmpty()
+        val currentCards = knowledge.getCharacterProfiles(bookUrl, 1000)
+        val importedIdMap = mutableMapOf<String, String>()
+        importedCards.forEach { incoming ->
+            val existing = currentCards.firstOrNull { it.name.equals(incoming.name, true) }
+            val id = existing?.id ?: "import-${digest(bookUrl + "|" + incoming.id + "|" + incoming.name)}"
+            importedIdMap[incoming.id] = id
+            knowledge.upsertCharacterProfile(incoming.copy(
+                id = id,
+                bookUrl = bookUrl,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+            profilesChanged++
+        }
+        entries["character-events.json"]?.decodeToString()?.let { text ->
+            runCatching { GSON.fromJson(text, Array<BookCharacterEvent>::class.java).toList() }.getOrDefault(emptyList())
+        }?.forEach { event ->
+            knowledge.upsertCharacterEvent(event.copy(
+                id = "import-event-${digest(bookUrl + "|" + event.id)}",
+                bookUrl = bookUrl,
+                characterId = importedIdMap[event.characterId] ?: event.characterId,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+        }
+        entries["character-relations.json"]?.decodeToString()?.let { text ->
+            runCatching { GSON.fromJson(text, Array<BookCharacterRelation>::class.java).toList() }.getOrDefault(emptyList())
+        }?.forEach { relation ->
+            knowledge.upsertCharacterRelation(relation.copy(
+                id = "import-relation-${digest(bookUrl + "|" + relation.id)}",
+                bookUrl = bookUrl,
+                fromCharacterId = importedIdMap[relation.fromCharacterId] ?: relation.fromCharacterId,
+                toCharacterId = importedIdMap[relation.toCharacterId] ?: relation.toCharacterId,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+        }
+        entries["knowledge-entries.json"]?.decodeToString()?.let { text ->
+            runCatching { GSON.fromJson(text, Array<BookKnowledgeEntry>::class.java).toList() }.getOrDefault(emptyList())
+        }?.forEach { entry ->
+            knowledge.upsertKnowledgeEntry(entry.copy(
+                id = "import-entry-${digest(bookUrl + "|" + entry.id)}",
+                bookUrl = bookUrl,
+                source = BookCharacterProfile.SOURCE_IMPORT,
+            ))
+        }
+        entries["world-style.json"]?.decodeToString()?.let { text ->
+            runCatching { json.decodeFromString<SceneMediaWorldStyle>(text) }.getOrNull()?.let { writeWorldStyle(it.copy(bookUrl = bookUrl)) }
+        }
+        entries.filterKeys { it.startsWith("tasks/") && it.endsWith(".json") }.values.forEach { taskBytes ->
+            runCatching { json.decodeFromString<Task>(taskBytes.decodeToString()) }.getOrNull()?.let { importedTask ->
+                val chapter = books.getChapter(bookUrl, importedTask.chapterIndex) ?: return@let
+                val taskKey = key(chapter, importedTask.generationSettings ?: settings.settings.value.effectiveForBook(bookUrl), importedTask.paragraph)
+                save(taskKey, importedTask.copy(bookUrl = bookUrl, chapterTitle = chapter.title, inFlight = false, updatedAt = System.currentTimeMillis()))
+                importedTask.assets.forEach { asset ->
+                    entries["assets/${asset.id}.img"]?.let { bytes ->
+                        assetPreviewPath(asset.id)?.let(::File)?.let { file -> atomicWrite(file) { it.write(bytes) } }
                     }
                 }
             }

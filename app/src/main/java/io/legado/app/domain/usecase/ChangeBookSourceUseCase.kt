@@ -9,6 +9,7 @@ import io.legado.app.data.entities.Book
 import io.legado.app.data.entities.BookChapter
 import io.legado.app.data.entities.BookSource
 import io.legado.app.data.repository.ReadRecordRepository
+import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.help.book.BookHelp
@@ -75,6 +76,7 @@ class ChangeBookSourceUseCase(
     private val otherSettingsGateway: OtherSettingsGateway,
     private val readSettingsGateway: ReadSettingsGateway,
     private val readRecordRepository: ReadRecordRepository,
+    private val sceneMediaRepository: SceneMediaRepository,
 ) {
 
     fun applyMigration(
@@ -119,6 +121,7 @@ class ChangeBookSourceUseCase(
         if (options.migrateChapters) {
             ReadBook.onChapterListUpdated(newBook, oldBookUrl)
         }
+        sceneMediaRepository.migrateBookData(oldBookUrl, newBook.bookUrl)
         return ChangeBookSourceResult(oldBookUrl, newBook)
     }
 

@@ -48,6 +48,8 @@ class ChangeChapterSourceViewModel(
     // Internal state
     private val chapterNumRegex = "^\\[(\\d+)]".toRegex()
     private var searchJob: Job? = null
+    private var tocJob: Job? = null
+    private var contentJob: Job? = null
     private var oldBook: Book? = null
     private var chapterIndex: Int = 0
     private var chapterTitle: String = ""
@@ -166,6 +168,8 @@ class ChangeChapterSourceViewModel(
             }
 
             is ChangeChapterSourceIntent.BackFromToc -> {
+                tocJob?.cancel()
+                tocJob = null
                 _uiState.update {
                     it.copy(
                         showToc = false,
@@ -348,6 +352,10 @@ class ChangeChapterSourceViewModel(
 
     fun dispose() {
         stopSearch()
+        tocJob?.cancel()
+        contentJob?.cancel()
+        tocJob = null
+        contentJob = null
     }
 
     private fun refreshResults() {
@@ -401,6 +409,7 @@ class ChangeChapterSourceViewModel(
     }
 
     private fun selectSource(searchBook: SearchBook) {
+        tocJob?.cancel()
         val book = searchBook.toBook()
         _uiState.update {
             it.copy(
@@ -410,7 +419,7 @@ class ChangeChapterSourceViewModel(
                 currentTocIndex = -1,
             )
         }
-        viewModelScope.launch {
+        tocJob = viewModelScope.launch {
             try {
                 val (toc, _) = withContext(Dispatchers.IO) {
                     getChapterContentUseCase.getToc(book)
@@ -448,7 +457,8 @@ class ChangeChapterSourceViewModel(
         } ?: return
 
         _uiState.update { it.copy(isLoadingToc = true) }
-        viewModelScope.launch {
+        contentJob?.cancel()
+        contentJob = viewModelScope.launch {
             try {
                 val searchBook = selectedSearchBook.toBook()
                 val toc = _uiState.value.tocItems
