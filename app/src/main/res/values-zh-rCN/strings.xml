@@ -4195,4 +4195,5 @@
     <string name="mimo_voice_sample_hint">仅支持 MP3/WAV；Base64 编码后上限 10 MB。音频保存在应用私有目录，每次克隆合成时随请求发送。</string>
     <string name="mimo_voice_sample_import_failed">导入 MiMo 克隆参考音频失败</string>
     <string name="mimo_voice_clone_sample_required">MiMo VoiceClone 必须先选择 MP3/WAV 参考音频。</string>
+    <string name="mimo_voice_archive_pick">导入音色压缩包（自动读取 WAV/MP3）</string>
 </resources>

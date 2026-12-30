@@ -174,8 +174,10 @@ sealed interface CloudTtsIntent {
     data class ImportHttpTtsSource(val text: String) : CloudTtsIntent
     data object ImportHttpTtsFile : CloudTtsIntent
     data object PickMimoVoiceSample : CloudTtsIntent
+    data object PickMimoVoiceArchive : CloudTtsIntent
     data class ImportHttpTtsFileSelected(val uri: Uri) : CloudTtsIntent
     data class MimoVoiceSampleSelected(val uri: Uri) : CloudTtsIntent
+    data class MimoVoiceArchiveSelected(val uri: Uri) : CloudTtsIntent
     data object ClearMimoVoiceSample : CloudTtsIntent
     data object CancelHttpTtsImport : CloudTtsIntent
     data class ToggleHttpTtsImportSelection(val index: Int) : CloudTtsIntent
@@ -235,6 +237,7 @@ sealed interface CloudTtsEffect {
     data object OpenHttpTtsImportPicker : CloudTtsEffect
     data object OpenHttpTtsExportPicker : CloudTtsEffect
     data object OpenMimoVoiceSamplePicker : CloudTtsEffect
+    data object OpenMimoVoiceArchivePicker : CloudTtsEffect
     data class OpenHttpTtsLogin(val engineId: Long) : CloudTtsEffect
 }
 

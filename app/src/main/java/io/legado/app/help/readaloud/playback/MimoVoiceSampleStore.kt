@@ -6,6 +6,8 @@ import android.provider.OpenableColumns
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.util.UUID
+import java.util.zip.ZipInputStream
+import java.io.BufferedInputStream
 
 data class MimoVoiceSample(
     val ref: String,
@@ -49,6 +51,46 @@ class MimoVoiceSampleStore(context: Context) {
         return MimoVoiceSample(ref, name.ifBlank { "voice-sample$extension" }, mimeType)
     }
 
+    fun storeArchive(uri: Uri): List<MimoVoiceSample> {
+        val input = requireNotNull(resolver.openInputStream(uri)) { "无法读取音色压缩包" }
+        val result = mutableListOf<MimoVoiceSample>()
+        var totalBytes = 0L
+        ZipInputStream(BufferedInputStream(input)).use { zip ->
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                if (entry.isDirectory) {
+                    zip.closeEntry()
+                    continue
+                }
+                val name = entry.name.substringAfterLast('/').trim()
+                val extension = when {
+                    name.endsWith(".mp3", true) -> ".mp3"
+                    name.endsWith(".wav", true) -> ".wav"
+                    else -> null
+                }
+                if (extension != null) {
+                    val bytes = zip.readBounded(MAX_SAMPLE_BYTES)
+                    totalBytes += bytes.size
+                    require(totalBytes <= MAX_ARCHIVE_BYTES) { "音色压缩包过大" }
+                    if (bytes.isNotEmpty()) {
+                        if (!directory.isDirectory) check(directory.mkdirs() || directory.isDirectory)
+                        val ref = UUID.randomUUID().toString() + extension
+                        fileFor(ref).writeBytes(bytes)
+                        result += MimoVoiceSample(
+                            ref = ref,
+                            name = name.substringBeforeLast('.').ifBlank { name },
+                            mimeType = if (extension == ".mp3") "audio/mpeg" else "audio/wav",
+                        )
+                    }
+                }
+                zip.closeEntry()
+                require(result.size <= MAX_ARCHIVE_ENTRIES) { "音色压缩包中的音频数量过多" }
+            }
+        }
+        require(result.isNotEmpty()) { "压缩包中没有找到 MP3/WAV 音色文件" }
+        return result
+    }
+
     fun read(ref: String): ByteArray? = fileForOrNull(ref)?.takeIf(File::isFile)?.readBytes()
 
     fun delete(ref: String) {
@@ -78,6 +120,22 @@ class MimoVoiceSampleStore(context: Context) {
     private companion object {
         // MiMo limits the Base64 data URL to 10 MB, so reserve room for Base64's 4/3 expansion.
         const val MAX_SAMPLE_BYTES = 7_500_000
+        const val MAX_ARCHIVE_BYTES = 256L * 1024L * 1024L
+        const val MAX_ARCHIVE_ENTRIES = 500
         val SAMPLE_REF = Regex("[0-9a-fA-F-]{36}\\.(mp3|wav)")
+    }
+
+    private fun ZipInputStream.readBounded(maxBytes: Int): ByteArray {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(16 * 1024)
+        var total = 0
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            total += count
+            require(total <= maxBytes) { "音色样本过大，单个文件不得超过 7.5 MB" }
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
     }
 }

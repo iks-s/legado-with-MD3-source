@@ -258,8 +258,10 @@ class CloudTtsViewModel(
             is CloudTtsIntent.ImportHttpTtsSource -> importHttpTtsSource(intent.text)
             CloudTtsIntent.ImportHttpTtsFile -> _effects.tryEmit(CloudTtsEffect.OpenHttpTtsImportPicker)
             CloudTtsIntent.PickMimoVoiceSample -> _effects.tryEmit(CloudTtsEffect.OpenMimoVoiceSamplePicker)
+            CloudTtsIntent.PickMimoVoiceArchive -> _effects.tryEmit(CloudTtsEffect.OpenMimoVoiceArchivePicker)
             is CloudTtsIntent.ImportHttpTtsFileSelected -> importHttpTtsFile(intent.uri)
             is CloudTtsIntent.MimoVoiceSampleSelected -> importMimoVoiceSample(intent.uri)
+            is CloudTtsIntent.MimoVoiceArchiveSelected -> importMimoVoiceArchive(intent.uri)
             CloudTtsIntent.ClearMimoVoiceSample -> _uiState.update {
                 it.copy(voiceEditor = it.voiceEditor?.copy(
                     voiceSampleRef = "",
@@ -1415,6 +1417,49 @@ class CloudTtsViewModel(
             .onFailure { error ->
                 if (error is CancellationException) throw error
                 showError(error.localizedMessage ?: application.getString(R.string.mimo_voice_sample_import_failed))
+            }
+    }
+
+    private fun importMimoVoiceArchive(uri: Uri) = viewModelScope.launch {
+        val editor = _uiState.value.voiceEditor
+        val engine = editor?.engineId?.let { id -> engines.firstOrNull { it.id == id } }
+        if (editor == null || engine?.provider != CloudTtsProviderType.Mimo ||
+            !MimoTtsModelIds.isVoiceClone(engine.model)
+        ) {
+            showError("请先选择 MiMo VoiceClone 引擎，再导入 WAV/MP3 压缩包")
+            return@launch
+        }
+        runCatching { withContext(Dispatchers.IO) { mimoVoiceSampleStore.storeArchive(uri) } }
+            .onSuccess { samples ->
+                val now = System.currentTimeMillis()
+                val built = samples.map { sample ->
+                    val speakerId = "clone:${sample.ref}"
+                    ReadAloudVoice(
+                        id = SpeechIdentity.voiceId(ReadAloudVoice.ENGINE_CLOUD, engine.id, speakerId),
+                        engineType = ReadAloudVoice.ENGINE_CLOUD,
+                        engineId = engine.id,
+                        speakerId = speakerId,
+                        displayName = sample.name,
+                        traitsJson = GSON.toJson(CloudTtsVoiceConfig(
+                            voiceSampleRef = sample.ref,
+                            voiceSampleMimeType = sample.mimeType,
+                            voiceSampleName = sample.name,
+                            automaticEmotion = true,
+                            characterPersonality = true,
+                            thoughtPerformance = true,
+                            format = "wav",
+                        )),
+                        createdAt = now,
+                        revision = 1L,
+                        updatedAt = now,
+                    )
+                }
+                built.forEach { voiceGateway.upsertVoice(it) }
+                toast("已导入 ${built.size} 个 MiMo 克隆音色；音色名按 WAV/MP3 文件名保存，可在角色配音页绑定")
+            }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                showError(error.localizedMessage ?: "导入 MiMo 音色压缩包失败")
             }
     }
 

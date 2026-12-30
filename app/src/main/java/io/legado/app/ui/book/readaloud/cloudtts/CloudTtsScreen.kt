@@ -138,6 +138,12 @@ fun CloudTtsScreen(
     val player = remember { MediaPlayer() }
     /** 批量操作的右下角折叠菜单：只在批量模式下有意义，退出就收起来。 */
     var voiceBatchMenuExpanded by rememberSaveable { mutableStateOf(false) }
+    var expandedVoiceEngines by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val voiceGroups = remember(state.voices) {
+        state.voices.groupBy { voice ->
+            voice.summary.substringBefore(" | ").ifBlank { "其他引擎" }
+        }.toList()
+    }
     LaunchedEffect(state.voiceBatchMode) {
         if (!state.voiceBatchMode) voiceBatchMenuExpanded = false
     }
@@ -163,6 +169,7 @@ fun CloudTtsScreen(
                 CloudTtsEffect.OpenHttpTtsImportPicker,
                 CloudTtsEffect.OpenHttpTtsExportPicker,
                 CloudTtsEffect.OpenMimoVoiceSamplePicker,
+                CloudTtsEffect.OpenMimoVoiceArchivePicker,
                 is CloudTtsEffect.OpenHttpTtsLogin -> Unit
             }
         }
@@ -320,7 +327,22 @@ fun CloudTtsScreen(
                 if (state.voices.isEmpty() && !state.loading) {
                     item { AppText(stringResource(R.string.cloud_tts_no_saved_voices), Modifier.padding(24.dp)) }
                 }
-                items(state.voices, key = { "voice:${it.id}" }) { voice ->
+                voiceGroups.forEach { (engineName, groupVoices) ->
+                    item(key = "voice-engine:$engineName") {
+                        TinyClickableSettingItem(
+                            title = engineName,
+                            description = "${groupVoices.size} 个音色 · ${if (engineName in expandedVoiceEngines) "点击收起" else "点击展开"}",
+                            imageVector = Icons.Default.Cloud,
+                            onClick = {
+                                expandedVoiceEngines = if (engineName in expandedVoiceEngines) {
+                                    expandedVoiceEngines - engineName
+                                } else {
+                                    expandedVoiceEngines + engineName
+                                }
+                            },
+                        )
+                    }
+                    if (engineName in expandedVoiceEngines) items(groupVoices, key = { "voice:${it.id}" }) { voice ->
                     TinyClickableSettingItem(
                         title = voice.title,
                         description = voice.summary,
@@ -376,6 +398,7 @@ fun CloudTtsScreen(
                             }
                         },
                     )
+                    }
                 }
                 if (state.excludedVoiceCount > 0) {
                     item {
@@ -1357,6 +1380,11 @@ private fun TtsVoicePresetEditorContent(
                                     )
                                 }
                             }
+                            MediumTonalButton(
+                                onClick = { onIntent(CloudTtsIntent.PickMimoVoiceArchive) },
+                                modifier = Modifier.fillMaxWidth(),
+                                text = stringResource(R.string.mimo_voice_archive_pick),
+                            )
                             AppText(
                                 text = stringResource(R.string.mimo_voice_sample_hint),
                                 modifier = Modifier.padding(horizontal = 12.dp),

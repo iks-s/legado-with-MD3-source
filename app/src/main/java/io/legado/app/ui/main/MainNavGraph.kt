@@ -1864,6 +1864,9 @@ fun MainActivity.mainEntryProvider(
         val mimoVoiceSampleLauncher = rememberLauncherForActivityResult(
             ActivityResultContracts.OpenDocument()
         ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.MimoVoiceSampleSelected(it)) } }
+        val mimoVoiceArchiveLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.OpenDocument()
+        ) { uri -> uri?.let { viewModel.onIntent(CloudTtsIntent.MimoVoiceArchiveSelected(it)) } }
         LaunchedEffect(viewModel) {
             viewModel.effects.collectLatest { effect ->
                 when (effect) {
@@ -1874,6 +1877,9 @@ fun MainActivity.mainEntryProvider(
                     CloudTtsEffect.OpenHttpTtsExportPicker -> exportLauncher.launch("httpTTS.json")
                     CloudTtsEffect.OpenMimoVoiceSamplePicker -> mimoVoiceSampleLauncher.launch(
                         arrayOf("audio/mpeg", "audio/wav", "audio/x-wav")
+                    )
+                    CloudTtsEffect.OpenMimoVoiceArchivePicker -> mimoVoiceArchiveLauncher.launch(
+                        arrayOf("application/zip", "application/octet-stream")
                     )
                     is CloudTtsEffect.OpenHttpTtsLogin -> onNavigateToRoute(
                         MainRouteSourceLogin(

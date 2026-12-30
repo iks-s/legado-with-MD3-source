@@ -85,7 +85,7 @@ class BuildSpeechPlanUseCase(
                         characterId,
                         voicesById,
                     )
-                }
+                } ?: autoMatchedVoice(segment.characterName, voices)
                 val genderFallback = when (performance?.resolvedGender()) {
                     "male" -> bindings.voice(
                         BookVoiceBinding.SUBJECT_UNKNOWN_MALE,
@@ -182,4 +182,21 @@ class BuildSpeechPlanUseCase(
             else -> null
         }
     }
+
+    /** A clone archive voice can be selected without destroying an explicit existing binding. */
+    private fun autoMatchedVoice(characterName: String, voices: List<ReadAloudVoice>): ReadAloudVoice? {
+        val wanted = normalizeVoiceToken(characterName)
+        if (wanted.isBlank()) return null
+        return voices.asSequence()
+            .filter { it.engineType == ReadAloudVoice.ENGINE_CLOUD }
+            .map { voice -> voice to normalizeVoiceToken(voice.displayName) }
+            .filter { (_, name) -> name.isNotBlank() && (name.contains(wanted) || wanted.contains(name)) }
+            .maxByOrNull { (_, name) -> minOf(name.length, wanted.length) }
+            ?.first
+    }
+
+    private fun normalizeVoiceToken(value: String): String = value
+        .substringBeforeLast('.')
+        .filter { it.isLetterOrDigit() || it in '\u4E00'..'\u9FFF' }
+        .lowercase()
 }
