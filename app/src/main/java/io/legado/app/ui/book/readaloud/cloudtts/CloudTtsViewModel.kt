@@ -191,7 +191,6 @@ class CloudTtsViewModel(
                         engine.provider.profile.displayName,
                         isDefaultEngine(ReadAloudVoice.ENGINE_CLOUD, engine.id),
                         engine.model,
-                        engine.model,
                     )
                 }.toImmutableList(),
                 systemEngines = systemEngineItems(),
