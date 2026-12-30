@@ -2006,7 +2006,6 @@ class SceneMediaRepository(
                 finishedAt = now,
                 stage = stage,
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
-                retryable = true,
                 imageResponse = listOf(
                     stored.imageResponse,
                     "diagnosticException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}",
@@ -2125,11 +2124,6 @@ class SceneMediaRepository(
                 // The first chapter-analysis request also returns the book style bible when absent;
                 // avoid a separate style-generation request in the image pipeline.
                 stage = "分析场景"
-                task = task.copy(
-                    error = null,
-                    stage = stage,
-                    updatedAt = System.currentTimeMillis(),
-                ).also { save(key, it) }
                 val planning = prepareScenePlans(
                     book = book,
                     source = source,
@@ -2482,7 +2476,6 @@ class SceneMediaRepository(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(failureStage, error),
-                retryable = true,
                 updatedAt = System.currentTimeMillis(),
             )
             runCatching { save(key, task) }.onFailure {
@@ -2654,6 +2647,22 @@ class SceneMediaRepository(
         val reasoning = StringBuilder()
         var requestText = formatSceneAnalysisRequest(request)
         var lastTranscriptSave = SystemClock.elapsedRealtime()
+        suspend fun recoverNonStreaming(error: Exception?): Boolean {
+            if (answer.isNotBlank()) return false
+            val message = error?.message.orEmpty()
+            if (error != null && (error is CancellationException ||
+                    message.contains("HTTP 401") || message.contains("HTTP 403") || message.contains("HTTP 429"))) return false
+            val fallback = runCatching { text.generate(request).getOrThrow().text }
+                .getOrNull()?.takeIf(String::isNotBlank) ?: return false
+            answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+            task = task.copy(
+                analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
+                analysisReasoning = reasoning.toString(),
+                analysisResponse = answer.toString(),
+                updatedAt = System.currentTimeMillis(),
+            ).also { save(key, it) }
+            return true
+        }
         try {
             text.generateStream(request).collect { event ->
                 when (event) {
@@ -2668,17 +2677,7 @@ class SceneMediaRepository(
                 }
             }
         } catch (error: Exception) {
-            val fallback = if (answer.isBlank() && canUseSceneAnalysisFallback(error)) {
-                requestSceneAnalysisFallback(text, request)
-            } else null
-            if (!fallback.isNullOrBlank()) {
-                answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
-                task = task.copy(
-                    analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
-                    analysisReasoning = reasoning.toString(),
-                    analysisResponse = answer.toString(),
-                    updatedAt = System.currentTimeMillis(),
-                ).also { save(key, it) }
+            if (recoverNonStreaming(error)) {
                 // Continue with the recovered response below.
             } else {
             val diagnostic = "analysisException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}"
@@ -2691,17 +2690,7 @@ class SceneMediaRepository(
             throw error
             }
         }
-        if (answer.isBlank()) {
-            requestSceneAnalysisFallback(text, request)?.let { fallback ->
-                answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
-                task = task.copy(
-                    analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
-                    analysisReasoning = reasoning.toString(),
-                    analysisResponse = answer.toString(),
-                    updatedAt = System.currentTimeMillis(),
-                ).also { save(key, it) }
-            }
-        }
+        recoverNonStreaming(null)
         task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString()).also { save(key, it) }
         var response = answer.toString()
         val originalResponse = response
@@ -3454,21 +3443,6 @@ class SceneMediaRepository(
         private const val TRANSCRIPT_SAVE_INTERVAL_MS = 1_000L
     }
 }
-
-private fun canUseSceneAnalysisFallback(error: Exception): Boolean {
-    val message = error.message.orEmpty()
-    return error !is CancellationException &&
-        !message.contains("HTTP 401") &&
-        !message.contains("HTTP 403") &&
-        !message.contains("HTTP 429")
-}
-
-private suspend fun requestSceneAnalysisFallback(
-    text: AiTextGateway,
-    request: AiGenerateRequest,
-): String? = runCatching { text.generate(request).getOrThrow().text }
-    .getOrNull()
-    ?.takeIf(String::isNotBlank)
 
 private fun formatSceneAnalysisRequest(
     request: AiGenerateRequest,
