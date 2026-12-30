@@ -2517,7 +2517,7 @@
     <string name="ai_base_url">基础 URL</string>
     <string name="ai_models_url">模型列表 URL</string>
     <string name="ai_api_key">API Key</string>
-    <string name="ai_api_key_summary">保存在本地。留空会保留已保存的密钥。</string>
+    <string name="ai_api_key_summary">保存在本地。支持用英文逗号填写多把 Key，按请求轮换，失败重试也会切换。</string>
     <string name="ai_model_config">模型</string>
     <string name="ai_model_edit">模型配置</string>
     <string name="ai_provider_models">供应商模型</string>

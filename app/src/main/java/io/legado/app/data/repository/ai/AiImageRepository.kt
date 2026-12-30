@@ -38,7 +38,7 @@ class AiImageRepository(private val suppliedClient: OkHttpClient? = null) : AiIm
     private val noRedirectClient by lazy { client.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     override suspend fun generate(request: AiImageRequest): AiImageResult = withContext(Dispatchers.IO) {
-        val keyRotator = KeyRotator(request.model.provider.apiKey)
+        val keyRotator = KeyRotator(request.model.provider.apiKey, scope = "image")
         val generation = AiProviderRateLimiter.run(request.model.provider.baseUrl, "image") {
             retryImageRequest(waitBeforeRetry, keyRotator = keyRotator) {
                 val keyedProvider = request.model.provider.copy(apiKey = keyRotator.currentKey)

@@ -9,14 +9,28 @@ import kotlin.random.Random
  * Round-robin key rotator for providers with multiple API keys.
  * Keys are comma-separated in the provider's apiKey field.
  */
-internal class KeyRotator(rawKey: String) {
+private object KeyRotationRegistry {
+    private val nextByProvider = mutableMapOf<String, Int>()
+
+    @Synchronized
+    fun claim(providerKey: String, size: Int): Int {
+        if (size <= 0) return 0
+        val next = nextByProvider[providerKey] ?: 0
+        nextByProvider[providerKey] = (next + 1) % size
+        return next
+    }
+
+}
+
+internal class KeyRotator(rawKey: String, private val scope: String = "text") {
 
     private val keys: List<String> = rawKey
-        .split(",")
+        .split(Regex("[,，;；\\r\\n]+"))
         .map { it.trim() }
         .filter { it.isNotBlank() }
 
-    private var index = 0
+    private val providerKey = "$scope:${keys.joinToString("\u0000").hashCode()}"
+    private var index = KeyRotationRegistry.claim(providerKey, keys.size)
 
     val currentKey: String
         get() = keys[index % keys.size]
@@ -27,7 +41,7 @@ internal class KeyRotator(rawKey: String) {
     /** Advance to the next key. Returns the new current key. */
     fun rotate(): String {
         if (keys.size > 1) {
-            index = (index + 1) % keys.size
+            index = KeyRotationRegistry.claim(providerKey, keys.size)
         }
         return currentKey
     }
