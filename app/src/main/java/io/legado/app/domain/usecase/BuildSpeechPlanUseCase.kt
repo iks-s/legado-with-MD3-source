@@ -80,11 +80,16 @@ class BuildSpeechPlanUseCase(
                 defaultVoice
             } else {
                 val characterVoice = segment.characterId?.let { characterId ->
-                    bindings.voice(
-                        BookVoiceBinding.SUBJECT_CHARACTER,
-                        characterId,
-                        voicesById,
-                    )
+                    val engineSpecific = defaultVoice?.engineId?.let { engineId ->
+                        bindings.voice(
+                            BookVoiceBinding.SUBJECT_CHARACTER_ENGINE,
+                            "$engineId|$characterId",
+                            voicesById,
+                        )
+                    }
+                    val legacy = bindings.voice(BookVoiceBinding.SUBJECT_CHARACTER, characterId, voicesById)
+                        ?.takeIf { defaultVoice == null || it.engineId == defaultVoice.engineId }
+                    engineSpecific ?: legacy
                 } ?: autoMatchedVoice(segment.characterName, voices)
                 val genderFallback = when (performance?.resolvedGender()) {
                     "male" -> bindings.voice(

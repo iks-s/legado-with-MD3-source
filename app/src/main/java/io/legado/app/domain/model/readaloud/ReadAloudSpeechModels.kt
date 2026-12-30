@@ -71,6 +71,7 @@ data class BookVoiceBinding(
 ) {
     companion object {
         const val SUBJECT_CHARACTER = "character"
+        const val SUBJECT_CHARACTER_ENGINE = "character_engine"
         const val SUBJECT_NARRATOR = "narrator"
         const val SUBJECT_UNKNOWN_MALE = "unknown_male"
         const val SUBJECT_UNKNOWN_FEMALE = "unknown_female"

@@ -23,6 +23,7 @@ import io.legado.app.domain.model.readaloud.CloudTtsVoiceCatalogType
 import io.legado.app.domain.model.readaloud.CloudTtsVoiceConfig
 import io.legado.app.domain.model.readaloud.CloudTtsVoiceDescriptor
 import io.legado.app.domain.model.readaloud.MimoTtsModelIds
+import io.legado.app.domain.usecase.AutoAssignEngineVoicesUseCase
 import io.legado.app.domain.model.readaloud.HttpTtsCatalogDraft
 import io.legado.app.domain.model.readaloud.ReadAloudEngineSelection
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
@@ -83,6 +84,7 @@ class CloudTtsViewModel(
     private val uploadRepository: UploadRepository,
     private val httpTtsRepository: HttpTtsRepository,
     private val mimoVoiceSampleStore: MimoVoiceSampleStore,
+    private val autoAssignEngineVoices: AutoAssignEngineVoicesUseCase,
 ) : ViewModel() {
 
     /** 最近一次解析出的源 → 源自带目录，按源 id 索引，保存导入时取用。 */
@@ -1378,6 +1380,12 @@ class CloudTtsViewModel(
         _uiState.update { it.copy(activeDialog = null) }
         refreshEngineSelection()
         toast(application.getString(R.string.read_aloud_default_engine_updated))
+        val selection = value?.let { raw -> runCatching { GSON.fromJson(raw, ReadAloudEngineSelection::class.java) }.getOrNull() }
+        if (bookUrl != null && selection?.engineType == ReadAloudVoice.ENGINE_CLOUD) {
+            autoAssignEngineVoices.assign(bookUrl!!, selection.engineId)
+                .onSuccess { count -> if (count > 0) toast("已为当前云 TTS 引擎自动分配 $count 个未绑定角色音色") }
+                .onFailure { error -> showError("自动分配当前引擎音色失败：${error.localizedMessage.orEmpty()}") }
+        }
     }
 
     private fun editHttpTts(engineId: String?) = viewModelScope.launch {
