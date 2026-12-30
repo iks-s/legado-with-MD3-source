@@ -1987,8 +1987,32 @@ class SceneMediaRepository(
         allowWhileDisabled: Boolean = false,
         paragraph: SceneMediaParagraph? = null,
         prepareOnly: Boolean = false,
-    ): Task = generateExclusive(book, source, chapter, key, configuredOptions, allowRetry,
-        canContinue, onAssetsChanged, allowWhileDisabled, paragraph, prepareOnly)
+    ): Task = try {
+        generateExclusive(book, source, chapter, key, configuredOptions, allowRetry,
+            canContinue, onAssetsChanged, allowWhileDisabled, paragraph, prepareOnly)
+    } catch (error: Exception) {
+        if (error is CancellationException) throw error
+        recordExternalTaskFailure(key, "任务初始化", error)
+        throw error
+    }
+
+    private fun recordExternalTaskFailure(key: String, stage: String, error: Exception) {
+        synchronized(taskLock) {
+            val stored = task(key)
+            val now = System.currentTimeMillis()
+            save(key, stored.copy(
+                inFlight = false,
+                finishedAt = now,
+                stage = stage,
+                error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
+                imageResponse = listOf(
+                    stored.imageResponse,
+                    "diagnosticException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}",
+                ).filter(String::isNotBlank).joinToString("\n\n"),
+                updatedAt = now,
+            ))
+        }
+    }
 
     private suspend fun generateExclusive(
         book: Book,
@@ -2033,7 +2057,8 @@ class SceneMediaRepository(
                     inFlight = true,
                     startedAt = if (stored.startedAt > 0L && stored.inFlight) stored.startedAt else System.currentTimeMillis(),
                     finishedAt = 0L,
-                    stage = "准备任务",
+                    error = null,
+                    stage = "读取正文",
                     updatedAt = System.currentTimeMillis(),
                 )
                 true
