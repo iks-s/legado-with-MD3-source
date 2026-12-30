@@ -2668,27 +2668,6 @@ class SceneMediaRepository(
         val reasoning = StringBuilder()
         var requestText = formatSceneAnalysisRequest(request)
         var lastTranscriptSave = SystemClock.elapsedRealtime()
-        suspend fun recoverNonStreaming(error: Exception?): Boolean {
-            if (answer.isNotBlank()) return false
-            val message = error?.message.orEmpty()
-            val canFallback = error == null || (
-                error !is CancellationException &&
-                    !message.contains("HTTP 401") &&
-                    !message.contains("HTTP 403") &&
-                    !message.contains("HTTP 429")
-                )
-            if (!canFallback) return false
-            val fallback = runCatching { text.generate(request).getOrThrow().text }.getOrNull()
-                ?.takeIf(String::isNotBlank) ?: return false
-            answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
-            task = task.copy(
-                analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
-                analysisReasoning = reasoning.toString(),
-                analysisResponse = answer.toString(),
-                updatedAt = System.currentTimeMillis(),
-            ).also { save(key, it) }
-            return true
-        }
         try {
             text.generateStream(request).collect { event ->
                 when (event) {
@@ -2703,7 +2682,17 @@ class SceneMediaRepository(
                 }
             }
         } catch (error: Exception) {
-            if (recoverNonStreaming(error)) {
+            val fallback = if (answer.isBlank() && canUseSceneAnalysisFallback(error)) {
+                requestSceneAnalysisFallback(text, request)
+            } else null
+            if (!fallback.isNullOrBlank()) {
+                answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                task = task.copy(
+                    analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
+                    analysisReasoning = reasoning.toString(),
+                    analysisResponse = answer.toString(),
+                    updatedAt = System.currentTimeMillis(),
+                ).also { save(key, it) }
                 // Continue with the recovered response below.
             } else {
             val diagnostic = "analysisException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}"
@@ -2716,7 +2705,17 @@ class SceneMediaRepository(
             throw error
             }
         }
-        recoverNonStreaming(null)
+        if (answer.isBlank()) {
+            requestSceneAnalysisFallback(text, request)?.let { fallback ->
+                answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+                task = task.copy(
+                    analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
+                    analysisReasoning = reasoning.toString(),
+                    analysisResponse = answer.toString(),
+                    updatedAt = System.currentTimeMillis(),
+                ).also { save(key, it) }
+            }
+        }
         task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString()).also { save(key, it) }
         var response = answer.toString()
         val originalResponse = response
@@ -3469,6 +3468,21 @@ class SceneMediaRepository(
         private const val TRANSCRIPT_SAVE_INTERVAL_MS = 1_000L
     }
 }
+
+private fun canUseSceneAnalysisFallback(error: Exception): Boolean {
+    val message = error.message.orEmpty()
+    return error !is CancellationException &&
+        !message.contains("HTTP 401") &&
+        !message.contains("HTTP 403") &&
+        !message.contains("HTTP 429")
+}
+
+private suspend fun requestSceneAnalysisFallback(
+    text: AiTextGateway,
+    request: AiGenerateRequest,
+): String? = runCatching { text.generate(request).getOrThrow().text }
+    .getOrNull()
+    ?.takeIf(String::isNotBlank)
 
 private fun formatSceneAnalysisRequest(
     request: AiGenerateRequest,
