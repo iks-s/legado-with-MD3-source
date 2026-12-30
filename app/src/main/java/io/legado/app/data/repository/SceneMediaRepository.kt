@@ -22,6 +22,7 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
 import io.legado.app.data.repository.ai.SceneMediaLocalException
+import io.legado.app.data.repository.ai.SceneMediaHttpException
 import io.legado.app.data.repository.ai.validatedImageSize
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.domain.gateway.AiImageGateway
@@ -1298,8 +1299,9 @@ class SceneMediaRepository(
     ) {
         val failure: String? get() = error ?: if (inFlight) "上次生成中断，可能已计费" else null
 
+        /** Manual retry is an explicit user action and must clear/retry any unfinished failure. */
         fun shouldRun(manualRetry: Boolean): Boolean = !complete &&
-            (failure == null || (retryable && manualRetry))
+            (failure == null || manualRetry || retryable)
     }
 
     data class SceneMediaAssetRecord(
@@ -2005,6 +2007,7 @@ class SceneMediaRepository(
                 finishedAt = now,
                 stage = stage,
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
+                retryable = isRetryableSceneFailure(error),
                 imageResponse = listOf(
                     stored.imageResponse,
                     "diagnosticException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}",
@@ -2123,6 +2126,11 @@ class SceneMediaRepository(
                 // The first chapter-analysis request also returns the book style bible when absent;
                 // avoid a separate style-generation request in the image pipeline.
                 stage = "分析场景"
+                task = task.copy(
+                    error = null,
+                    stage = stage,
+                    updatedAt = System.currentTimeMillis(),
+                ).also { save(key, it) }
                 val planning = prepareScenePlans(
                     book = book,
                     source = source,
@@ -2475,6 +2483,7 @@ class SceneMediaRepository(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(failureStage, error),
+                retryable = isRetryableSceneFailure(error),
                 updatedAt = System.currentTimeMillis(),
             )
             runCatching { save(key, task) }.onFailure {
@@ -2487,6 +2496,20 @@ class SceneMediaRepository(
             }
         }
         return task
+    }
+
+    private fun isRetryableSceneFailure(error: Exception): Boolean = when (error) {
+        is CancellationException -> false
+        is SceneMediaHttpException -> error.statusCode !in setOf(400, 401, 403, 404)
+        is SceneMediaLocalException -> error.issue in setOf(
+            SceneMediaIssue.INVALID_RESPONSE,
+            SceneMediaIssue.SCENE_RESPONSE_FORMAT,
+            SceneMediaIssue.SCENE_ANCHOR,
+            SceneMediaIssue.SCENE_EMPTY,
+            SceneMediaIssue.CHAPTER_EMPTY,
+        )
+        is SerializationException, is IllegalArgumentException -> true
+        else -> true
     }
 
     private data class ScenePlanningResult(

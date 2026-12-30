@@ -125,7 +125,7 @@ class MimoVoiceSampleStore(context: Context) {
                     output.toByteArray()
                 }
                 totalBytes += bytes.size
-                require(totalBytes <= MAX_ARCHIVE_BYTES) { "音色文件夹总大小超过 256 MB" }
+                require(totalBytes <= MAX_ARCHIVE_BYTES) { "音色文件夹总大小超过 300 MB" }
                 if (!this@MimoVoiceSampleStore.directory.isDirectory) check(this@MimoVoiceSampleStore.directory.mkdirs() || this@MimoVoiceSampleStore.directory.isDirectory)
                 val ref = UUID.randomUUID().toString() + extension
                 fileFor(ref).writeBytes(bytes)
@@ -203,7 +203,7 @@ class MimoVoiceSampleStore(context: Context) {
     private companion object {
         // MiMo limits the Base64 data URL to 10 MB, so reserve room for Base64's 4/3 expansion.
         const val MAX_SAMPLE_BYTES = 7_500_000
-        const val MAX_ARCHIVE_BYTES = 256L * 1024L * 1024L
+        const val MAX_ARCHIVE_BYTES = 300L * 1024L * 1024L
         const val MAX_ARCHIVE_ENTRIES = 500
         val SAMPLE_REF = Regex("[0-9a-fA-F-]{36}\\.(mp3|wav)")
     }
