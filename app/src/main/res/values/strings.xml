@@ -4211,5 +4211,5 @@
     <string name="mimo_voice_sample_hint">MP3/WAV only; Base64 data is limited to 10 MB. The sample is stored privately and sent with each clone request.</string>
     <string name="mimo_voice_sample_import_failed">Failed to import MiMo clone reference audio</string>
     <string name="mimo_voice_clone_sample_required">MiMo VoiceClone requires an MP3/WAV reference sample.</string>
-    <string name="mimo_voice_archive_pick">Import voice archive (scan WAV/MP3)</string>
+    <string name="mimo_voice_archive_pick">Choose voice folder (scan WAV/MP3)</string>
 </resources>

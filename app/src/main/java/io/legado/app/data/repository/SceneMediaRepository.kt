@@ -2540,7 +2540,8 @@ class SceneMediaRepository(
             io.legado.app.domain.model.SceneMediaPresetRequest.CHARACTER_POSITION,
             io.legado.app.domain.model.SceneMediaPresetRequest.CHARACTER_PROFILE,
         )
-        val presetRules = options.presets.filter { it.request in sceneRequests }.joinToString("\n") { it.referenceRule() }
+        val presetRules = options.presets.filter { it.request in sceneRequests }
+            .joinToString("\n") { it.referenceRule() }.take(6_000)
         val instructions = buildString {
             append(when (options.preset) {
                 SceneMediaPreset.DIRECTOR -> "Director storyboard: framing, camera angle, blocking, lighting and action. For video include natural camera and subject motion."
@@ -2548,7 +2549,7 @@ class SceneMediaRepository(
             })
             if (presetRules.isNotBlank()) append("\nEnabled user scene rules:\n$presetRules")
             world?.visualStyle?.takeIf(String::isNotBlank)?.let { append("\nBook-wide art direction for this book (keep composition inside it):\n$it") }
-            if (options.useCharacterProfiles && options.characterPrompt.isNotBlank()) append("\nCharacter continuity requirements:\n${options.characterPrompt}")
+            if (options.useCharacterProfiles && options.characterPrompt.isNotBlank()) append("\nCharacter continuity requirements:\n${options.characterPrompt.take(6_000)}")
             append(if (options.promptFormat == io.legado.app.domain.model.SceneMediaPromptFormat.TAGS)
                 "\nReturn scene prompts as concise comma-separated positive tags with no prose sentences."
             else "\nReturn scene prompts as natural-language visual descriptions.")
@@ -2556,7 +2557,7 @@ class SceneMediaRepository(
         val visualRules = if (paragraph == null && options.useCharacterProfiles && options.autoVisualProfiles) VISUAL_RULES + "\n" + CHARACTER_DESIGN_RULES + "\n每个人物 JSON 必须额外返回 makeup、bodyBuild、cupSize、colorPalette、signatureAccessory 字段；这些字段使用简体中文，证据不足写空字符串，不得猜测罩杯。"
             else "Return visualProfiles:[]; automatic visual profile discovery is disabled."
         val knowledgeStoryline = chapterStorylines(book.bookUrl).firstOrNull { it.chapterIndex == chapter.index }
-        val selectionRules = if (paragraph == null) options.sceneSelectionPrompt
+        val selectionRules = if (paragraph == null) options.sceneSelectionPrompt.take(10_000)
             else "The chapter field contains exactly the user-selected paragraph. Illustrate only this paragraph; do not choose another scene or invent events outside it."
         val input = buildJsonObject {
             val sampled = paragraph == null && content.length > SCENE_CHAPTER_INPUT_CHARS
@@ -2604,15 +2605,15 @@ class SceneMediaRepository(
             $visualRules
             global visualAttributeNames is a book-wide schema. Every returned character profile must include every key in its customAttributes. For existing profiles preserve the stored value when this chapter has no direct update; for a new profile fill from explicit evidence and use "not established" only when the property truly cannot be grounded. Never omit a required key and never overwrite a user-edited value.
             Character identity and design continuity: preserve each existing person's face shape, eye/nose proportions, skin tone, hair, body silhouette, wardrobe silhouette, palette and signature accessories across chapters. A pose, lighting, location or relationship change is not evidence to change a face or outfit. For Chinese contemporary stories set in China, use East Asian/Chinese appearance unless the source/profile explicitly says otherwise; never default to Caucasian/European facial features. Clothing changes only when the current chapter explicitly describes a change. If a new profile has no clothing baseline, create a detailed, distinctive original design consistent with personality, role, age and the book; after first creation repeat the same design and do not redesign it per chapter. Anime/game visual reference is selected automatically and persisted; it is a non-canonical design aid, never a claim of identity.
-            ${options.compositionPrompt.ifBlank { SCENE_COMPOSITION_RULES }}
+            ${options.compositionPrompt.takeIf(String::isNotBlank)?.take(6_000) ?: SCENE_COMPOSITION_RULES}
             Return only {"scenes":[{"anchor":"verbatim excerpt from the chapter, 8–80 characters, no line breaks","characters":["exactly the people visible in this selected scene"],"prompt":"brief scene summary","setting":"indoor/outdoor setting","location":"specific place","time":"time of day","dayPhase":"morning/afternoon/evening/night when supported","eventContext":"specific activity phase","continuityScope":"same event/day or a clear transition","wardrobeEvidence":"direct quote or empty","weather":"visible weather","lighting":"light source and direction","camera":"camera angle and lens feel","framing":"shot size and foreground/midground/background","layout":"spatial layout","characterPositions":"left/center/right positions and depth","action":"visible pose and action","mood":"mood and palette","narrativeImpact":0,"visualClarity":0}],"visualProfiles":[{"name":"exact chapter name","evidence":"unique quote","clothing":"current clothing","expression":"current expression","personality":"stable traits","relationships":"relations and stance","relationshipUpdates":[{"targetName":"exact known character name","relationType":"concise relationship type","summary":"relationship fact","attitude":"current stance","evidence":"unique exact quote","confidence":0.0}],"timelineSummary":"structured appearance/clothing/expression/action/relationships/evidence record","stateChanges":"before -> after transitions"}],"bookVisualStyle":"concise reusable Chinese visual direction when input is blank; otherwise preserve input without adding generic render slogans","chapterStoryline":{"chapterTitle":"actual chapter title","summary":"one concise Chinese scene-level event summary without dialogue, personal appearance lists or historical profile text","evidence":"current chapter evidence","continuation":"whether and what state continues into the next chapter","characterNames":["exact names from visualProfiles that participate in the event"]}}. Only include a profile or historical event when its character is explicitly mentioned in CURRENT chapter text and participates in the selected scene.
             Preserve established visual traits. Do not invent plot or add captions. If there is a visible character, action or setting, return its clearest concrete moment; do not return an empty array merely because the scene is quiet. Copy anchors exactly from the source.
         """.trimIndent() + if (options.style.isNotBlank())
-            "\nUser-provided creative style (follow only when compatible with the source-grounded rules above):\n${options.style}" else ""
+            "\nUser-provided creative style (follow only when compatible with the source-grounded rules above):\n${options.style.take(3_000)}" else ""
         val request = AiGenerateRequest(
             model = textModel,
             messages = listOf(AiMessage("system", systemPrompt), AiMessage("user", input)),
-            params = textModel.defaultParams.copy(maxOutputTokens = if (options.useCharacterProfiles && options.autoVisualProfiles) 4096 else 2048),
+            params = textModel.defaultParams.copy(maxOutputTokens = if (options.useCharacterProfiles && options.autoVisualProfiles) 6000 else 3000),
             timeoutMillis = 90_000,
         )
         val answer = StringBuilder()
