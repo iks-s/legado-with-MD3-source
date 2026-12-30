@@ -22,7 +22,6 @@ import io.legado.app.data.entities.BookSource
 import io.legado.app.utils.GSON
 import io.legado.app.data.repository.ai.SceneMediaIssue
 import io.legado.app.data.repository.ai.SceneMediaLocalException
-import io.legado.app.data.repository.ai.SceneMediaHttpException
 import io.legado.app.data.repository.ai.validatedImageSize
 import io.legado.app.help.readaloud.cast.BookCastStore
 import io.legado.app.domain.gateway.AiImageGateway
@@ -2007,7 +2006,7 @@ class SceneMediaRepository(
                 finishedAt = now,
                 stage = stage,
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
-                retryable = isRetryableSceneFailure(error),
+                retryable = error !is CancellationException,
                 imageResponse = listOf(
                     stored.imageResponse,
                     "diagnosticException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}",
@@ -2483,7 +2482,7 @@ class SceneMediaRepository(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(failureStage, error),
-                retryable = isRetryableSceneFailure(error),
+                retryable = error !is CancellationException,
                 updatedAt = System.currentTimeMillis(),
             )
             runCatching { save(key, task) }.onFailure {
@@ -2498,19 +2497,6 @@ class SceneMediaRepository(
         return task
     }
 
-    private fun isRetryableSceneFailure(error: Exception): Boolean = when (error) {
-        is CancellationException -> false
-        is SceneMediaHttpException -> error.statusCode !in setOf(400, 401, 403, 404)
-        is SceneMediaLocalException -> error.issue in setOf(
-            SceneMediaIssue.INVALID_RESPONSE,
-            SceneMediaIssue.SCENE_RESPONSE_FORMAT,
-            SceneMediaIssue.SCENE_ANCHOR,
-            SceneMediaIssue.SCENE_EMPTY,
-            SceneMediaIssue.CHAPTER_EMPTY,
-        )
-        is SerializationException, is IllegalArgumentException -> true
-        else -> true
-    }
 
     private data class ScenePlanningResult(
         val task: Task,
