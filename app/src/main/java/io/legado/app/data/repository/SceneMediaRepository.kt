@@ -2006,7 +2006,7 @@ class SceneMediaRepository(
                 finishedAt = now,
                 stage = stage,
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(stage, error),
-                retryable = error !is CancellationException,
+                retryable = true,
                 imageResponse = listOf(
                     stored.imageResponse,
                     "diagnosticException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}",
@@ -2482,7 +2482,7 @@ class SceneMediaRepository(
                 inFlight = false,
                 finishedAt = System.currentTimeMillis(),
                 error = io.legado.app.data.repository.ai.safeSceneMediaFailure(failureStage, error),
-                retryable = error !is CancellationException,
+                retryable = true,
                 updatedAt = System.currentTimeMillis(),
             )
             runCatching { save(key, task) }.onFailure {
