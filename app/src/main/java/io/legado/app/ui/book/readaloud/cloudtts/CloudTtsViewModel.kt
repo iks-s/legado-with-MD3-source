@@ -1429,7 +1429,7 @@ class CloudTtsViewModel(
             showError("请先选择 MiMo VoiceClone 引擎，再导入 WAV/MP3 压缩包")
             return@launch
         }
-        runCatching { withContext(Dispatchers.IO) { mimoVoiceSampleStore.storeArchive(uri) } }
+        runCatching { withContext(Dispatchers.IO) { mimoVoiceSampleStore.storeDirectory(uri) } }
             .onSuccess { samples ->
                 val now = System.currentTimeMillis()
                 val built = samples.map { sample ->
@@ -1441,6 +1441,12 @@ class CloudTtsViewModel(
                         speakerId = speakerId,
                         displayName = sample.name,
                         traitsJson = GSON.toJson(CloudTtsVoiceConfig(
+                            instructions = listOfNotNull(
+                                sample.gender.takeIf(String::isNotBlank)?.let { "性别：$it" },
+                                sample.age.takeIf(String::isNotBlank)?.let { "年龄：$it" },
+                                sample.trait.takeIf(String::isNotBlank)?.let { "音色特质：$it" },
+                                sample.scene.takeIf(String::isNotBlank)?.let { "适用场景：$it" },
+                            ).joinToString("；"),
                             voiceSampleRef = sample.ref,
                             voiceSampleMimeType = sample.mimeType,
                             voiceSampleName = sample.name,
@@ -1455,6 +1461,16 @@ class CloudTtsViewModel(
                     )
                 }
                 built.forEach { voiceGateway.upsertVoice(it) }
+                samples.zip(built).groupBy { (sample, _) ->
+                    listOf(sample.gender, sample.age, sample.trait)
+                        .filter(String::isNotBlank).joinToString("·")
+                        .ifBlank { "未分类" }
+                }.forEach { (groupName, entries) ->
+                    val poolName = "MiMo克隆·$groupName"
+                    VoicePoolStore.createPool(poolName, "")
+                    val pool = VoicePoolStore.listPools().firstOrNull { it.name == poolName }
+                    if (pool != null) VoicePoolStore.addMembers(pool.id, entries.map { it.second.id }.toSet())
+                }
                 toast("已导入 ${built.size} 个 MiMo 克隆音色；音色名按 WAV/MP3 文件名保存，可在角色配音页绑定")
             }
             .onFailure { error ->

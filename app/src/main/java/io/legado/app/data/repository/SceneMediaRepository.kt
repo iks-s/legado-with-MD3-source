@@ -2621,8 +2621,13 @@ class SceneMediaRepository(
         var lastTranscriptSave = SystemClock.elapsedRealtime()
         suspend fun recoverNonStreaming(error: Exception?): Boolean {
             if (answer.isNotBlank()) return false
-            val canFallback = error == null || error is SceneMediaLocalException &&
-                error.issue == SceneMediaIssue.INVALID_RESPONSE
+            val message = error?.message.orEmpty()
+            val canFallback = error == null || (
+                error !is CancellationException &&
+                    !message.contains("HTTP 401") &&
+                    !message.contains("HTTP 403") &&
+                    !message.contains("HTTP 429")
+                )
             if (!canFallback) return false
             val fallback = runCatching { text.generate(request).getOrThrow().text }.getOrNull()
                 ?.takeIf(String::isNotBlank) ?: return false
