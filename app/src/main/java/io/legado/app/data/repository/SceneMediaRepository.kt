@@ -2619,6 +2619,22 @@ class SceneMediaRepository(
         val reasoning = StringBuilder()
         var requestText = formatSceneAnalysisRequest(request)
         var lastTranscriptSave = SystemClock.elapsedRealtime()
+        suspend fun recoverNonStreaming(error: Exception?): Boolean {
+            if (answer.isNotBlank()) return false
+            val canFallback = error == null || error is SceneMediaLocalException &&
+                error.issue == SceneMediaIssue.INVALID_RESPONSE
+            if (!canFallback) return false
+            val fallback = runCatching { text.generate(request).getOrThrow().text }.getOrNull()
+                ?.takeIf(String::isNotBlank) ?: return false
+            answer.appendBoundedPrefix(fallback, MAX_ANALYSIS_TRANSCRIPT_CHARS)
+            task = task.copy(
+                analysisRequest = requestText + "\n\n--- Non-stream fallback ---",
+                analysisReasoning = reasoning.toString(),
+                analysisResponse = answer.toString(),
+                updatedAt = System.currentTimeMillis(),
+            ).also { save(key, it) }
+            return true
+        }
         try {
             text.generateStream(request).collect { event ->
                 when (event) {
@@ -2633,6 +2649,9 @@ class SceneMediaRepository(
                 }
             }
         } catch (error: Exception) {
+            if (recoverNonStreaming(error)) {
+                // Continue with the recovered response below.
+            } else {
             val diagnostic = "analysisException=${error::class.simpleName}: ${error.message.orEmpty().take(500)}"
             task = task.copy(
                 analysisRequest = requestText,
@@ -2641,7 +2660,9 @@ class SceneMediaRepository(
                 updatedAt = System.currentTimeMillis(),
             ).also { save(key, it) }
             throw error
+            }
         }
+        recoverNonStreaming(null)
         task = task.copy(analysisRequest = requestText, analysisReasoning = reasoning.toString(), analysisResponse = answer.toString()).also { save(key, it) }
         var response = answer.toString()
         val originalResponse = response
