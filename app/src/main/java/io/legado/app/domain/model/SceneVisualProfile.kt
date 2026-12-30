@@ -83,7 +83,7 @@ internal data class SceneVisualProfile(
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             ?.let(value)
         val latestClothingState = applicable.asSequence()
-            .filter { it.explicitClothingChange && it.clothing.isNotBlank() }
+            .filter { (it.hasDirectClothingEvidence || it.explicitClothingChange) && it.clothing.isNotBlank() }
             .maxWithOrNull(compareBy<SceneVisualState> { it.chapter }.thenBy { it.offset })
             ?.clothing ?: explicitWardrobe
         val stateText = listOfNotNull(
@@ -121,7 +121,8 @@ internal data class SceneVisualProfile(
             // Stable wardrobe is always emitted unless a chapter explicitly marks a clothing change.
             latestClothingState?.let { "confirmed current clothing: $it; preserve this exact outfit" },
             fixedWardrobe.takeIf { it.isNotBlank() && kind == KIND_CHARACTER && latestClothingState.isNullOrBlank() }
-                ?.let { "fixed wardrobe baseline: $it; keep unchanged unless direct chapter evidence confirms a wardrobe change" },
+                ?.let { "固定衣柜清单（请用简体中文表达）：$it；本章无明确换装时逐项保持不变" },
+            "人物档案输出语言：简体中文；已有英文属性先翻译后使用",
             assumptions.takeIf(String::isNotBlank),
             // Chapter story timelines are displayed separately. They are deliberately excluded
             // from the per-character image prompt so an old standing/sitting/action state cannot
@@ -211,6 +212,8 @@ internal data class SceneVisualState(
     val itemState: String = "",
     val action: String = "",
     val location: String = "",
+    /** Direct current-chapter clothing description, even when it is not phrased as a change. */
+    val hasDirectClothingEvidence: Boolean = false,
 ) {
     fun promptText(): String = listOfNotNull(
         clothing.takeIf(String::isNotBlank)?.let { "clothing: $it" },
@@ -327,7 +330,8 @@ internal fun mergeSceneVisualProfiles(
         ).filter(String::isNotBlank).joinToString("; ")
         val gender = candidate.gender.trim().lowercase(Locale.ROOT).takeIf { it in setOf("male", "female", "unknown") } ?: "unknown"
         val race = candidate.race.trim().take(80).ifBlank { "unknown" }
-        val clothingChangeEvidence = evidence.contains(Regex("换上|换成|更换|改穿|脱下|脱掉|穿回|重新穿|变装|换回"))
+        val clothingChangeEvidence = evidence.contains(Regex("换上|换成|更换|改穿|脱下|脱掉|穿回|重新穿|变装|换回")) ||
+            (candidate.explicitClothingChange && evidence.contains(Regex("睡衣|外套|冬装|礼服|校服|运动服|制服|正装|泳装|工作服")))
         val dynamicState = SceneVisualState(
             chapter = chapter,
             offset = end,
@@ -340,6 +344,7 @@ internal fun mergeSceneVisualProfiles(
             action = candidate.action.trim().take(160),
             location = candidate.location.trim().take(160),
             explicitClothingChange = candidate.explicitClothingChange && clothingChangeEvidence,
+            hasDirectClothingEvidence = candidate.clothing.isNotBlank() && evidenceHasClothing(evidence),
         )
         val hasDynamicState = dynamicState.promptText().isNotBlank()
         val timelineSummary = candidate.timelineSummary.takeUnless(::isEmptyTimelineMarker)?.trim()?.take(600)
@@ -549,6 +554,11 @@ private fun mergeProfileNotes(old: String, fresh: String): String = listOf(old, 
 
 private fun isEmptyTimelineMarker(value: String): Boolean = value.trim().lowercase(Locale.ROOT) in
     setOf("", "none", "n/a", "no change", "no changes", "no significant appearance changes", "未提及", "无变化")
+
+private fun evidenceHasClothing(value: String): Boolean = Regex(
+    "穿着|穿上|穿了|身着|身穿|外面套|套着|披着|吊带|连衣裙|开衫|短袖|长袖|长裤|短裤|裙子|裤子|上衣|大衣|外套|衬衫|西装|夹克|风衣|针织衫|卫衣|wearing|wore|wears|dressed in",
+    RegexOption.IGNORE_CASE,
+).containsMatchIn(value)
 
 private fun inferSceneStateChanges(
     previous: List<SceneVisualState>,

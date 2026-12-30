@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 internal const val SCENE_COMPOSITION_RULES = """
-Scene-analysis contract (request one): verify the selected excerpt and return concise structured composition facts: scene setting and exact location; time and visible weather; lighting and atmosphere; camera angle, framing and depth; foreground/midground/background layout; exact characters and their left/center/right positions; body orientation, complete pose, hands, feet, gaze and action; mood and relevant props. Put each fact into its matching structured field. Leave unknown facts empty. Never invent characters, traits, props, weather, location, pose or relationships. Keep prompt as a short scene summary only, not the finished image prompt; the next request will compose the final positive and negative prompts after profile updates. Preserve confirmed character appearance across chapters.
+    Scene-analysis contract (request one): verify the selected excerpt and return concise structured composition facts: scene setting and exact location; time, day phase and visible weather; lighting and atmosphere; camera angle, framing and depth; foreground/midground/background layout; exact characters and their left/center/right positions; body orientation, complete pose, hands, feet, gaze and action; mood and relevant props. Also return eventContext, continuityScope and wardrobeEvidence: identify whether this is morning home, leaving home, pre-game, on-field, post-game, formal evening or another activity phase, and quote direct clothing evidence. A time/place/event change is only a wardrobe-change candidate; do not claim a change without direct evidence or a clearly described complete outfit for the new activity. Put each fact into its matching structured field. Leave unknown facts empty. Never invent characters, traits, props, weather, location, pose or relationships. Keep prompt as a short scene summary only, not the finished image prompt; the next request will compose the final positive and negative prompts after profile updates. Preserve confirmed character appearance across chapters.
 """
 
 /** Selection priorities are independent of the user's composition/style instructions. */
@@ -33,6 +33,10 @@ private data class SceneCandidate(
     val characterPositions: String = "",
     val action: String = "",
     val mood: String = "",
+    val dayPhase: String = "",
+    val eventContext: String = "",
+    val wardrobeEvidence: String = "",
+    val continuityScope: String = "",
     val narrativeImpact: Int = 0,
     val visualClarity: Int = 0,
 )
@@ -161,6 +165,10 @@ internal fun decodeSceneMediaPlans(
                 characterPositions = scene.characterPositions,
                 action = scene.action,
                 mood = scene.mood,
+                dayPhase = scene.dayPhase,
+                eventContext = scene.eventContext,
+                wardrobeEvidence = scene.wardrobeEvidence,
+                continuityScope = scene.continuityScope,
             ),
         )
     }.sortedBy { chapter.indexOf(it.anchor) }
