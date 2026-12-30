@@ -74,6 +74,7 @@ data class CloudTtsEngineItemUi(
     val title: String,
     val summary: String,
     val selected: Boolean = false,
+    val model: String = "",
 )
 
 @Stable
@@ -136,6 +137,10 @@ data class TtsVoicePresetEditorUi(
     val style: String = "",
     val role: String = "",
     val instructions: String = "",
+    val voiceDescription: String = "",
+    val voiceSampleRef: String = "",
+    val voiceSampleMimeType: String = "",
+    val voiceSampleName: String = "",
     val automaticEmotion: Boolean = true,
     val characterPersonality: Boolean = true,
     val thoughtPerformance: Boolean = true,
@@ -167,7 +172,10 @@ sealed interface CloudTtsIntent {
     data object DismissHttpTtsEditor : CloudTtsIntent
     data class ImportHttpTtsSource(val text: String) : CloudTtsIntent
     data object ImportHttpTtsFile : CloudTtsIntent
+    data object PickMimoVoiceSample : CloudTtsIntent
     data class ImportHttpTtsFileSelected(val uri: Uri) : CloudTtsIntent
+    data class MimoVoiceSampleSelected(val uri: Uri) : CloudTtsIntent
+    data object ClearMimoVoiceSample : CloudTtsIntent
     data object CancelHttpTtsImport : CloudTtsIntent
     data class ToggleHttpTtsImportSelection(val index: Int) : CloudTtsIntent
     data class ToggleHttpTtsImportAll(val selected: Boolean) : CloudTtsIntent
@@ -225,6 +233,7 @@ sealed interface CloudTtsEffect {
     data class CopyText(val text: String, val message: String) : CloudTtsEffect
     data object OpenHttpTtsImportPicker : CloudTtsEffect
     data object OpenHttpTtsExportPicker : CloudTtsEffect
+    data object OpenMimoVoiceSamplePicker : CloudTtsEffect
     data class OpenHttpTtsLogin(val engineId: Long) : CloudTtsEffect
 }
 

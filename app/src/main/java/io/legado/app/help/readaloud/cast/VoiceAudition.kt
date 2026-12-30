@@ -10,6 +10,7 @@ import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SystemTtsVoiceConfig
 import io.legado.app.help.readaloud.playback.CloudTtsAudioSynthesizer
+import io.legado.app.help.readaloud.playback.MimoVoiceSampleStore
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
 import io.legado.app.ui.config.readConfig.ReadConfig
 import io.legado.app.utils.GSON
@@ -44,7 +45,10 @@ object VoiceAudition {
         if (output.isFile && output.length() > 0L) return output
         val success = when (voice.engineType) {
             ReadAloudVoice.ENGINE_CLOUD ->
-                CloudTtsAudioSynthesizer(koin.get<CloudTtsEngineGateway>())
+                CloudTtsAudioSynthesizer(
+                    koin.get<CloudTtsEngineGateway>(),
+                    koin.get<MimoVoiceSampleStore>(),
+                )
                     .synthesize(voice, text, output)
 
             ReadAloudVoice.ENGINE_SYSTEM -> {

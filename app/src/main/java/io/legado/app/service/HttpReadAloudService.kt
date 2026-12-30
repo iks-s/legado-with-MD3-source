@@ -400,7 +400,10 @@ class HttpReadAloudService : BaseReadAloudService(),
     private val downloadTaskActiveLock = Mutex()
     private val systemTtsFileSynthesizer by lazy { SystemTtsFileSynthesizer(this) }
     private val cloudTtsAudioSynthesizer by lazy {
-        CloudTtsAudioSynthesizer(get(CloudTtsEngineGateway::class.java))
+        CloudTtsAudioSynthesizer(
+            get(CloudTtsEngineGateway::class.java),
+            get(io.legado.app.help.readaloud.playback.MimoVoiceSampleStore::class.java),
+        )
     }
 
     override fun onCreate() {

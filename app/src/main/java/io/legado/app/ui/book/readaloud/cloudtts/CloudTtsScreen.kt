@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import io.legado.app.R
 import io.legado.app.data.entities.HttpTTS
 import io.legado.app.domain.model.readaloud.CloudTtsProviderType
+import io.legado.app.domain.model.readaloud.MimoTtsModelIds
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.profile
 import io.legado.app.help.readaloud.playback.BreezeCloudTtsOptions
@@ -161,6 +162,7 @@ fun CloudTtsScreen(
                 )) }
                 CloudTtsEffect.OpenHttpTtsImportPicker,
                 CloudTtsEffect.OpenHttpTtsExportPicker,
+                CloudTtsEffect.OpenMimoVoiceSamplePicker,
                 is CloudTtsEffect.OpenHttpTtsLogin -> Unit
             }
         }
@@ -1072,6 +1074,12 @@ private fun CloudTtsEngineEditorContent(
                 } else {
                     Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)
                 }
+                if (provider == CloudTtsProviderType.Mimo) {
+                    AppText(
+                        text = stringResource(R.string.mimo_tts_model_modes_hint),
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
                 if (provider == CloudTtsProviderType.BreezeTts) {
                     AppTextField(
                         value = editor.customVoicesText,
@@ -1170,6 +1178,11 @@ private fun TtsVoicePresetEditorContent(
     val selectedEngine = state.availableEngines.firstOrNull {
         it.engineType == editor.engineType && it.engineId == editor.engineId
     }
+    val selectedCloudEngine = state.engines.firstOrNull { it.id == editor.engineId }
+    val mimoVoiceDesign = editor.engineType == ReadAloudVoice.ENGINE_CLOUD &&
+        MimoTtsModelIds.isVoiceDesign(selectedCloudEngine?.model.orEmpty())
+    val mimoVoiceClone = editor.engineType == ReadAloudVoice.ENGINE_CLOUD &&
+        MimoTtsModelIds.isVoiceClone(selectedCloudEngine?.model.orEmpty())
     val remoteSearchMatches = state.remoteSearchQuery == voiceQuery.trim() && voiceQuery.isNotBlank()
     val filteredVoices = if (remoteSearchMatches) state.discoveredVoices else {
         state.discoveredVoices.filter { voice ->
@@ -1315,6 +1328,40 @@ private fun TtsVoicePresetEditorContent(
                     EngineSectionTitle(R.string.cloud_tts_step_preset)
                     Field(editor.voiceName, { update(editor.copy(voiceName = it)) }, stringResource(R.string.cloud_tts_preset_name))
                     if (editor.engineType == ReadAloudVoice.ENGINE_CLOUD) {
+                        if (mimoVoiceDesign) {
+                            AppTextField(
+                                value = editor.voiceDescription,
+                                onValueChange = { update(editor.copy(voiceDescription = it)) },
+                                label = stringResource(R.string.mimo_voice_description),
+                                minLines = 2,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            AppText(
+                                text = stringResource(R.string.mimo_voice_description_hint),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
+                        if (mimoVoiceClone) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MediumTonalButton(
+                                    onClick = { onIntent(CloudTtsIntent.PickMimoVoiceSample) },
+                                    modifier = Modifier.weight(1f),
+                                    text = editor.voiceSampleName.takeIf(String::isNotBlank)
+                                        ?: stringResource(R.string.mimo_voice_sample_pick),
+                                )
+                                if (editor.voiceSampleRef.isNotBlank()) {
+                                    MediumTonalButton(
+                                        onClick = { onIntent(CloudTtsIntent.ClearMimoVoiceSample) },
+                                        icon = Icons.Default.Close,
+                                        contentDescription = stringResource(R.string.mimo_voice_sample_remove),
+                                    )
+                                }
+                            }
+                            AppText(
+                                text = stringResource(R.string.mimo_voice_sample_hint),
+                                modifier = Modifier.padding(horizontal = 12.dp),
+                            )
+                        }
                         if (!selectedVoice?.styles.isNullOrEmpty()) {
                             val defaultLabel = stringResource(R.string.cloud_tts_default)
                             val styleTitle = stringResource(

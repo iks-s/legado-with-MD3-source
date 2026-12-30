@@ -4202,4 +4202,13 @@
     <string name="dimensional_bookshelf_counter" translatable="false">%1$02d / %2$02d</string>
     <string name="dimensional_bookshelf_previous_book">Previous book</string>
     <string name="dimensional_bookshelf_next_book">Next book</string>
+    <string name="mimo_tts_model_modes_hint">Preset TTS uses built-in voices; VoiceDesign creates a stable voice from character traits; VoiceClone uses reference audio.</string>
+    <string name="mimo_voice_description">Stable voice identity (VoiceDesign)</string>
+    <string name="mimo_voice_description_hint">Describe stable identity only: age impression, timbre, accent, pace and baseline temperament. Character profiles can fill this automatically; per-line emotion is controlled separately.</string>
+    <string name="mimo_voice_sample_pick">Choose clone reference audio</string>
+    <string name="mimo_voice_sample_selected">Reference audio selected: %1$s</string>
+    <string name="mimo_voice_sample_remove">Remove clone reference audio</string>
+    <string name="mimo_voice_sample_hint">MP3/WAV only; Base64 data is limited to 10 MB. The sample is stored privately and sent with each clone request.</string>
+    <string name="mimo_voice_sample_import_failed">Failed to import MiMo clone reference audio</string>
+    <string name="mimo_voice_clone_sample_required">MiMo VoiceClone requires an MP3/WAV reference sample.</string>
 </resources>

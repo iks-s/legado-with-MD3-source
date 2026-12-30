@@ -22,6 +22,7 @@ import io.legado.app.domain.model.readaloud.CloudTtsSynthesisRequest
 import io.legado.app.domain.model.readaloud.CloudTtsVoiceCatalogType
 import io.legado.app.domain.model.readaloud.CloudTtsVoiceConfig
 import io.legado.app.domain.model.readaloud.CloudTtsVoiceDescriptor
+import io.legado.app.domain.model.readaloud.MimoTtsModelIds
 import io.legado.app.domain.model.readaloud.HttpTtsCatalogDraft
 import io.legado.app.domain.model.readaloud.ReadAloudEngineSelection
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
@@ -39,6 +40,7 @@ import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.help.readaloud.playback.BreezeCloudTtsOptions
 import io.legado.app.help.readaloud.playback.BreezeCustomVoiceEntry
 import io.legado.app.help.readaloud.playback.CloudTtsAudioSynthesizer
+import io.legado.app.help.readaloud.playback.MimoVoiceSampleStore
 import io.legado.app.help.readaloud.playback.HttpTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
 import io.legado.app.help.readaloud.playback.SystemTtsVoiceCatalog
@@ -80,6 +82,7 @@ class CloudTtsViewModel(
     private val readAloudSettingsGateway: ReadAloudSettingsGateway,
     private val uploadRepository: UploadRepository,
     private val httpTtsRepository: HttpTtsRepository,
+    private val mimoVoiceSampleStore: MimoVoiceSampleStore,
 ) : ViewModel() {
 
     /** 最近一次解析出的源 → 源自带目录，按源 id 索引，保存导入时取用。 */
@@ -89,7 +92,7 @@ class CloudTtsViewModel(
     private val _effects = MutableSharedFlow<CloudTtsEffect>(extraBufferCapacity = 16)
     val effects = _effects.asSharedFlow()
     private val httpSynthesizer = HttpTtsAudioSynthesizer(httpTtsRepository)
-    private val synthesizer = CloudTtsAudioSynthesizer(engineGateway)
+    private val synthesizer = CloudTtsAudioSynthesizer(engineGateway, mimoVoiceSampleStore)
     private val systemCatalog = SystemTtsVoiceCatalog(application)
     private val systemSynthesizer = SystemTtsFileSynthesizer(application)
     private var engines = emptyList<CloudTtsEngine>()
@@ -187,6 +190,8 @@ class CloudTtsViewModel(
                         engine.name,
                         engine.provider.profile.displayName,
                         isDefaultEngine(ReadAloudVoice.ENGINE_CLOUD, engine.id),
+                        engine.model,
+                        engine.model,
                     )
                 }.toImmutableList(),
                 systemEngines = systemEngineItems(),
@@ -253,7 +258,16 @@ class CloudTtsViewModel(
             CloudTtsIntent.DismissHttpTtsEditor -> _uiState.update { it.copy(httpTtsEditor = null) }
             is CloudTtsIntent.ImportHttpTtsSource -> importHttpTtsSource(intent.text)
             CloudTtsIntent.ImportHttpTtsFile -> _effects.tryEmit(CloudTtsEffect.OpenHttpTtsImportPicker)
+            CloudTtsIntent.PickMimoVoiceSample -> _effects.tryEmit(CloudTtsEffect.OpenMimoVoiceSamplePicker)
             is CloudTtsIntent.ImportHttpTtsFileSelected -> importHttpTtsFile(intent.uri)
+            is CloudTtsIntent.MimoVoiceSampleSelected -> importMimoVoiceSample(intent.uri)
+            CloudTtsIntent.ClearMimoVoiceSample -> _uiState.update {
+                it.copy(voiceEditor = it.voiceEditor?.copy(
+                    voiceSampleRef = "",
+                    voiceSampleName = "",
+                    voiceSampleMimeType = "",
+                ))
+            }
             CloudTtsIntent.CancelHttpTtsImport -> _uiState.update { it.copy(httpTtsImportState = BaseImportUiState.Idle) }
             is CloudTtsIntent.ToggleHttpTtsImportSelection -> toggleHttpTtsImportSelection(intent.index)
             is CloudTtsIntent.ToggleHttpTtsImportAll -> toggleHttpTtsImportAll(intent.selected)
@@ -416,6 +430,10 @@ class CloudTtsViewModel(
             style = cloudConfig?.style.orEmpty(),
             role = cloudConfig?.role.orEmpty(),
             instructions = cloudConfig?.instructions.orEmpty(),
+            voiceDescription = cloudConfig?.voiceDescription.orEmpty(),
+            voiceSampleRef = cloudConfig?.voiceSampleRef.orEmpty(),
+            voiceSampleMimeType = cloudConfig?.voiceSampleMimeType.orEmpty(),
+            voiceSampleName = cloudConfig?.voiceSampleName.orEmpty(),
             automaticEmotion = cloudConfig?.automaticEmotion != false,
             characterPersonality = cloudConfig?.characterPersonality != false,
             thoughtPerformance = cloudConfig?.thoughtPerformance != false,
@@ -458,6 +476,10 @@ class CloudTtsViewModel(
                 style = "",
                 role = "",
                 instructions = "",
+                voiceDescription = "",
+                voiceSampleRef = "",
+                voiceSampleMimeType = "",
+                voiceSampleName = "",
                 speed = if (engine.engineType == ReadAloudVoice.ENGINE_SYSTEM) "" else "1.0",
                 pitch = if (engine.engineType == ReadAloudVoice.ENGINE_SYSTEM) "" else "1.0",
                 format = defaultFormat(engine.engineType, engine.engineId),
@@ -925,6 +947,10 @@ class CloudTtsViewModel(
     private fun buildVoices(): VoiceBuildResult? {
         val editor = _uiState.value.voiceEditor ?: return null
         val provider = cloudProviderOf(editor.engineType, editor.engineId)
+        val selectedEngine = engines.firstOrNull { it.id == editor.engineId }
+        if (provider == CloudTtsProviderType.Mimo &&
+            MimoTtsModelIds.isVoiceClone(selectedEngine?.model.orEmpty()) && editor.voiceSampleRef.isBlank()
+        ) return null.also { toast(application.getString(R.string.mimo_voice_clone_sample_required)) }
         val existingVoiceIds = voices.mapTo(mutableSetOf()) { it.id }
         if (editor.editingVoiceId == null && editor.engineType == ReadAloudVoice.ENGINE_CLOUD) {
             val selectedIds = editor.selectedVoiceIds
@@ -1011,6 +1037,11 @@ class CloudTtsViewModel(
             displayName = displayName,
             traitsJson = GSON.toJson(CloudTtsVoiceConfig(
                 locale = discovered?.locale ?: baseRequest.locale,
+                style = baseRequest.style,
+                voiceDescription = editor.voiceDescription.trim(),
+                voiceSampleRef = editor.voiceSampleRef,
+                voiceSampleMimeType = editor.voiceSampleMimeType,
+                voiceSampleName = editor.voiceSampleName,
                 instructions = baseRequest.instructions,
                 automaticEmotion = editor.automaticEmotion,
                 characterPersonality = editor.characterPersonality,
@@ -1064,6 +1095,10 @@ class CloudTtsViewModel(
                 style = value.style,
                 role = value.role,
                 instructions = value.instructions,
+                voiceDescription = editor.voiceDescription.trim(),
+                voiceSampleRef = editor.voiceSampleRef,
+                voiceSampleMimeType = editor.voiceSampleMimeType,
+                voiceSampleName = editor.voiceSampleName,
                 automaticEmotion = editor.automaticEmotion,
                 characterPersonality = editor.characterPersonality,
                 thoughtPerformance = editor.thoughtPerformance,
@@ -1107,6 +1142,9 @@ class CloudTtsViewModel(
             style = editor.style,
             role = editor.role,
             instructions = editor.instructions,
+            voiceDescription = editor.voiceDescription,
+            voiceSampleRef = editor.voiceSampleRef,
+            voiceSampleMimeType = editor.voiceSampleMimeType,
             speed = speed,
             pitch = pitch,
             volume = volume,
@@ -1360,6 +1398,24 @@ class CloudTtsViewModel(
             readAloudSettingsGateway.update { it.copy(ttsEngine = null) }
             ReadAloud.upReadAloudClass()
         }
+    }
+
+    private fun importMimoVoiceSample(uri: Uri) = viewModelScope.launch {
+        runCatching { withContext(Dispatchers.IO) { mimoVoiceSampleStore.store(uri) } }
+            .onSuccess { sample ->
+                _uiState.update { state ->
+                    state.copy(voiceEditor = state.voiceEditor?.copy(
+                        voiceSampleRef = sample.ref,
+                        voiceSampleName = sample.name,
+                        voiceSampleMimeType = sample.mimeType,
+                    ))
+                }
+                toast(application.getString(R.string.mimo_voice_sample_selected, sample.name))
+            }
+            .onFailure { error ->
+                if (error is CancellationException) throw error
+                showError(error.localizedMessage ?: application.getString(R.string.mimo_voice_sample_import_failed))
+            }
     }
 
     private fun importHttpTtsFile(uri: Uri) = viewModelScope.launch {

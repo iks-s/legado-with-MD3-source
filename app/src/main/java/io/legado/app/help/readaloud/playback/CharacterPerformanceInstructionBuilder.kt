@@ -33,6 +33,27 @@ object CharacterPerformanceInstructionBuilder {
         }
     }
 
+    /** Stable timbre identity for MiMo VoiceDesign, derived only from the saved character profile. */
+    fun buildMimoVoiceIdentity(profile: CharacterPerformanceProfile?): String {
+        if (profile == null) return ""
+        val role = profile.role.toRoleLabel()
+        val gender = when (profile.voiceGender) {
+            "male" -> "男性"
+            "female" -> "女性"
+            else -> ""
+        }
+        val age = profile.voiceAgeBand.toSafeTraitText()
+        val personality = profile.personality.toSafeTraitText()
+        val traits = listOfNotNull(
+            role.takeIf(String::isNotBlank)?.let { "角色定位：$it" },
+            gender.takeIf(String::isNotBlank)?.let { "声音性别：$it" },
+            age.takeIf(String::isNotBlank)?.let { "年龄感：$it" },
+            personality.takeIf(String::isNotBlank)?.let { "性格底色：$it" },
+        )
+        if (traits.isEmpty()) return ""
+        return "固定音色身份：${traits.joinToString("；")}。跨句保持音色身份稳定；本条台词的情绪和场景只改变表演，不改变声线身份。"
+    }
+
     private fun String.toRoleLabel(): String = when (trim()) {
         "male_lead" -> "男主角"
         "female_lead" -> "女主角"

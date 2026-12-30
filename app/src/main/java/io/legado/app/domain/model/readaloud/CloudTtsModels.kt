@@ -82,7 +82,12 @@ val CloudTtsProviderType.profile: CloudTtsProviderProfile
         )
         CloudTtsProviderType.Mimo -> CloudTtsProviderProfile(
             displayName = "Xiaomi MiMo",
-            defaultModel = "mimo-v2.5-tts",
+            defaultModel = MimoTtsModelIds.PresetVoice,
+            modelOptions = listOf(
+                MimoTtsModelIds.PresetVoice,
+                MimoTtsModelIds.VoiceDesign,
+                MimoTtsModelIds.VoiceClone,
+            ),
             audioFormats = listOf("wav"),
         )
         CloudTtsProviderType.BreezeTts -> CloudTtsProviderProfile(
@@ -169,12 +174,30 @@ data class CloudTtsSynthesisRequest(
     val style: String = "",
     val role: String = "",
     val instructions: String = "",
+    val voiceDescription: String = "",
+    /** Reference file id in app-private storage; resolved immediately before synthesis. */
+    val voiceSampleRef: String = "",
+    val voiceSampleMimeType: String = "",
+    /** Transient reference audio bytes; never persisted in voice traits. */
+    val voiceSampleData: ByteArray? = null,
     val speed: Float = 1f,
     val pitch: Float = 1f,
     val volume: Float = 1f,
     val format: String = "mp3",
     val sampleRate: Int? = null,
 )
+
+object MimoTtsModelIds {
+    const val PresetVoice = "mimo-v2.5-tts"
+    const val VoiceDesign = "mimo-v2.5-tts-voicedesign"
+    const val VoiceClone = "mimo-v2.5-tts-voiceclone"
+    const val VoiceDesignPresetId = "mimo_voice_design"
+    const val VoiceClonePresetId = "mimo_voice_clone"
+
+    fun isVoiceDesign(model: String) = model.equals(VoiceDesign, ignoreCase = true)
+    fun isVoiceClone(model: String) = model.equals(VoiceClone, ignoreCase = true)
+    fun isPresetVoice(model: String) = model.equals(PresetVoice, ignoreCase = true)
+}
 
 data class CloudTtsAudio(
     val bytes: ByteArray,
