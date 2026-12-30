@@ -100,6 +100,7 @@ data class TtsManagedEngineItemUi(
     val summary: String,
     val catalogHint: String,
     val remoteCatalog: Boolean = false,
+    val model: String = "",
 )
 @Stable data class CloudTtsDiscoveredVoiceUi(
     val id: String,

@@ -1178,11 +1178,11 @@ private fun TtsVoicePresetEditorContent(
     val selectedEngine = state.availableEngines.firstOrNull {
         it.engineType == editor.engineType && it.engineId == editor.engineId
     }
-    val selectedCloudEngine = state.engines.firstOrNull { it.id == editor.engineId }
+    val selectedCloudEngineModel = selectedEngine?.model.orEmpty()
     val mimoVoiceDesign = editor.engineType == ReadAloudVoice.ENGINE_CLOUD &&
-        MimoTtsModelIds.isVoiceDesign(selectedCloudEngine?.model.orEmpty())
+        MimoTtsModelIds.isVoiceDesign(selectedCloudEngineModel)
     val mimoVoiceClone = editor.engineType == ReadAloudVoice.ENGINE_CLOUD &&
-        MimoTtsModelIds.isVoiceClone(selectedCloudEngine?.model.orEmpty())
+        MimoTtsModelIds.isVoiceClone(selectedCloudEngineModel)
     val remoteSearchMatches = state.remoteSearchQuery == voiceQuery.trim() && voiceQuery.isNotBlank()
     val filteredVoices = if (remoteSearchMatches) state.discoveredVoices else {
         state.discoveredVoices.filter { voice ->
@@ -1333,7 +1333,7 @@ private fun TtsVoicePresetEditorContent(
                                 value = editor.voiceDescription,
                                 onValueChange = { update(editor.copy(voiceDescription = it)) },
                                 label = stringResource(R.string.mimo_voice_description),
-                                minLines = 2,
+                                minLines = 6,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                             AppText(

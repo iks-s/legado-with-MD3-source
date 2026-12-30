@@ -4187,8 +4187,8 @@
     <string name="dimensional_bookshelf_previous_book">上一本</string>
     <string name="dimensional_bookshelf_next_book">下一本</string>
     <string name="mimo_tts_model_modes_hint">预置音色使用内置声音；VoiceDesign 用人物档案生成稳定音色；VoiceClone 使用参考音频复刻。</string>
-    <string name="mimo_voice_description">固定音色描述（VoiceDesign）</string>
-    <string name="mimo_voice_description_hint">描述长期声线身份：年龄感、声线质感、口音、语速和默认气质。朗读时会结合人物档案自动补全；本段情绪由表演指令单独控制。</string>
+    <string name="mimo_voice_description">角色声音导演模式（VoiceDesign）</string>
+    <string name="mimo_voice_description_hint">可直接粘贴多行描述：角色、场景、指导。示例：角色身份与性格；场景中正在面对谁、处于什么情绪；指导语速、停顿、气声、共鸣、重音和情绪起伏。内容会作为长期角色音色和当前表演基线发送给 MiMo。</string>
     <string name="mimo_voice_sample_pick">选择克隆参考音频</string>
     <string name="mimo_voice_sample_selected">已选择参考音频：%1$s</string>
     <string name="mimo_voice_sample_remove">移除克隆参考音频</string>

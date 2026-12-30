@@ -1175,6 +1175,7 @@ class CloudTtsViewModel(
                     engineId = engine.id,
                     title = engine.name,
                     summary = application.getString(R.string.cloud_tts_cloud_engine_summary, engine.provider.profile.displayName),
+                    model = engine.model,
                     catalogHint = when (engine.provider.profile.voiceCatalogType) {
                         CloudTtsVoiceCatalogType.BuiltIn -> application.getString(R.string.cloud_tts_builtin_catalog)
                         CloudTtsVoiceCatalogType.Remote -> application.getString(R.string.cloud_tts_remote_catalog)

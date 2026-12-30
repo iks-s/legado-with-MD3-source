@@ -4203,8 +4203,8 @@
     <string name="dimensional_bookshelf_previous_book">Previous book</string>
     <string name="dimensional_bookshelf_next_book">Next book</string>
     <string name="mimo_tts_model_modes_hint">Preset TTS uses built-in voices; VoiceDesign creates a stable voice from character traits; VoiceClone uses reference audio.</string>
-    <string name="mimo_voice_description">Stable voice identity (VoiceDesign)</string>
-    <string name="mimo_voice_description_hint">Describe stable identity only: age impression, timbre, accent, pace and baseline temperament. Character profiles can fill this automatically; per-line emotion is controlled separately.</string>
+    <string name="mimo_voice_description">Character voice director mode (VoiceDesign)</string>
+    <string name="mimo_voice_description_hint">Paste a multi-line role, scene and direction description. Include identity, scene context, pace, pauses, breath, resonance, emphasis and emotional arc. It is sent to MiMo as the character voice and performance baseline.</string>
     <string name="mimo_voice_sample_pick">Choose clone reference audio</string>
     <string name="mimo_voice_sample_selected">Reference audio selected: %1$s</string>
     <string name="mimo_voice_sample_remove">Remove clone reference audio</string>
