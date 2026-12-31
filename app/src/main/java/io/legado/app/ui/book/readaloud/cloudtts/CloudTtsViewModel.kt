@@ -42,6 +42,7 @@ import io.legado.app.help.readaloud.playback.BreezeCloudTtsOptions
 import io.legado.app.help.readaloud.playback.BreezeCustomVoiceEntry
 import io.legado.app.help.readaloud.playback.CloudTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.MimoVoiceSampleStore
+import io.legado.app.help.readaloud.playback.MimoVoiceMetadata
 import io.legado.app.help.readaloud.playback.HttpTtsAudioSynthesizer
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
 import io.legado.app.help.readaloud.playback.SystemTtsVoiceCatalog
@@ -128,6 +129,7 @@ class CloudTtsViewModel(
                 engines = allEngines
                 httpEngines = allHttpEngines
                 savedVoices = allSavedVoices
+                migrateMimoCloneVoices()
                 pruneAndPublish()
             }
         }
@@ -225,6 +227,60 @@ class CloudTtsViewModel(
         }
     }
 
+    /** Reclassify older imports that were created before the voice catalog/pool migration existed. */
+    private suspend fun migrateMimoCloneVoices() {
+        var changed = false
+        savedVoices = savedVoices.map { voice ->
+            if (voice.engineType != ReadAloudVoice.ENGINE_CLOUD ||
+                !voice.speakerId.startsWith("clone:")
+            ) return@map voice
+            val config = runCatching { GSON.fromJson(voice.traitsJson, CloudTtsVoiceConfig::class.java) }
+                .getOrNull() ?: return@map voice
+            val metadata = config.voiceSampleName.takeIf(String::isNotBlank)
+                ?.let(mimoVoiceSampleStore::metadataForSampleName)
+                ?: return@map voice
+            val displayName = metadata.name
+            val instructions = listOfNotNull(
+                metadata.gender.takeIf(String::isNotBlank)?.let { "性别：$it" },
+                metadata.age.takeIf(String::isNotBlank)?.let { "年龄：$it" },
+                metadata.trait.takeIf(String::isNotBlank)?.let { "音色特质：$it" },
+                metadata.scene.takeIf(String::isNotBlank)?.let { "适用场景：$it" },
+            ).joinToString("；")
+            val nextConfig = config.copy(instructions = instructions)
+            val next = voice.copy(displayName = displayName, traitsJson = GSON.toJson(nextConfig))
+            if (next != voice) {
+                changed = true
+                voiceGateway.upsertVoice(next)
+            }
+            next
+        }
+        syncMimoClonePools(savedVoices)
+        if (changed) _uiState.update { it.copy(loading = true) }
+    }
+
+    private suspend fun syncMimoClonePools(currentVoices: List<ReadAloudVoice>) {
+        val clones = currentVoices.filter {
+            it.engineType == ReadAloudVoice.ENGINE_CLOUD && it.speakerId.startsWith("clone:")
+        }
+        val groups = clones.groupBy { voice ->
+            val config = runCatching { GSON.fromJson(voice.traitsJson, CloudTtsVoiceConfig::class.java) }.getOrNull()
+            val metadata = config?.voiceSampleName?.let(mimoVoiceSampleStore::metadataForSampleName)
+            listOf(metadata?.gender, metadata?.age, metadata?.trait?.take(2))
+                .filterNotNull().filter(String::isNotBlank).joinToString("")
+                .ifBlank { "未分类" }
+        }
+        val pools = VoicePoolStore.listPools()
+        pools.filter { it.name == "MiMo克隆·未分类" || it.name == "MiMo未分类" }
+            .forEach { VoicePoolStore.setMembers(it.id, emptySet()) }
+        groups.forEach { (label, voicesInGroup) ->
+            val poolName = "MiMo${label.take(8)}"
+            VoicePoolStore.createPool(poolName, "")
+            VoicePoolStore.listPools().firstOrNull { it.name == poolName }?.let { pool ->
+                VoicePoolStore.addMembers(pool.id, voicesInGroup.map { it.id }.toSet())
+            }
+        }
+    }
+
     fun onIntent(intent: CloudTtsIntent) {
         when (intent) {
             is CloudTtsIntent.SelectTab -> _uiState.update { it.copy(selectedTab = intent.tab) }
@@ -299,6 +355,18 @@ class CloudTtsViewModel(
                 toggleAllRemovableVoices(voices, it.selectedVoiceIds).let { picked ->
                     it.copy(selectedVoiceIds = picked.toPersistentSet())
                 }
+            }
+            is CloudTtsIntent.ToggleSelectVoiceGroup -> _uiState.update { state ->
+                val groupIds = voices.filter { voice ->
+                    isRemovable(voice) && engineName(voice.engineType, voice.engineId) == intent.engineName
+                }.mapTo(mutableSetOf()) { it.id }
+                val selected = state.selectedVoiceIds.toMutableSet()
+                if (groupIds.isNotEmpty() && groupIds.all(selected::contains)) {
+                    selected.removeAll(groupIds)
+                } else {
+                    selected.addAll(groupIds)
+                }
+                state.copy(selectedVoiceIds = selected.toPersistentSet())
             }
             CloudTtsIntent.RequestDeleteSelectedVoices -> {
                 val ids = _uiState.value.selectedVoiceIds.toList()

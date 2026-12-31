@@ -4212,4 +4212,5 @@
     <string name="mimo_voice_sample_import_failed">Failed to import MiMo clone reference audio</string>
     <string name="mimo_voice_clone_sample_required">MiMo VoiceClone requires an MP3/WAV reference sample.</string>
     <string name="mimo_voice_archive_pick">Choose voice folder (scan WAV/MP3)</string>
+    <string name="cloud_tts_select_engine_group">Select all deletable voices in this engine</string>
 </resources>

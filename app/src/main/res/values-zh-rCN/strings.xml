@@ -4196,4 +4196,5 @@
     <string name="mimo_voice_sample_import_failed">导入 MiMo 克隆参考音频失败</string>
     <string name="mimo_voice_clone_sample_required">MiMo VoiceClone 必须先选择 MP3/WAV 参考音频。</string>
     <string name="mimo_voice_archive_pick">选择音色文件夹（自动读取 WAV/MP3）</string>
+    <string name="cloud_tts_select_engine_group">选择该引擎下所有可删除音色</string>
 </resources>

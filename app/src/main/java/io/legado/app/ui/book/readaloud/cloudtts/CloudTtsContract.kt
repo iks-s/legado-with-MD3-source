@@ -195,6 +195,7 @@ sealed interface CloudTtsIntent {
     data class ToggleVoiceSelection(val id: String) : CloudTtsIntent
     /** 全选/取消全选当前列表里可删的音色。 */
     data object ToggleSelectAllVoices : CloudTtsIntent
+    data class ToggleSelectVoiceGroup(val engineName: String) : CloudTtsIntent
     data object RequestDeleteSelectedVoices : CloudTtsIntent
     data object ConfirmDeleteSelectedVoices : CloudTtsIntent
     /** 把排除掉的音色全部放回来（源自带目录的那些）。 */

@@ -333,6 +333,20 @@ fun CloudTtsScreen(
                             title = engineName,
                             description = "${groupVoices.size} 个音色 · ${if (engineName in expandedVoiceEngines) "点击收起" else "点击展开"}",
                             imageVector = Icons.Default.Cloud,
+                            trailingContent = if (state.voiceBatchMode) {
+                                {
+                                    val removable = groupVoices.filter { it.deletable }
+                                    val allSelected = removable.isNotEmpty() && removable.all {
+                                        it.id in state.selectedVoiceIds
+                                    }
+                                    MediumTonalButton(
+                                        onClick = { onIntent(CloudTtsIntent.ToggleSelectVoiceGroup(engineName)) },
+                                        selected = allSelected,
+                                        icon = Icons.Default.Check,
+                                        contentDescription = stringResource(R.string.cloud_tts_select_engine_group),
+                                    )
+                                }
+                            } else null,
                             onClick = {
                                 expandedVoiceEngines = if (engineName in expandedVoiceEngines) {
                                     expandedVoiceEngines - engineName
