@@ -25,8 +25,10 @@ object CastVoicePicker {
             syncBinding(character, force = false)
             return character
         }
-        // 没选过音色的角色只在多角色朗读/分配表开启时才补；音色被删掉的必须换，
-        // 不换就永远卡在配音页那句「已指定的声音不可用」，朗读也拿不到角色音
+        // 没选过音色的角色只在多角色朗读/分配表开启时才补。已有音色即使暂时不可用
+        // 也不自动换成另一个池的音色：自动替换会造成女配突然变成男声等不可追踪漂移，
+        // 由用户在配音页明确选择替代音色。
+        if (picked && stale) return character
         if (!picked && !ReadConfig.useMultiSpeaker && !ReadConfig.multiRoleCast) return character
         val poolVoices = VoicePoolStore.enabledVoiceIdsOfPool(character.poolLabel)
         if (poolVoices.isEmpty()) return character

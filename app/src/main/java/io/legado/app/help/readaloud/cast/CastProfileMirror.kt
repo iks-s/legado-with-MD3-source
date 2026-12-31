@@ -38,13 +38,16 @@ object CastProfileMirror {
             }
         val now = System.currentTimeMillis()
         if (target != null) {
+            // An existing profile's voice pool is user/role state. Do not let an AI cast row or
+            // a stale mirror rewrite it on every chapter refresh.
+            val preservedPool = target.voiceAgeBand.takeIf { it.isNotBlank() } ?: character.poolLabel
             val sameIdentity = target.name == character.name &&
-                    VoicePoolStore.poolNameOrEmpty(target.voiceAgeBand) == character.poolLabel
+                    VoicePoolStore.poolNameOrEmpty(preservedPool) == character.poolLabel
             if (sameIdentity && target.status == BookCharacterProfile.STATUS_ACTIVE) return
             appDb.bookKnowledgeDao.upsertCharacterProfile(
                 target.copy(
                     name = character.name,
-                    voiceAgeBand = character.poolLabel,
+                    voiceAgeBand = preservedPool,
                     // 重新建同名角色就是把这条档案放回配音链路（删除时置过 DISABLED）
                     status = BookCharacterProfile.STATUS_ACTIVE,
                     updatedAt = now,

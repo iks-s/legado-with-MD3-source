@@ -538,7 +538,7 @@ private fun VoiceCastingCard(
                                 )
                             }
                             if (item.poolLabel.isNotBlank()) {
-                                TextCard(text = item.poolLabel)
+                                TextCard(text = "声音池：${item.poolLabel}")
                             }
                             // 变声器是角色级的全局状态，与人物编辑里那一栏同一份
                             if (item.voiceEffect.isNotBlank()) {
