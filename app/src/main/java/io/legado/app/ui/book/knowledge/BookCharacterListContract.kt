@@ -22,7 +22,12 @@ data class CharacterListUiState(
 )
 
 @Stable
-data class CharacterVoiceOptionUi(val id: String, val name: String, val selected: Boolean = false)
+data class CharacterVoiceOptionUi(
+    val id: String,
+    val name: String,
+    val poolNames: ImmutableList<String> = persistentListOf(),
+    val selected: Boolean = false,
+)
 
 @Stable
 data class CharacterIdentifySheet(

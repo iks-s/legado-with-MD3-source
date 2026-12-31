@@ -52,6 +52,7 @@ class BookVoiceCastingViewModel(
 
     /** 音色 → 引擎显示名，进页面/刷新时取一次，给旁白的音色候选当副标题。 */
     private var engineNames: Map<String, String> = emptyMap()
+    private var voicePools: Map<String, Set<String>> = emptyMap()
     private var loadJob: Job? = null
     private val assignLeadCharacter = AssignSpeechLeadCharacterUseCase(bookKnowledgeGateway)
 
@@ -81,6 +82,7 @@ class BookVoiceCastingViewModel(
                     BookCastStore.mergeDuplicateCharacterNames(bookUrl)
                     val rows = BookCastStore.rowsForBook(bookUrl).associateBy { it.id }
                     engineNames = VoicePoolStore.voiceEngineNames()
+                    voicePools = VoicePoolStore.voicePoolMap()
                     // 取满 500（与 prune/ensure 那几处同一口径）：DAO 是 `order by updatedAt desc
                     // limit :limit`，要的少了就把最久没动过的角色静默截掉，而每分配一章都可能多建几条。
                     bookKnowledgeGateway.getCharacterProfiles(bookUrl, 500)
@@ -152,6 +154,7 @@ class BookVoiceCastingViewModel(
                 name = voice.displayName,
                 engineType = voice.engineType,
                 engineName = engineNames[voice.id] ?: voice.engineId,
+                poolNames = voicePools[voice.id].orEmpty().toList().toImmutableList(),
                 selectable = voice.available && voice.enabled,
             )
         }.sortedWith(

@@ -10,6 +10,7 @@ import io.legado.app.domain.gateway.BookKnowledgeGateway
 import io.legado.app.data.repository.SceneMediaRepository
 import io.legado.app.help.readaloud.cast.CastProfileMirror
 import io.legado.app.help.readaloud.cast.BookCastStore
+import io.legado.app.help.readaloud.cast.VoicePoolStore
 import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.model.readaloud.BookVoiceBinding
 import io.legado.app.domain.usecase.IdentifyBookCharactersUseCase
@@ -57,6 +58,7 @@ class BookCharacterListViewModel(
     private var castRowsById: Map<String, BookCastStore.BookCharacterRow> = emptyMap()
     private var voiceNamesByCharacter: Map<String, String> = emptyMap()
     private var identifiedCandidates: List<IdentifyBookCharactersUseCase.Candidate> = emptyList()
+    private var knowledgeSynchronized = false
 
     init {
         load()
@@ -130,12 +132,16 @@ class BookCharacterListViewModel(
     private fun load() {
         val state = _uiState.value
         viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+                _uiState.update { it.copy(isLoading = true) }
             try {
                 allProfiles = withContext(Dispatchers.IO) {
-                    sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
-                    // 配音角色与官方人物是同一批人：只有 cast_characters 行的老角色先补档案再列
-                    CastProfileMirror.backfillAll(state.bookUrl)
+                    val shouldSynchronize = !knowledgeSynchronized
+                    if (shouldSynchronize) {
+                        sceneMediaRepository.syncKnowledgeModels(state.bookUrl)
+                        // 配音角色与官方人物是同一批人：只有 cast_characters 行的老角色先补档案再列
+                        CastProfileMirror.backfillAll(state.bookUrl)
+                        knowledgeSynchronized = true
+                    }
                     val loaded = bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500).toMutableList()
                     if (loaded.none { it.name == "旁白" }) {
                         val narrator = BookCharacterProfile(
@@ -151,14 +157,26 @@ class BookCharacterListViewModel(
                     }
                     val rows = BookCastStore.rowsForBook(state.bookUrl).associateBy { it.id }
                     castRowsById = rows
-                    ensureAutomaticRoles(loaded, rows)
+                    if (shouldSynchronize) {
+                        // Role assignment is a one-time backfill. Re-running it on every resume
+                        // can rewrite stale profiles while the user is only browsing the list.
+                        ensureAutomaticRoles(loaded, rows)
+                    }
                     bookKnowledgeGateway.getCharacterProfiles(state.bookUrl, 500).filterNot { isNonCharacterKnowledgeName(it.name) }
                 }
                 val voices = withContext(Dispatchers.IO) { voiceGateway.getEnabledVoices() }
+                val voicePools = withContext(Dispatchers.IO) { VoicePoolStore.voicePoolMap() }
                 val bindings = withContext(Dispatchers.IO) { voiceGateway.getBindings(state.bookUrl) }
                 voiceNamesByCharacter = bindings.filter { it.subjectType == BookVoiceBinding.SUBJECT_CHARACTER }
                     .associate { it.subjectId to (voices.firstOrNull { voice -> voice.id == it.voiceId }?.displayName.orEmpty()) }
-                _uiState.update { it.copy(voiceOptions = voices.map { voice -> CharacterVoiceOptionUi(voice.id, voice.displayName, bindings.any { it.voiceId == voice.id }) }.toImmutableList()) }
+                _uiState.update { it.copy(voiceOptions = voices.map { voice ->
+                    CharacterVoiceOptionUi(
+                        id = voice.id,
+                        name = voice.displayName,
+                        poolNames = voicePools[voice.id].orEmpty().toList().toImmutableList(),
+                        selected = bindings.any { it.voiceId == voice.id },
+                    )
+                }.toImmutableList()) }
                 applyFilter()
             } catch (e: CancellationException) {
                 throw e

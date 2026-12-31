@@ -68,8 +68,8 @@ import io.legado.app.ui.widget.components.card.TextCard
 import io.legado.app.ui.widget.components.checkBox.CheckboxItem
 import io.legado.app.ui.widget.components.icon.AppIcon
 import io.legado.app.ui.widget.components.progressIndicator.AppCircularProgressIndicator
-import io.legado.app.ui.widget.components.tabRow.AppTabRow
 import io.legado.app.ui.widget.components.text.AnimatedTextLine
+import io.legado.app.ui.widget.components.settingItem.TinyClickableSettingItem
 import io.legado.app.ui.widget.components.topbar.GlassMediumFlexibleTopAppBar
 import io.legado.app.ui.widget.components.topbar.GlassTopAppBarDefaults
 import io.legado.app.ui.widget.components.topbar.TopBarActionButton
@@ -91,20 +91,6 @@ fun BookCharacterListScreen(
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-
-    val roleFilterLabels = remember {
-        listOf(
-            "" to R.string.knowledge_type_all,
-            BookCharacterProfile.ROLE_MALE_LEAD to R.string.role_male_lead,
-            BookCharacterProfile.ROLE_FEMALE_LEAD to R.string.role_female_lead,
-            BookCharacterProfile.ROLE_MALE_SUPPORTING to R.string.role_male_supporting,
-            BookCharacterProfile.ROLE_FEMALE_SUPPORTING to R.string.role_female_supporting,
-            BookCharacterProfile.ROLE_PASSERBY to R.string.role_passerby,
-        )
-    }
-    val tabTitles = roleFilterLabels.map { stringResource(it.second) }
-    val selectedTabIndex =
-        roleFilterLabels.indexOfFirst { it.first == state.roleFilter }.coerceAtLeast(0)
 
     LaunchedEffect(effects) {
         effects.collectLatest { effect ->
@@ -146,15 +132,6 @@ fun BookCharacterListScreen(
                     )
                 },
                 scrollBehavior = scrollBehavior,
-                bottomContent = {
-                    AppTabRow(
-                        tabTitles = tabTitles,
-                        selectedTabIndex = selectedTabIndex,
-                        onTabSelected = { index ->
-                            onIntent(CharacterListIntent.SetRoleFilter(roleFilterLabels[index].first))
-                        }
-                    )
-                }
             )
         },
         floatingActionButton = {
@@ -336,6 +313,16 @@ private fun CharacterListContent(
     modifier: Modifier = Modifier,
     paddingValues: PaddingValues
 ) {
+    val groups = listOf(
+        BookCharacterProfile.ROLE_MALE_LEAD to stringResource(R.string.role_male_lead),
+        BookCharacterProfile.ROLE_FEMALE_LEAD to stringResource(R.string.role_female_lead),
+        BookCharacterProfile.ROLE_MALE_SUPPORTING to stringResource(R.string.role_male_supporting),
+        BookCharacterProfile.ROLE_FEMALE_SUPPORTING to stringResource(R.string.role_female_supporting),
+        BookCharacterProfile.ROLE_PASSERBY to stringResource(R.string.role_passerby),
+    )
+    var expandedGroups by remember {
+        mutableStateOf(setOf(BookCharacterProfile.ROLE_MALE_LEAD, BookCharacterProfile.ROLE_FEMALE_LEAD))
+    }
     LazyColumn(
         modifier = modifier,
         contentPadding = adaptiveContentPadding(
@@ -385,16 +372,31 @@ private fun CharacterListContent(
                 }
             }
         }
-        items(
-            items = state.characters,
-            key = { it.id },
-        ) { character ->
-            CharacterListItem(
-                character = character,
-                voiceOptions = state.voiceOptions,
-                onVoiceSelected = { voiceId -> onIntent(CharacterListIntent.SetCharacterVoice(character.id, voiceId)) },
-                onClick = { onIntent(CharacterListIntent.OpenCharacter(character.id)) },
-            )
+        groups.forEach { (role, label) ->
+            val members = state.characters.filter { profile ->
+                if (role == BookCharacterProfile.ROLE_PASSERBY) {
+                    profile.role.isBlank() || profile.role == role
+                } else profile.role == role
+            }
+            if (members.isNotEmpty()) {
+                item(key = "character-group:$role") {
+                    TinyClickableSettingItem(
+                        title = label,
+                        description = "${members.size} 人物 · ${if (role in expandedGroups) "收起" else "展开"}",
+                        onClick = {
+                            expandedGroups = if (role in expandedGroups) expandedGroups - role else expandedGroups + role
+                        },
+                    )
+                }
+                if (role in expandedGroups) items(members, key = { it.id }) { character ->
+                    CharacterListItem(
+                        character = character,
+                        voiceOptions = state.voiceOptions,
+                        onVoiceSelected = { voiceId -> onIntent(CharacterListIntent.SetCharacterVoice(character.id, voiceId)) },
+                        onClick = { onIntent(CharacterListIntent.OpenCharacter(character.id)) },
+                    )
+                }
+            }
         }
     }
 }
@@ -488,12 +490,21 @@ private fun CharacterListItem(
                 Box {
                     TextButton(onClick = { voiceMenuExpanded = true }) { Text(character.voiceName.ifBlank { "选择音色" }) }
                     DropdownMenu(expanded = voiceMenuExpanded, onDismissRequest = { voiceMenuExpanded = false }) {
-                        voiceOptions.forEach { voice ->
-                            DropdownMenuItem(
-                                text = { Text(voice.name) },
-                                onClick = { voiceMenuExpanded = false; onVoiceSelected(voice.id) },
-                            )
-                        }
+                        voiceOptions.groupBy { it.poolNames.firstOrNull().orEmpty().ifBlank { "未分组" } }
+                            .toSortedMap()
+                            .forEach { (poolName, poolVoices) ->
+                                DropdownMenuItem(
+                                    text = { Text("【$poolName】") },
+                                    enabled = false,
+                                    onClick = {},
+                                )
+                                poolVoices.forEach { voice ->
+                                    DropdownMenuItem(
+                                        text = { Text(voice.name) },
+                                        onClick = { voiceMenuExpanded = false; onVoiceSelected(voice.id) },
+                                    )
+                                }
+                            }
                     }
                 }
                 if (expanded) {

@@ -97,6 +97,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.java.KoinJavaComponent.get
 import splitties.init.appCtx
 import splitties.systemservices.audioManager
@@ -673,23 +674,33 @@ abstract class BaseReadAloudService : BaseService(),
         if (!multiSpeakerOn && !regexOn) return emptyList()
         val prepareSpeechPlan: PrepareChapterSpeechPlanUseCase =
             get(PrepareChapterSpeechPlanUseCase::class.java)
+        val speechAnalysisMode = if (multiSpeakerOn) {
+            SpeechAnalysisMode.fromStorage(ReadConfig.speechAnalysisMode)
+        } else {
+            SpeechAnalysisMode.Rule
+        }
         val plan = runCatching {
-            prepareSpeechPlan(
-                bookUrl = bookUrl,
-                chapterIndex = chapterIndex,
-                paragraphs = paragraphs,
-                analysisMode = if (multiSpeakerOn) {
-                    SpeechAnalysisMode.fromStorage(ReadConfig.speechAnalysisMode)
-                } else {
-                    SpeechAnalysisMode.Rule
-                },
-                analysisReasoningLevel = AiReasoningLevel.fromStorage(
-                    ReadConfig.speechAnalysisReasoningLevel,
-                    AiReasoningLevel.OFF,
-                ),
-                useMultiSpeaker = multiSpeakerOn,
-                policy = splitPolicy,
-            )
+            val resolved = withTimeoutOrNull(
+                if (speechAnalysisMode == SpeechAnalysisMode.Rule) 8_000L else 4_000L,
+            ) {
+                prepareSpeechPlan(
+                    bookUrl = bookUrl,
+                    chapterIndex = chapterIndex,
+                    paragraphs = paragraphs,
+                    analysisMode = speechAnalysisMode,
+                    analysisReasoningLevel = AiReasoningLevel.fromStorage(
+                        ReadConfig.speechAnalysisReasoningLevel,
+                        AiReasoningLevel.OFF,
+                    ),
+                    useMultiSpeaker = multiSpeakerOn,
+                    currentEngineId = ReadAloud.coordinatorDefaultEngineId,
+                    policy = splitPolicy,
+                )
+            }
+            if (resolved == null) {
+                AppLog.put("多角色朗读计划超时，当前章节先按普通朗读继续")
+                emptyList()
+            } else resolved
         }.onFailure {
             AppLog.put("生成多角色朗读计划失败，使用原朗读方式\n${it.localizedMessage}", it)
         }.getOrDefault(emptyList())

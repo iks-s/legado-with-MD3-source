@@ -27,6 +27,7 @@ class PrepareChapterSpeechPlanUseCase(
         chapterIndex: Int,
         paragraphs: List<CanonicalSpeechParagraph>,
         preferredDefaultVoiceId: String? = null,
+        currentEngineId: String? = null,
         analysisMode: SpeechAnalysisMode = SpeechAnalysisMode.Rule,
         analysisReasoningLevel: AiReasoningLevel = AiReasoningLevel.OFF,
         useMultiSpeaker: Boolean = true,
@@ -83,6 +84,7 @@ class PrepareChapterSpeechPlanUseCase(
             bookUrl = bookUrl,
             segments = resolved.segments,
             preferredDefaultVoiceId = preferredDefaultVoiceId,
+            currentEngineId = currentEngineId,
             characterPerformances = resolved.characterPerformances.associateBy { it.characterId },
             useMultiSpeaker = useMultiSpeaker,
         )

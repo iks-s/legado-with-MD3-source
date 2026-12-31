@@ -61,6 +61,7 @@ data class VoiceOptionUi(
     val engineType: String,
     /** 引擎显示名（查不到时退回原始 engineId）。 */
     val engineName: String,
+    val poolNames: ImmutableList<String> = persistentListOf(),
     val selectable: Boolean,
 )
 

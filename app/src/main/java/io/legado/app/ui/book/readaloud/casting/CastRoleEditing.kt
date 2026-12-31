@@ -157,9 +157,13 @@ fun CastRoleEditorPanel(
     }
     var expandedRow by remember(item.subjectId) { mutableStateOf<String?>(null) }
     val voiceOptions = remember(data.voices, pool) {
-        data.voices
-            .filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
-            .map { CastOption(it.id, it.displayName) }
+        val voices = data.voices.filter { pool.isBlank() || it.poolNames.contains(pool.trim()) }
+        voices.groupBy { it.poolNames.firstOrNull().orEmpty().ifBlank { "未分组" } }
+            .toSortedMap()
+            .flatMap { (poolName, members) ->
+                listOf(CastOption("__pool__$poolName", "【$poolName】")) +
+                    members.map { CastOption(it.id, it.displayName) }
+            }
     }
     Column(
         modifier = Modifier
@@ -218,8 +222,10 @@ fun CastRoleEditorPanel(
                     expanded = expandedRow == "voice",
                     onValueChange = { voiceQuery = it },
                     onSelected = {
-                        voiceId = it.key
-                        voiceQuery = it.label
+                        if (!it.key.startsWith("__pool__")) {
+                            voiceId = it.key
+                            voiceQuery = it.label
+                        }
                     },
                     onExpand = { open -> expandedRow = if (open) "voice" else null },
                 ),
@@ -295,13 +301,19 @@ fun CastNarratorEditorPanel(
     var expandedRow by remember(item.subjectId) { mutableStateOf<String?>(null) }
     val defaultLabel = stringResource(R.string.cast_narrator_voice_default)
     val options = remember(voices, defaultLabel) {
-        listOf(CastOption("", defaultLabel)) +
-            voices.filter { it.selectable }.map { voice ->
-                CastOption(
-                    voice.id,
-                    listOf(voice.name, voice.engineName)
-                        .filter(String::isNotBlank).joinToString(" · "),
-                )
+        val selectable = voices.filter { it.selectable }
+        listOf(CastOption("", defaultLabel)) + selectable
+            .groupBy { it.poolNames.firstOrNull().orEmpty().ifBlank { "未分组" } }
+            .toSortedMap()
+            .flatMap { (poolName, members) ->
+                listOf(CastOption("__pool__$poolName", "【$poolName】")) +
+                    members.map { voice ->
+                        CastOption(
+                            voice.id,
+                            listOf(voice.name, voice.engineName)
+                                .filter(String::isNotBlank).joinToString(" · "),
+                        )
+                    }
             }
     }
     Column(
@@ -321,8 +333,10 @@ fun CastNarratorEditorPanel(
                     expanded = expandedRow == "voice",
                     onValueChange = { voiceQuery = it },
                     onSelected = {
-                        voiceId = it.key
-                        voiceQuery = it.label
+                        if (!it.key.startsWith("__pool__")) {
+                            voiceId = it.key
+                            voiceQuery = it.label
+                        }
                     },
                     onExpand = { open -> expandedRow = if (open) "voice" else null },
                 ),

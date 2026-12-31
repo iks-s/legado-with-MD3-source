@@ -47,6 +47,7 @@ class BuildSpeechPlanUseCase(
         bookUrl: String,
         segments: List<ChapterSpeechSegment>,
         preferredDefaultVoiceId: String? = null,
+        currentEngineId: String? = null,
         characterPerformances: Map<String, CharacterPerformanceProfile> = emptyMap(),
         useMultiSpeaker: Boolean = true,
     ): List<SpeechPlanItem> {
@@ -80,7 +81,9 @@ class BuildSpeechPlanUseCase(
                 defaultVoice
             } else {
                 val characterVoice = segment.characterId?.let { characterId ->
-                    val engineSpecific = defaultVoice?.engineId?.let { engineId ->
+                    val activeEngineId = preferredDefaultVoiceId?.let { voicesById[it]?.engineId }
+                        ?: currentEngineId
+                    val engineSpecific = activeEngineId?.takeIf(String::isNotBlank)?.let { engineId ->
                         bindings.voice(
                             BookVoiceBinding.SUBJECT_CHARACTER_ENGINE,
                             "$engineId|$characterId",
@@ -88,7 +91,7 @@ class BuildSpeechPlanUseCase(
                         )
                     }
                     val legacy = bindings.voice(BookVoiceBinding.SUBJECT_CHARACTER, characterId, voicesById)
-                        ?.takeIf { defaultVoice == null || it.engineId == defaultVoice.engineId }
+                        ?.takeIf { activeEngineId.isNullOrBlank() || it.engineId == activeEngineId }
                     engineSpecific ?: legacy
                 } ?: autoMatchedVoice(segment.characterName, voices)
                 val genderFallback = when (performance?.resolvedGender()) {
