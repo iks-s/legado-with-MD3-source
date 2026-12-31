@@ -157,13 +157,14 @@ class CloudTtsViewModel(
         val systemEngineIds = systemEngines.flatMapTo(mutableSetOf()) {
             listOf(it.id, it.sourceId)
         }
-        val cloudEngineIds = engines.mapTo(mutableSetOf()) { it.id }
         val orphaned = savedVoices.filter { voice ->
             voice.engineId.isNotBlank() && when (voice.engineType) {
                 // HTTP 孤儿由数据层按真实源表清理，不使用 combine 的过渡快照删行。
                 ReadAloudVoice.ENGINE_HTTP -> false
 
-                ReadAloudVoice.ENGINE_CLOUD -> voice.engineId !in cloudEngineIds
+                 // Keep cloud voices when the engine list is still loading or was temporarily
+                 // unavailable. Deleting them made imported MiMo clone voices disappear.
+                 ReadAloudVoice.ENGINE_CLOUD -> false
                 ReadAloudVoice.ENGINE_SYSTEM ->
                     systemEngineIds.isNotEmpty() && voice.engineId !in systemEngineIds
 
@@ -1474,7 +1475,7 @@ class CloudTtsViewModel(
                         .filter(String::isNotBlank).joinToString("·")
                         .ifBlank { "未分类" }
                 }.forEach { (groupName, entries) ->
-                    val poolName = "MiMo克隆·$groupName"
+                    val poolName = "MiMo${groupName.replace("·", "").take(8)}"
                     VoicePoolStore.createPool(poolName, "")
                     val pool = VoicePoolStore.listPools().firstOrNull { it.name == poolName }
                     if (pool != null) VoicePoolStore.addMembers(pool.id, entries.map { it.second.id }.toSet())
