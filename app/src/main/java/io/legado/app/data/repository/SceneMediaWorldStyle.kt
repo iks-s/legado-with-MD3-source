@@ -14,7 +14,7 @@ internal data class SceneMediaWorldStyle(
     val genre: String = "",
     /** Optional supplemental book lore; kept separate from the visual art-direction field. */
     val worldPrompt: String = "",
-    /** Concise Chinese art direction shared by every illustration of this book. */
+    /** English, image-ready art direction shared by every illustration of this book. */
     val visualStyle: String = "",
     /** One Chinese sentence so the reader can recognise the style at a glance. */
     val summary: String = "",
@@ -51,8 +51,8 @@ Derive a generic art direction from the book's genre. Reference hints (adapt, do
 - Cultivation / fantasy / sci-fi: coherent world-building materials, energy effects, scale contrast.
 
 Return JSON only:
-{"genre":"short Chinese label","visualStyle":"80-160 Chinese characters describing the book's visual medium,
-palette, lighting, camera language and recurring production design; avoid generic quality slogans and repeated
-rendering tags","summary":"one Chinese sentence for the reader"}
+{"genre":"short label","visualStyle":"English art direction, 80-200 words covering rendering medium,
+palette, lighting, camera language, recurring production design and what to avoid","summary":"one
+Chinese sentence for the reader"}
 Stay inside the supplied excerpt; do not spoil later plot.
 """

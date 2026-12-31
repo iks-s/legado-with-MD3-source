@@ -310,10 +310,6 @@ internal data class SceneMediaComposition(
     val characterPositions: String = "",
     val action: String = "",
     val mood: String = "",
-    val dayPhase: String = "",
-    val eventContext: String = "",
-    val wardrobeEvidence: String = "",
-    val continuityScope: String = "",
 )
 
 @Serializable
