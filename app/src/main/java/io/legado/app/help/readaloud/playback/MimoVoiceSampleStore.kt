@@ -20,6 +20,14 @@ data class MimoVoiceSample(
     val scene: String = "",
 )
 
+data class MimoVoiceMetadata(
+    val name: String,
+    val gender: String,
+    val age: String,
+    val trait: String,
+    val scene: String,
+)
+
 /** Keeps clone references private to the app; only a bounded sample is loaded for each request. */
 class MimoVoiceSampleStore(context: Context) {
     private val appContext = context.applicationContext
@@ -138,6 +146,12 @@ class MimoVoiceSampleStore(context: Context) {
     }
 
     fun read(ref: String): ByteArray? = fileForOrNull(ref)?.takeIf(File::isFile)?.readBytes()
+
+    fun metadataForSampleName(name: String): MimoVoiceMetadata? {
+        val stem = name.substringBeforeLast('.')
+        val entry = catalog[stem] ?: catalog[name] ?: return null
+        return MimoVoiceMetadata(entry.name, entry.gender, entry.age, entry.trait, entry.scene)
+    }
 
     fun delete(ref: String) {
         fileForOrNull(ref)?.delete()
