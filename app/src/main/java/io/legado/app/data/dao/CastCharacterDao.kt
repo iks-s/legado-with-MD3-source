@@ -64,4 +64,7 @@ interface CastCharacterDao {
 
     @Query("DELETE FROM cast_characters WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("UPDATE cast_characters SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }

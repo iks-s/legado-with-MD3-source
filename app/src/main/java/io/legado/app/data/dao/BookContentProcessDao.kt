@@ -57,4 +57,7 @@ interface BookContentProcessDao {
 
     @Query("update book_content_processes set status = ${BookContentProcess.STATUS_DELETED}, updatedAt = :updatedAt where id = :id")
     suspend fun markDeleted(id: String, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("UPDATE book_content_processes SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }

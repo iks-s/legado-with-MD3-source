@@ -67,4 +67,10 @@ interface ChapterSpeechDao {
         deleteChapterSegments(bookUrl, chapterIndex)
         deleteChapterAnalyses(bookUrl, chapterIndex)
     }
+
+    @Query("UPDATE chapter_speech_analysis SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateAnalysisBookUrl(oldBookUrl: String, newBookUrl: String)
+
+    @Query("UPDATE chapter_speech_segments SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateSegmentBookUrl(oldBookUrl: String, newBookUrl: String)
 }

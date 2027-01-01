@@ -140,6 +140,9 @@ interface ChapterRoleAssignmentDao {
         """
     )
     suspend fun getCastRefsForBook(bookUrl: String): List<CastRef>
+
+    @Query("UPDATE chapter_role_assignments SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }
 
 /** countByCharacter 投影行。 */

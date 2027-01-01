@@ -98,4 +98,7 @@ interface ReadAloudVoiceDao {
 
     @Delete
     suspend fun deleteBinding(binding: BookVoiceBindingEntity)
+
+    @Query("UPDATE book_voice_bindings SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBindingBookUrl(oldBookUrl: String, newBookUrl: String)
 }

@@ -14,6 +14,7 @@ import io.legado.app.domain.gateway.OtherSettingsGateway
 import io.legado.app.domain.gateway.ReadSettingsGateway
 import io.legado.app.help.book.BookHelp
 import io.legado.app.help.book.isLocal
+import io.legado.app.help.readaloud.playback.ReadAloudAudioStore
 import io.legado.app.model.ReadBook
 import io.legado.app.model.webBook.WebBook
 import io.legado.app.utils.mapAsync
@@ -122,6 +123,21 @@ class ChangeBookSourceUseCase(
             ReadBook.onChapterListUpdated(newBook, oldBookUrl)
         }
         sceneMediaRepository.migrateBookData(oldBookUrl, newBook.bookUrl)
+        // The knowledge/scene repository copies character cards and images. Move the other
+        // book-scoped rows as well, otherwise source switching leaves voice bindings, cast
+        // assignments, BGM marks and speech analysis attached to the old source URL.
+        database.withTransaction {
+            database.castCharacterDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+            database.chapterRoleAssignmentDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+            database.bookCastMemoryDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+            database.readAloudVoiceDao.migrateBindingBookUrl(oldBookUrl, newBook.bookUrl)
+            database.bgmSceneDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+            database.chapterSpeechDao.migrateAnalysisBookUrl(oldBookUrl, newBook.bookUrl)
+            database.chapterSpeechDao.migrateSegmentBookUrl(oldBookUrl, newBook.bookUrl)
+            database.bookContentProcessDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+            database.readAloudAudioDownloadDao.migrateBookUrl(oldBookUrl, newBook.bookUrl)
+        }
+        ReadAloudAudioStore.migrateBook(oldBookUrl, newBook.bookUrl)
         return ChangeBookSourceResult(oldBookUrl, newBook)
     }
 

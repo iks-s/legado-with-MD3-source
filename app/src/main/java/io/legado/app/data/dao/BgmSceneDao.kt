@@ -48,4 +48,7 @@ interface BgmSceneDao {
         poolNames: List<String>,
         now: Long = System.currentTimeMillis(),
     )
+
+    @Query("UPDATE bgm_scene_marks SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }

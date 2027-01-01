@@ -16,4 +16,7 @@ interface BookCastMemoryDao {
 
     @Query("DELETE FROM book_cast_memory WHERE bookUrl = :bookUrl")
     suspend fun delete(bookUrl: String)
+
+    @Query("UPDATE book_cast_memory SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }

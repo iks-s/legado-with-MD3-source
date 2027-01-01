@@ -93,6 +93,16 @@ object ReadAloudAudioStore {
         "readAloudAudio".plus(File.separator).plus(MD5Utils.md5Encode16(bookUrl)),
     )
 
+    /** Keep downloaded narration audio when a book changes source URL. */
+    fun migrateBook(oldBookUrl: String, newBookUrl: String) {
+        if (oldBookUrl == newBookUrl) return
+        val source = dirOf(oldBookUrl)
+        val target = dirOf(newBookUrl)
+        if (!source.isDirectory || target.exists()) return
+        target.parentFile?.mkdirs()
+        runCatching { source.renameTo(target) }
+    }
+
     /** 这一句已经下载好的音频；没有、半截文件、无声占位都返回 null。 */
     fun downloadedFile(bookUrl: String?, fileName: String): File? {
         if (bookUrl.isNullOrEmpty()) return null

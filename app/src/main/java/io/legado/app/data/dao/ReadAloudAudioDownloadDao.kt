@@ -52,4 +52,7 @@ interface ReadAloudAudioDownloadDao {
 
     @Query("DELETE FROM read_aloud_audio_downloads WHERE bookUrl = :bookUrl")
     suspend fun deleteForBook(bookUrl: String)
+
+    @Query("UPDATE read_aloud_audio_downloads SET bookUrl = :newBookUrl WHERE bookUrl = :oldBookUrl")
+    suspend fun migrateBookUrl(oldBookUrl: String, newBookUrl: String)
 }
