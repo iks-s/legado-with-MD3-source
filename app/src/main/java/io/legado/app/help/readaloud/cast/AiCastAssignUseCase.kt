@@ -99,7 +99,10 @@ class AiCastAssignUseCase(
         currentCoroutineContext().ensureActive()
         if (!automatic) AiCastAutoStore.update { it.copy(presetId = presetId) }
         val toc = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) }
-        if (toc.isEmpty()) return@withLock Result.failure(IllegalStateException("目录为空"))
+        // A reader can start the auto-cast worker before the source has finished loading its
+        // chapter list. An empty TOC is a transient no-op, not an exception that should escape
+        // through ReadAloudAutoCast.getOrThrow() and crash the main coroutine.
+        if (toc.isEmpty()) return@withLock Result.success(0)
         val plan = castChapterPlan(toc.size, startChapter, chapterCount, endChapter, onlyChapters)
         if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size

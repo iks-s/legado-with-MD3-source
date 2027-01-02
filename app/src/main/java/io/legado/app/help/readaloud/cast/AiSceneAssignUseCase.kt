@@ -64,7 +64,7 @@ class AiSceneAssignUseCase(
         onStream: suspend (AiCastStream) -> Unit = { },
     ): Result<Int> = assignmentMutex.withLock {
         val toc = withContext(Dispatchers.IO) { appDb.bookChapterDao.getChapterList(book.bookUrl) }
-        if (toc.isEmpty()) return@withLock Result.failure(IllegalStateException("目录为空"))
+        if (toc.isEmpty()) return@withLock Result.success(0)
         val plan = castChapterPlan(toc.size, startChapter, chapterCount, endChapter, onlyChapters)
         if (plan.isEmpty()) return@withLock Result.success(0)
         val total = plan.size
