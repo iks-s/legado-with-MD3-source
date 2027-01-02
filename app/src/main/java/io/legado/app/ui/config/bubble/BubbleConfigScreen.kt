@@ -345,7 +345,7 @@ private fun BubbleThumb(
         initialValue = null,
         key1 = entry.dirName,
         key2 = config.updatedAt,
-        key3 = config.svgTemplate,
+        key3 = config.svgTemplate.hashCode() to config.svgTemplate.length,
         key4 = isNight,
     ) {
         value = previewCache.load(entry = entry, sidePx = 132, isNightTheme = isNight)
@@ -485,17 +485,30 @@ private fun BubbleEditSheet(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                AppTextFieldSurface(
-                    value = config.svgTemplate,
-                    onValueChange = { onConfigChange(config.copy(svgTemplate = it)) },
-                    label = stringResource(R.string.bubble_svg_template),
-                    minLines = 4,
-                    maxLines = 8,
-                    modifier = Modifier.weight(1f),
-                )
-                androidx.compose.material3.TextButton(onClick = onPickSvgTemplate) {
-                    AppText("上传 SVG")
+            if (config.svgTemplate.length > 16_000) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    AppText(
+                        text = "已上传 SVG（${config.svgTemplate.length / 1024} KB），为避免界面卡顿不在文本框中展开。",
+                        color = LegadoTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    )
+                    androidx.compose.material3.TextButton(onClick = onPickSvgTemplate) {
+                        AppText("重新上传 SVG")
+                    }
+                }
+            } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppTextFieldSurface(
+                        value = config.svgTemplate,
+                        onValueChange = { onConfigChange(config.copy(svgTemplate = it)) },
+                        label = stringResource(R.string.bubble_svg_template),
+                        minLines = 4,
+                        maxLines = 8,
+                        modifier = Modifier.weight(1f),
+                    )
+                    androidx.compose.material3.TextButton(onClick = onPickSvgTemplate) {
+                        AppText("上传 SVG")
+                    }
                 }
             }
 
