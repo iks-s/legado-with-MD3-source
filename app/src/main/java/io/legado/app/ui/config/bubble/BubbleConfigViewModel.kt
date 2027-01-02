@@ -129,10 +129,10 @@ class BubbleConfigViewModel : ViewModel() {
                     appCtx.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
                         ?.toString(Charsets.UTF_8) ?: error("无法读取 SVG 文件")
                 }
-                require(text.trimStart().startsWith("<svg", ignoreCase = true)) { "所选文件不是 SVG" }
-                require(text.length <= 1_000_000) { "SVG 文件过大，请控制在 1 MB 以内" }
+                require(Regex("(?is)<svg\\b").containsMatchIn(text)) { "所选文件不是 SVG" }
+                require(text.length <= 2_000_000) { "SVG 文件过大，请控制在 2 MB 以内" }
                 val editor = _uiState.value.editor ?: error("编辑器已关闭")
-                _uiState.update { it.copy(editor = editor.copy(config = editor.config.copy(svgTemplate = text))) }
+                _uiState.update { it.copy(editor = editor.copy(config = editor.config.copy(svgTemplate = text, overlayNumber = true))) }
             }.onFailure { emitError(it) }
         }
     }

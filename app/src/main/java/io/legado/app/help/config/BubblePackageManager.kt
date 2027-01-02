@@ -365,7 +365,7 @@ object BubblePackageManager {
 
     private fun readImportedConfig(file: File, resourceRoot: File? = null): Config {
         require(file.isFile) { "bubble package manifest is missing" }
-        require(file.length() in 1..512L * 1024L) { "bubble package manifest is empty or too large" }
+        require(file.length() in 1..2L * 1024L * 1024L) { "bubble package manifest is empty or too large" }
         val raw = GSON.fromJsonObject<Config>(file.readText()).getOrThrow()
         return validateImportedConfig(raw, resourceRoot)
     }
@@ -373,7 +373,7 @@ object BubblePackageManager {
     private fun validateImportedConfig(config: Config, resourceRoot: File? = null): Config {
         val normalized = normalizeConfig(config)
         require(normalized.name.length <= 200) { "bubble package name is too long" }
-        require(normalized.svgTemplate.length <= 512 * 1024) { "bubble SVG template is too large" }
+        require(normalized.svgTemplate.length <= 2 * 1024 * 1024) { "bubble SVG template is too large" }
         BubbleSvgPolicy.validate(normalized.svgTemplate)
         if (resourceRoot == null) return normalized
         val resources = PackageResourcePolicy.validateFiles(resourceRoot, normalized.resources)
