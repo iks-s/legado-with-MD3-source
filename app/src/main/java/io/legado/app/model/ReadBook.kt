@@ -1385,7 +1385,14 @@ object ReadBook : CoroutineScope by MainScope(), KoinComponent {
 
     private fun scheduleChapterCacheCleanup(chapterIndex: Int) {
         val currentBook = book ?: return
-        val retainBefore = readSettingsGateway.currentSettings.cacheRetainBeforeChapter
+        val readSettings = readSettingsGateway.currentSettings
+        // Never evict chapters that the user explicitly asked us to prefetch backwards. Without
+        // this floor, moving forward first runs the cache cleanup and moving back immediately
+        // fetches the previous chapter from the source again, charging the source twice.
+        val retainBefore = maxOf(
+            readSettings.cacheRetainBeforeChapter,
+            readSettings.preDownloadNumPrev,
+        )
         if (retainBefore <= 0) return
         cacheCleanupJob?.cancel()
         cacheCleanupJob = ioScope.launch {
