@@ -481,7 +481,7 @@ open class MainActivity : BaseComposeActivity(), AudioPlay.CallBack {
             //自动更新书籍
             val isAutoRefreshedBook = savedInstanceState?.getBoolean("isAutoRefreshedBook") ?: false
             if (otherSettingsGateway.currentSettings.autoRefresh && !isAutoRefreshedBook) {
-                viewModel.upAllBookToc()
+                viewModel.upAllBookToc(automatic = true)
             }
         }
 

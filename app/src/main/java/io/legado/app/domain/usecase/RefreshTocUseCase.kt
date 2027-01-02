@@ -21,6 +21,7 @@ class RefreshTocUseCase(
 ) {
     suspend fun execute(
         bookUrl: String,
+        refreshRemote: Boolean = true,
         onSuccess: suspend (BookSource, Book) -> Unit = { _, _ -> }
     ): Result<Unit> = kotlin.runCatching {
         val book = bookRepository.getBook(bookUrl) ?: throw Exception("Book not found")
@@ -34,12 +35,23 @@ class RefreshTocUseCase(
         }
 
         val oldBook = book.copy()
-        if (book.tocUrl.isBlank()) {
-            WebBook.getBookInfoAwait(source, book)
+        val toc = if (refreshRemote) {
+            if (book.tocUrl.isBlank()) {
+                WebBook.getBookInfoAwait(source, book)
+            } else {
+                WebBook.runPreUpdateJs(source, book)
+            }
+            WebBook.getChapterListAwait(source, book).getOrThrow()
         } else {
-            WebBook.runPreUpdateJs(source, book)
+            // Automatic startup refresh must not consume source requests for an already cached
+            // chapter list. Downstream local image/role processing still receives onSuccess.
+            bookRepository.getChapters(bookUrl)
         }
-        val toc = WebBook.getChapterListAwait(source, book).getOrThrow()
+        if (toc.isEmpty()) return@runCatching Unit
+        if (!refreshRemote) {
+            onSuccess(source, book)
+            return@runCatching Unit
+        }
         book.sync(oldBook)
         book.removeType(BookType.updateError)
         applyTagGroupRulesForBook(book)

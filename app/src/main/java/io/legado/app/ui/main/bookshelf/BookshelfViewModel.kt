@@ -167,6 +167,7 @@ class BookshelfViewModel(
     private val updateQueueLock = Any()
     private val waitUpTocBooks = LinkedList<String>()
     private val onUpTocBooks = ConcurrentHashMap.newKeySet<String>()
+    private val localOnlyRefreshBooks = ConcurrentHashMap.newKeySet<String>()
     private val updatingBooksFlow = MutableStateFlow<Set<String>>(emptySet())
     private val upBooksCountFlow = MutableStateFlow(0)
     private var upTocJob: Job? = null
@@ -843,7 +844,7 @@ class BookshelfViewModel(
         viewModelScope.launch {
             isInitialLoadingFlow.filter { !it }.collect {
                 if (bookshelfSettings.value.autoRefreshBook) {
-                    upAllBookToc()
+                    upAllBookToc(automatic = true)
                 }
             }
         }
@@ -1304,8 +1305,14 @@ class BookshelfViewModel(
         _scrollTrigger.tryEmit(Unit)
     }
     fun upAllBookToc() {
+        upAllBookToc(automatic = false)
+    }
+
+    fun upAllBookToc(automatic: Boolean) {
         execute {
-            addToWaitUp(bookRepository.getHasUpdateBooks())
+            val books = bookRepository.getHasUpdateBooks()
+            if (automatic) localOnlyRefreshBooks.addAll(books.map { it.bookUrl })
+            addToWaitUp(books)
         }
     }
 
@@ -1428,7 +1435,8 @@ class BookshelfViewModel(
     }
 
     private suspend fun updateToc(bookUrl: String) {
-        refreshTocUseCase.execute(bookUrl) { source, book ->
+        val refreshRemote = !localOnlyRefreshBooks.remove(bookUrl)
+        refreshTocUseCase.execute(bookUrl, refreshRemote = refreshRemote) { source, book ->
             addDownload(source, book)
         }
     }
