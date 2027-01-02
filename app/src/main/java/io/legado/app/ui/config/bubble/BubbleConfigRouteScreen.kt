@@ -29,6 +29,11 @@ fun BubbleConfigRouteScreen(
     ) { uri ->
         uri?.let { viewModel.onIntent(BubbleConfigIntent.Import(it.toString())) }
     }
+    val svgLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let { viewModel.onIntent(BubbleConfigIntent.ImportSvgTemplate(it.toString())) }
+    }
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
@@ -60,5 +65,6 @@ fun BubbleConfigRouteScreen(
             pendingExport = entry
             exportLauncher.launch("${entry.dirName}.zip")
         },
+        onPickSvgTemplate = { svgLauncher.launch(arrayOf("image/svg+xml", "text/plain", "*/*")) },
     )
 }

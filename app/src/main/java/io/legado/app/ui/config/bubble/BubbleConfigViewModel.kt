@@ -39,6 +39,7 @@ class BubbleConfigViewModel : ViewModel() {
             is BubbleConfigIntent.Delete -> deleteEntry(intent.entry)
             is BubbleConfigIntent.Export -> exportEntry(intent.entry, intent.targetUri)
             is BubbleConfigIntent.Import -> importEntry(intent.uri)
+            is BubbleConfigIntent.ImportSvgTemplate -> importSvgTemplate(intent.uri)
             is BubbleConfigIntent.ForceSoftwareChanged -> setForceSoftware(intent.enabled)
             BubbleConfigIntent.StartCreate -> startCreate()
             is BubbleConfigIntent.StartEdit -> startEdit(intent.entry)
@@ -117,6 +118,21 @@ class BubbleConfigViewModel : ViewModel() {
             }.onSuccess { entry ->
                 refresh()
                 _effects.tryEmit(BubbleConfigEffect.Message("已导入「${entry.config.name}」"))
+            }.onFailure { emitError(it) }
+        }
+    }
+
+    private fun importSvgTemplate(uri: String) {
+        viewModelScope.launch {
+            runCatching {
+                val text = withContext(Dispatchers.IO) {
+                    appCtx.contentResolver.openInputStream(Uri.parse(uri))?.use { it.readBytes() }
+                        ?.toString(Charsets.UTF_8) ?: error("无法读取 SVG 文件")
+                }
+                require(text.trimStart().startsWith("<svg", ignoreCase = true)) { "所选文件不是 SVG" }
+                require(text.length <= 1_000_000) { "SVG 文件过大，请控制在 1 MB 以内" }
+                val editor = _uiState.value.editor ?: error("编辑器已关闭")
+                _uiState.update { it.copy(editor = editor.copy(config = editor.config.copy(svgTemplate = text))) }
             }.onFailure { emitError(it) }
         }
     }

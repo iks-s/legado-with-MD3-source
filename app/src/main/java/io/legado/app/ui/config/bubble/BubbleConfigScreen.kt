@@ -84,6 +84,7 @@ fun BubbleConfigScreen(
     onBackClick: () -> Unit,
     onImportZip: (Array<String>) -> Unit,
     onExportZip: (BubblePackageManager.Entry) -> Unit,
+    onPickSvgTemplate: () -> Unit,
 ) {
     val scrollBehavior = GlassTopAppBarDefaults.defaultScrollBehavior()
     val previewCache = remember { BubblePreviewCache() }
@@ -191,6 +192,7 @@ fun BubbleConfigScreen(
             onConfigChange = { onIntent(BubbleConfigIntent.UpdateDraft(it)) },
             onDismiss = { onIntent(BubbleConfigIntent.DismissEditor) },
             onConfirm = { onIntent(BubbleConfigIntent.SaveDraft) },
+            onPickSvgTemplate = onPickSvgTemplate,
         )
     }
 
@@ -399,6 +401,7 @@ private fun BubbleEditSheet(
     onConfigChange: (BubblePackageManager.Config) -> Unit,
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
+    onPickSvgTemplate: () -> Unit,
 ) {
     val config = state.config
     var pickerSlot by remember { mutableStateOf<BubbleColorSlot?>(null) }
@@ -482,14 +485,19 @@ private fun BubbleEditSheet(
             )
 
             Spacer(modifier = Modifier.height(8.dp))
-            AppTextFieldSurface(
-                value = config.svgTemplate,
-                onValueChange = { onConfigChange(config.copy(svgTemplate = it)) },
-                label = stringResource(R.string.bubble_svg_template),
-                minLines = 4,
-                maxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                AppTextFieldSurface(
+                    value = config.svgTemplate,
+                    onValueChange = { onConfigChange(config.copy(svgTemplate = it)) },
+                    label = stringResource(R.string.bubble_svg_template),
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.weight(1f),
+                )
+                androidx.compose.material3.TextButton(onClick = onPickSvgTemplate) {
+                    AppText("上传 SVG")
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
             Box(

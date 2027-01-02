@@ -29,6 +29,7 @@ sealed interface BubbleConfigIntent {
     data class Delete(val entry: BubblePackageManager.Entry) : BubbleConfigIntent
     data class Export(val entry: BubblePackageManager.Entry, val targetUri: String) : BubbleConfigIntent
     data class Import(val uri: String) : BubbleConfigIntent
+    data class ImportSvgTemplate(val uri: String) : BubbleConfigIntent
     data class ForceSoftwareChanged(val enabled: Boolean) : BubbleConfigIntent
     data object StartCreate : BubbleConfigIntent
     data class StartEdit(val entry: BubblePackageManager.Entry) : BubbleConfigIntent
