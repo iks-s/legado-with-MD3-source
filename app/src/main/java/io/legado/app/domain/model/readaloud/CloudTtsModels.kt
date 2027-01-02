@@ -105,6 +105,7 @@ val CloudTtsProviderType.profile: CloudTtsProviderProfile
             defaultModel = "s2.1-pro",
             modelOptions = listOf(
                 "s2.1-pro",
+                "s2.1-pro-free",
                 "s2-pro",
                 "drama-3",
                 "s3-pro",

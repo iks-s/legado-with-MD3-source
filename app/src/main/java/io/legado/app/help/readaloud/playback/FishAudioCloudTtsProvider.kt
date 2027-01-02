@@ -152,9 +152,6 @@ internal class FishAudioCloudTtsProvider(
         require(format in FORMATS) { "Fish Audio 不支持音频格式：$format" }
 
         val model = engine.model.trim().ifBlank { DEFAULT_MODEL }
-        require(model != RETIRED_FREE_MODEL) {
-            "Fish Audio 已停止 s2.1-pro-free，请在引擎编辑器中选择并保存付费模型 s2.1-pro"
-        }
         val options = BreezeCloudTtsOptions.parseJsonObjectOrNull(engine.optionsJson)
         val referenceId = BreezeCloudTtsOptions.normalizeVoiceIdToken(request.voiceId)
             .takeIf { it.isNotBlank() && it != DEFAULT_VOICE_ID }
@@ -398,7 +395,6 @@ internal class FishAudioCloudTtsProvider(
     internal companion object {
         const val DEFAULT_BASE_URL = "https://api.fish.audio"
         const val DEFAULT_MODEL = "s2.1-pro"
-        const val RETIRED_FREE_MODEL = "s2.1-pro-free"
         const val DEFAULT_VOICE_ID = "__fish_default__"
         private const val DEFAULT_SAMPLE_RATE = 44_100
         private const val OPUS_SAMPLE_RATE = 48_000

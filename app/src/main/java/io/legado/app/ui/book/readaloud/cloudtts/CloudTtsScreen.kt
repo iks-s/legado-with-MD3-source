@@ -1102,12 +1102,6 @@ private fun CloudTtsEngineEditorContent(
                         text = stringResource(R.string.cloud_tts_model_custom_hint),
                         modifier = Modifier.padding(horizontal = 12.dp),
                     )
-                    if (provider == CloudTtsProviderType.FishAudio && editor.model == "s2.1-pro-free") {
-                        AppText(
-                            text = stringResource(R.string.cloud_tts_fish_retired_model_warning),
-                            modifier = Modifier.padding(horizontal = 12.dp),
-                        )
-                    }
                 } else {
                     Field(editor.model, { update(editor.copy(model = it)) }, profile.modelLabel)
                 }
