@@ -454,6 +454,41 @@ private fun BubbleEditSheet(
                 valueFormat = { "%.1f×".format(it) },
                 onValueChange = { onConfigChange(config.copy(sizeScale = it)) },
             )
+            SwitchSettingItem(
+                title = "数字独立叠加",
+                description = "SVG 只作为背景，段评数字单独绘制",
+                checked = config.overlayNumber,
+                onCheckedChange = { onConfigChange(config.copy(overlayNumber = it)) },
+            )
+            if (config.overlayNumber) {
+                TinySliderSettingItem(
+                    title = "数字左右位置",
+                    value = config.numberOffsetX.coerceIn(-50f, 50f),
+                    valueRange = -50f..50f,
+                    stepSize = 1f,
+                    showDecimal = false,
+                    valueFormat = { "${it.toInt()}%" },
+                    onValueChange = { onConfigChange(config.copy(numberOffsetX = it)) },
+                )
+                TinySliderSettingItem(
+                    title = "数字上下位置",
+                    value = config.numberOffsetY.coerceIn(-50f, 50f),
+                    valueRange = -50f..50f,
+                    stepSize = 1f,
+                    showDecimal = false,
+                    valueFormat = { "${it.toInt()}%" },
+                    onValueChange = { onConfigChange(config.copy(numberOffsetY = it)) },
+                )
+                TinySliderSettingItem(
+                    title = "数字大小",
+                    value = config.numberScale.coerceIn(0.5f, 2f),
+                    valueRange = 0.5f..2f,
+                    stepSize = 0.1f,
+                    showDecimal = true,
+                    valueFormat = { "%.1f×".format(it) },
+                    onValueChange = { onConfigChange(config.copy(numberScale = it)) },
+                )
+            }
 
             TinyColorSettingItem(
                 title = stringResource(R.string.bubble_color_day_normal),

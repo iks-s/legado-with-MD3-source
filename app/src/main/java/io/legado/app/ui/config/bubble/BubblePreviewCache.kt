@@ -1,6 +1,9 @@
 package io.legado.app.ui.config.bubble
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import android.util.LruCache
 import io.legado.app.help.config.BubblePackageManager
 import io.legado.app.help.config.PackageSvgResourceResolver
@@ -89,9 +92,9 @@ internal class BubblePreviewCache(
         val svg = config.svgTemplate
             .replace("\${color}", color)
             .replace("\${displayColor}", color)
-            .replace("\${num}", "12")
-            .replace("\${displayText}", "12")
-        return ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8)).use { input ->
+            .replace("\${num}", if (config.overlayNumber) "" else "12")
+            .replace("\${displayText}", if (config.overlayNumber) "" else "12")
+        val bitmap = ByteArrayInputStream(svg.toByteArray(Charsets.UTF_8)).use { input ->
             if (root == null) {
                 SvgUtils.createBitmap(input, sidePx, sidePx)
             } else {
@@ -103,6 +106,18 @@ internal class BubblePreviewCache(
                 )
             }
         }
+        if (bitmap != null && config.overlayNumber) {
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = runCatching { Color.parseColor(color) }.getOrDefault(Color.DKGRAY)
+                textAlign = Paint.Align.CENTER
+                textSize = sidePx * 0.28f * config.numberScale.coerceIn(0.5f, 2f)
+            }
+            val x = sidePx / 2f + sidePx * config.numberOffsetX.coerceIn(-50f, 50f) / 100f
+            val centerY = sidePx / 2f + sidePx * config.numberOffsetY.coerceIn(-50f, 50f) / 100f
+            val baseline = centerY - (paint.ascent() + paint.descent()) / 2f
+            Canvas(bitmap).drawText("12", x, baseline, paint)
+        }
+        return bitmap
     }
 
     private companion object {

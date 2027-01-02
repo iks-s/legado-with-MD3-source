@@ -1,7 +1,9 @@
 package io.legado.app.model
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.util.Size
 import io.legado.app.feature.reader.legacy.LegacyReaderPaginationStyleFactory
@@ -74,12 +76,12 @@ object ParagraphBubbleRenderer {
         val color = resolveColor(config, spec)
         val text = BubbleSvgPolicy.escapeText(spec.displayText)
         val svg = config.svgTemplate
-            .replaceBubbleValue(listOf("displayText", "num"), text)
+            .replaceBubbleValue(listOf("displayText", "num"), if (config.overlayNumber) "" else text)
             .replaceBubbleValue(listOf("displayColor", "color"), color)
         val targetWidth = width.coerceAtLeast(1)
         val targetHeight = height ?: targetWidth
         val input = ByteArrayInputStream(svg.toByteArray())
-        return SvgUtils.createBitmap(
+        val bitmap = SvgUtils.createBitmap(
             input,
             targetWidth,
             height,
@@ -89,7 +91,9 @@ object ParagraphBubbleRenderer {
                 targetWidth,
                 targetHeight
             ) { bodyTypeface() }
-        )
+        ) ?: return null
+        if (config.overlayNumber) drawNumberOverlay(bitmap, text, color, config)
+        return bitmap
     }
 
     /**
@@ -112,6 +116,19 @@ object ParagraphBubbleRenderer {
     private fun currentScale(): Float {
         return BubblePackageManager.currentEntry().config.sizeScale
             .coerceIn(BubblePackageManager.MIN_SIZE_SCALE, BubblePackageManager.MAX_SIZE_SCALE)
+    }
+
+    private fun drawNumberOverlay(bitmap: Bitmap, text: String, color: String, config: BubblePackageManager.Config) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            this.color = runCatching { Color.parseColor(color) }.getOrDefault(Color.DKGRAY)
+            textAlign = Paint.Align.CENTER
+            typeface = bodyTypeface()
+            textSize = (bitmap.width * 0.28f * config.numberScale.coerceIn(0.5f, 2f))
+        }
+        val x = bitmap.width / 2f + bitmap.width * config.numberOffsetX.coerceIn(-50f, 50f) / 100f
+        val centerY = bitmap.height / 2f + bitmap.height * config.numberOffsetY.coerceIn(-50f, 50f) / 100f
+        val baseline = centerY - (paint.ascent() + paint.descent()) / 2f
+        Canvas(bitmap).drawText(text, x, baseline, paint)
     }
 
     private fun resolveColor(

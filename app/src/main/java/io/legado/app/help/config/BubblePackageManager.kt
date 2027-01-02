@@ -61,6 +61,11 @@ object BubblePackageManager {
         var dirName: String = "",
         var svgTemplate: String = "",
         var sizeScale: Float = 1f,
+        /** Render the paragraph number as a separate text layer over the uploaded SVG. */
+        var overlayNumber: Boolean = false,
+        var numberOffsetX: Float = 0f,
+        var numberOffsetY: Float = 0f,
+        var numberScale: Float = 1f,
         var dayNormalColor: String? = null,
         var dayEmphasisColor: String? = null,
         var nightNormalColor: String? = null,
