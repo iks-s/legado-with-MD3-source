@@ -185,12 +185,6 @@ fun ChangeSourceSheet(
 
     val performAction = fun(searchBook: SearchBook, replace: Boolean) {
         val book = viewModel.getBookFromMap(searchBook.primaryStr()) ?: searchBook.toBook()
-        if (replace && dismissOnReplaceStart && onReplaceBook != null) {
-            onDismissRequest()
-            onReplaceBook(book)
-            actionBook = null
-            return
-        }
         val dismissBeforeLoading = replace && dismissOnReplaceStart
         if (dismissBeforeLoading) {
             onDismissRequest()
