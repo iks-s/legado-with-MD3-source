@@ -108,7 +108,7 @@ internal class BubblePreviewCache(
         }
         if (bitmap != null && config.overlayNumber) {
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = runCatching { Color.parseColor(color) }.getOrDefault(Color.DKGRAY)
+                this.color = runCatching { Color.parseColor(color) }.getOrDefault(Color.DKGRAY)
                 textAlign = Paint.Align.CENTER
                 textSize = sidePx * 0.28f * config.numberScale.coerceIn(0.5f, 2f)
             }
