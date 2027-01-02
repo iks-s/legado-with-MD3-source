@@ -1200,7 +1200,11 @@ object BookHelp {
         ) {
             true
         } else if (themeFingerprint != null) {
-            withThemedChapterCache(book, bookChapter, themeFingerprint) { true } == true
+            // A downloaded chapter remains valid source content even when the current theme
+            // fingerprint changed. Reusing it avoids charging the source again on the next page;
+            // the renderer can still reapply local processing/images afterwards.
+            withThemedChapterCache(book, bookChapter, themeFingerprint) { true } == true ||
+                cachedChapterContentFile(book, bookChapter).let { it.isFile && it.length() > 0L }
         } else {
             cachedChapterContentFile(book, bookChapter).isFile
         }
@@ -1309,6 +1313,7 @@ object BookHelp {
     fun getContent(book: Book, bookChapter: BookChapter, themeFingerprint: String? = null): String? {
         if (themeFingerprint != null) {
             return withThemedChapterCache(book, bookChapter, themeFingerprint) { it.readText() }
+                ?: getContent(book, bookChapter) { cached -> LocalBook.upgradeCachedRubyText(book, bookChapter, cached) }
         }
         return getContent(book, bookChapter) { cached -> LocalBook.upgradeCachedRubyText(book, bookChapter, cached) }
     }
