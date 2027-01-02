@@ -954,6 +954,33 @@ object BookHelp {
         suffix: String = "nb",
     ): File = File(getChapterContentDir(book, bookChapter), bookChapter.getFileName(suffix))
 
+    /**
+     * Keep正文 cache when a source refresh changes chapter URL/title and therefore the cache
+     * filename. Chapters are matched by stable chapter index; existing new files win.
+     */
+    fun preserveChapterCachesByIndex(
+        book: Book,
+        oldChapters: List<BookChapter>,
+        newChapters: List<BookChapter>,
+    ) {
+        val oldByIndex = oldChapters.associateBy { it.index }
+        newChapters.forEach { next ->
+            val previous = oldByIndex[next.index] ?: return@forEach
+            val oldFile = getChapterContentFile(book, previous)
+            if (!oldFile.isFile || oldFile.length() <= 0L) return@forEach
+            val newFile = getChapterContentFile(book, next)
+            if (newFile.isFile && newFile.length() > 0L) return@forEach
+            newFile.parentFile?.mkdirs()
+            runCatching {
+                oldFile.copyTo(newFile, overwrite = false)
+                listOf(".theme-fp", ".user-edit-v1", ".ruby-v1").forEach { suffix ->
+                    val sidecar = File(oldFile.path + suffix)
+                    if (sidecar.isFile) sidecar.copyTo(File(newFile.path + suffix), overwrite = false)
+                }
+            }
+        }
+    }
+
     // Use the current chapter path as the lock key, including when touching its legacy copy.
     internal fun <T> withChapterContentFileLock(file: File, action: () -> T): T {
         val slot = Math.floorMod(file.absoluteFile.hashCode(), chapterContentFileLocks.size)

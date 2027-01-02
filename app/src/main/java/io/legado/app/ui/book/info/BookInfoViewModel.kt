@@ -1350,8 +1350,10 @@ class BookInfoViewModel(
                 return
             }
             val oldBook = book.copy()
+            val oldChapters = bookRepository.getChapters(book.bookUrl)
             WebBook.getChapterList(scope, source, book, runPreUpdateJs)
                 .onSuccess(IO) { chapters ->
+                    BookHelp.preserveChapterCachesByIndex(book, oldChapters, chapters)
                     if (inBookshelf) {
                         bookRepository.replace(oldBook, book)
                         if (oldBook.bookUrl != book.bookUrl) {

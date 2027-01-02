@@ -35,6 +35,7 @@ class RefreshTocUseCase(
         }
 
         val oldBook = book.copy()
+        val oldChapters = bookRepository.getChapters(bookUrl)
         val toc = if (refreshRemote) {
             if (book.tocUrl.isBlank()) {
                 WebBook.getBookInfoAwait(source, book)
@@ -52,6 +53,7 @@ class RefreshTocUseCase(
             onSuccess(source, book)
             return@runCatching Unit
         }
+        BookHelp.preserveChapterCachesByIndex(book, oldChapters, toc)
         book.sync(oldBook)
         book.removeType(BookType.updateError)
         applyTagGroupRulesForBook(book)
