@@ -819,6 +819,11 @@ class BookshelfViewModel(
             }
         }
         viewModelScope.launch {
+            FlowEventBus.with<Unit>(EventBus.UP_ALL_BOOK_TOC_LOCAL).collect {
+                upAllBookToc(automatic = true)
+            }
+        }
+        viewModelScope.launch {
             bookshelfSettings.collect { settings ->
                 if (groupIdFlow.value != settings.saveTabPosition) {
                     groupIdFlow.value = settings.saveTabPosition

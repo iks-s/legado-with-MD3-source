@@ -55,8 +55,11 @@ class MainViewModel(
         }
     }
 
-    fun upAllBookToc() {
-        FlowEventBus.post(EventBus.UP_ALL_BOOK_TOC, Unit)
+    fun upAllBookToc(automatic: Boolean = false) {
+        FlowEventBus.post(
+            if (automatic) EventBus.UP_ALL_BOOK_TOC_LOCAL else EventBus.UP_ALL_BOOK_TOC,
+            Unit,
+        )
     }
 
     fun restoreWebDav(name: String) {
